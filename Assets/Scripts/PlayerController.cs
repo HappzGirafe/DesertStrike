@@ -163,8 +163,10 @@ public class PlayerController : MonoBehaviour, ICombatantController
 
     void Look()
     {
-        float sensitivity = MouseSensitivity * (IsScoped ? LookSettings.ScopeShare : 1f);   // Settings: scope sensitivity
-        Vector2 look = GameInput.Look(sensitivity);
+        float scope = IsScoped ? LookSettings.ScopeShare : 1f;   // Settings: scope sensitivity
+        Vector2 look = GameInput.Look(MouseSensitivity * scope);
+        // Phones with gyro aim on (Settings): turning the phone turns the view too, scoped by the same share.
+        look += GyroAim.Take(LookSettings.GyroSensitivity * scope);
         yaw += look.x;
         pitch = Mathf.Clamp(pitch - look.y, -85f, 85f);
         // Aimbot (Cheats): the view swings onto the head of the nearest enemy in sight.
