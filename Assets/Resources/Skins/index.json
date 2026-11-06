@@ -1371,7 +1371,7 @@
                 "metallic": 0.5,
                 "rotation": [
                     0.0,
-                    0.0,
+                    180.0,
                     180.0
                 ],
                 "projectileRotation": [],
