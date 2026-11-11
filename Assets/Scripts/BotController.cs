@@ -199,6 +199,7 @@ public class BotController : MonoBehaviour, ICombatantController
         route.Clear();
         routeTimes.Clear();
         waitUntil = 0f;
+        postReAdded = false;
         routeIndex = 0;
         hunting = false;
         Halt();
@@ -210,6 +211,7 @@ public class BotController : MonoBehaviour, ICombatantController
         routeTimes.Clear();
         holdCrouched = null;
         waitUntil = 0f;
+        postReAdded = false;
         foreach (var point in waypoints) route.Add(Jitter(point));
         routeIndex = 0;
         waypointDeadline = startTime + 30f;
@@ -235,6 +237,7 @@ public class BotController : MonoBehaviour, ICombatantController
         routeIndex = 0;
         liveAt = roundLive;
         waitUntil = 0f;
+        postReAdded = false;
         startMovingAt = Mathf.Max(Time.time, roundLive);
         waypointDeadline = startMovingAt + 30f;
         Vector3 end = path.Point(path.Count - 1);
@@ -505,7 +508,14 @@ public class BotController : MonoBehaviour, ICombatantController
         else
         {
             target = null;
-            if (!PlayBomb() && !FetchWeapon() && !FetchBetterWeapon()) FollowRoute();
+            if (PlayBomb())
+            {
+                // A bomb job takes over (often for the rest of the round): the gun hunt ends, without going back to a post.
+                gunHuntPost = null;
+                holdLeftAfterHunt = -1f;
+                EndGunHunt();
+            }
+            else if (!FetchWeapon() && !FetchBetterWeapon()) FollowRoute();
         }
 
         ManageAmmo();
@@ -545,6 +555,13 @@ public class BotController : MonoBehaviour, ICombatantController
                 string site = gm.Map.SiteAt(transform.position);
                 if (site == null || (goingFor != null && site != goingFor))
                 {
+                    if (postReAdded && routeIndex == route.Count - 1)
+                    {
+                        // Carrying the bomb now: it goes to plant, not back to the post it left for a gun.
+                        route.RemoveAt(route.Count - 1);
+                        postReAdded = false;
+                        holdLeftAfterHunt = -1f;
+                    }
                     if (routeIndex < route.Count || Time.time < startMovingAt) return false;
                     MoveTo(gm.Map.SitePoint(goingFor != "B"));
                     return true;
@@ -581,7 +598,8 @@ public class BotController : MonoBehaviour, ICombatantController
     float nextUpgradeLook, enemySeenAt = -99f;
     bool gunHuntOn;
     Vector3? gunHuntPost;              // the post it left for the gun (null: it was on its way, and carries on from there)
-    float gunHuntStart, gunHuntDeadline, holdLeftAfterHunt = -1f;
+    float gunHuntStart, gunHuntDeadline, huntTick, holdLeftAfterHunt = -1f;
+    bool postReAdded;                  // the last waypoint is the post it left for a gun (dropped if it gets the bomb)
     readonly HashSet<int> failedGuns = new HashSet<int>();   // guns it could not get this round: not tried again
 
     bool FetchBetterWeapon()
@@ -592,6 +610,14 @@ public class BotController : MonoBehaviour, ICombatantController
             EndGunHunt();
             return false;
         }
+        // Something else had the bot for a while (a noise, a fight, the bomb): plan the walk again from where it is, so
+        // the time limit only counts the walk itself.
+        if (upgrade != null && Time.time - huntTick > 0.5f)
+        {
+            upgrade = null;
+            nextUpgradeLook = 0f;
+        }
+        huntTick = Time.time;
         if (upgrade != null && (!gm.Drops.Items.Contains(upgrade) || !IsBetter(upgrade) || Time.time > gunHuntDeadline))
         {
             // Someone took it first, it is no longer better (another gun was picked up on the way), or it cannot be reached.
@@ -648,9 +674,11 @@ public class BotController : MonoBehaviour, ICombatantController
         if (!gunHuntOn) return;
         gunHuntOn = false;
         waypointDeadline += Time.time - gunHuntStart;   // the time away does not count against the waypoint it was going to
-        if (gunHuntPost is Vector3 post && routeIndex >= route.Count)
+        if (gunHuntPost is Vector3 post && routeIndex >= route.Count && GameManager.Instance.Bomb.Carrier != Self)
         {
             route.Add(post);   // back to its post, to hold it for the rest of its time (AdvanceWaypoint)
+            postReAdded = true;
+            waitUntil = 0f;    // a copied player's wait there is over; the rest of the hold is in holdLeftAfterHunt
             waypointDeadline = Time.time + 30f;
         }
     }
@@ -944,6 +972,7 @@ public class BotController : MonoBehaviour, ICombatantController
 
     void AdvanceWaypoint()
     {
+        postReAdded = false;
         // A player's way: not off again before the time they left this place.
         bool timed = routeIndex < routeTimes.Count;
         if (timed) waitUntil = liveAt + routeTimes[routeIndex];
@@ -963,6 +992,7 @@ public class BotController : MonoBehaviour, ICombatantController
         routeTimes.Clear();
         holdCrouched = null;
         waitUntil = 0f;
+        postReAdded = false;
         // Copying a player: hold one of the spots they get their kills from, looking their way.
         var copied = Style?.Of(Self.Team);
         if (copied != null && copied.kills.Count >= 5 && Random.value < 0.5f)

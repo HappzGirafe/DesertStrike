@@ -66,8 +66,10 @@ def install(app, s, tokens_module, token_view):
             raise HTTPException(404, "No player has that nickname.")
         return row
 
-    def player(con, row) -> dict:
-        return dict(token_view(con, row["id"]), nick=row["nick"], created_at=row["created_at"],
+    def player(con, row, request: Request = None) -> dict:
+        # The admin's game version: older panels print "today / day_limit", so they are still told 40 (tokens.view).
+        version = tokens_module.game_version(request)
+        return dict(token_view(con, row["id"], version), nick=row["nick"], created_at=row["created_at"],
                     played=int(row["played_seconds"]))
 
     def log(con, user, row, action: str):
@@ -76,12 +78,12 @@ def install(app, s, tokens_module, token_view):
         print(f"[admin] {user['nick']} -> {row['nick']}: {action}")
 
     @app.get("/admin/player")
-    def get_player(nick: str = "", user=Depends(admin)):
+    def get_player(request: Request, nick: str = "", user=Depends(admin)):
         with s.DB_LOCK:
-            return player(s.DB, target(s.DB, nick))
+            return player(s.DB, target(s.DB, nick), request)
 
     @app.post("/admin/tokens")
-    def give_tokens(body: TokensBody, user=Depends(admin)):
+    def give_tokens(body: TokensBody, request: Request, user=Depends(admin)):
         if body.amount == 0 or abs(body.amount) > MAX_AMOUNT:
             raise HTTPException(422, f"Give or take 1 to {MAX_AMOUNT} tokens at a time.")
         with s.Transaction() as con:
@@ -90,10 +92,10 @@ def install(app, s, tokens_module, token_view):
             after = max(0, before + body.amount)
             con.execute("UPDATE users SET halloween_tokens = ? WHERE id = ?", (after, row["id"]))
             log(con, user, row, f"{'+' if body.amount > 0 else ''}{body.amount} tokens ({before} -> {after})")
-            return player(con, row)
+            return player(con, row, request)
 
     @app.post("/admin/skins")
-    def give_skin(body: SkinBody, user=Depends(admin)):
+    def give_skin(body: SkinBody, request: Request, user=Depends(admin)):
         if (body.weapon, body.skin) not in tokens_module.SHOP:
             raise HTTPException(404, "That skin is not for sale.")
         with s.Transaction() as con:
@@ -106,7 +108,7 @@ def install(app, s, tokens_module, token_view):
             elif con.execute("DELETE FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?",
                              (row["id"], body.weapon, body.skin)).rowcount:
                 log(con, user, row, f"took {body.weapon}/{body.skin}")
-            return player(con, row)
+            return player(con, row, request)
 
     # LAN passes live in memory only: a restarted server forgets them, and the games simply ask for new ones.
     passes = {}   # pass -> (nick, expires)

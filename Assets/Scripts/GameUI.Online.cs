@@ -203,7 +203,7 @@ public partial class GameUI
                 Fill(new Rect(0f, ry, rw, row - 8f), new Color(1f, 1f, 1f, 0.07f));
                 Label(new Rect(16f, ry + 4f, rw - 220f, 32f), room.name, 22, Color.white);
                 string state = !room.server_online ? "server offline" : room.status == "playing" ? "Playing" : "Waiting";
-                Label(new Rect(16f, ry + 34f, rw - 220f, 28f),
+                FitLabel(new Rect(16f, ry + 34f, rw - 220f, 28f),
                       $"{MapName(room.map)}  ·  {room.players}/{room.max_players} players{(room.spectators > 0 ? $" + {room.spectators} watching" : "")}  ·  " +
                       $"{state}  ·  {RoomBots(room.difficulty)}  ·  host {room.owner}", 16, room.status == "playing" ? InMatchColor : Dim);
                 if (room.@private) DrawLock(rw - 210f, ry + 24f, LockColor);

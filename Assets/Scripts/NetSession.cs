@@ -1202,7 +1202,12 @@ public partial class NetSession : MonoBehaviour
 
         MyNetId = myId;
         if (gm.Map.Id != match.MapId) gm.UseHostMap(match.MapId);
-        if (!gm.IsClient) gm.BeginClientMatch();
+        if (!gm.IsClient)
+        {
+            // The host's difficulty may have changed just before it started: its Welcome (the answer) says the final one.
+            if (!OnlineClient) SendHello();
+            gm.BeginClientMatch();
+        }
         gm.ApplyNetMatch(match, resupply);
         var ids = new HashSet<int>();
         foreach (var state in states)

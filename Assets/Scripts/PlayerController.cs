@@ -426,6 +426,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void RefreshViewModel()
     {
         IsScoped = false;
+        rescopeAt = -1f;   // a new gun in hand (Q, the wheel, a pickup) does not scope back in for the old one
         BuildViewModel(true);
     }
 

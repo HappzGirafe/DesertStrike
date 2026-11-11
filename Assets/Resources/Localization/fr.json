@@ -725,6 +725,8 @@
  "There is no such case.": "Cette caisse n'existe pas.",
  "Earn more in matches: 1 for every kill and 5 for every win, times the bots' difficulty (Easy x0, Normal x1, Hard x1.5, Extreme x2).": "Gagne-en plus en match : 1 par élimination et 5 par victoire, multipliés par la difficulté des bots (Facile x0, Normal x1, Difficile x1,5, Extrême x2).",
  "Today from own matches: {0}": "Aujourd'hui, de ses propres matchs : {0}",
+ "INSPECT": "INSPECTER",
+ "RELOAD": "RECHARGER",
  "Unknown bot difficulty.": "Difficulté des bots inconnue.",
  "Rounds to win: 3, 5, 8 or 16.": "Manches pour gagner : 3, 5, 8 ou 16.",
  "Closed site: A or B.": "Site fermé : A ou B.",
