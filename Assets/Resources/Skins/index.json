@@ -20,6 +20,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -45,6 +46,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -70,6 +72,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -95,9 +98,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -120,6 +124,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 150
@@ -145,6 +150,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -170,9 +176,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -195,9 +202,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -220,9 +228,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -245,9 +254,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -270,9 +280,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -295,6 +306,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -320,6 +332,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -345,6 +358,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -370,6 +384,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -395,6 +410,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
                 "tokens": 750
@@ -420,6 +436,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -445,9 +462,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -470,6 +488,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -495,9 +514,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -520,9 +540,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -545,9 +566,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -570,9 +592,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -595,9 +618,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -620,6 +644,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -645,6 +670,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -670,6 +696,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -695,6 +722,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -720,6 +748,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 750
@@ -745,9 +774,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -770,6 +800,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -795,9 +826,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -820,9 +852,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -845,9 +878,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -870,9 +904,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -895,9 +930,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -920,6 +956,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -945,6 +982,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -970,6 +1008,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -995,6 +1034,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1020,9 +1060,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -1045,6 +1086,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1070,9 +1112,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1095,9 +1138,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1120,9 +1164,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1145,9 +1190,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1170,9 +1216,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -1195,6 +1242,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1220,6 +1268,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1245,9 +1294,36 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
+            }
+        },
+        {
+            "weapon": "knife",
+            "id": "Balisong",
+            "folder": "Skins/Knife/Balisong",
+            "hasModel": false,
+            "hasMain": false,
+            "hasGrip": false,
+            "hasDetail": false,
+            "hasProjectile": false,
+            "info": {
+                "name": "Balisong",
+                "main": "#C9CED6",
+                "grip": "#262A33",
+                "detail": "#2E9BFF",
+                "mainGlow": "",
+                "gripGlow": "",
+                "detailGlow": "",
+                "smoothness": 0.6000000238418579,
+                "metallic": 0.699999988079071,
+                "rotation": [],
+                "offset": [],
+                "projectileRotation": [],
+                "locked": false,
+                "tokens": 750
             }
         },
         {
@@ -1270,6 +1346,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 500
@@ -1295,6 +1372,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1320,9 +1398,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 100
             }
         },
         {
@@ -1345,6 +1424,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1370,9 +1450,14 @@
                 "smoothness": 0.27000001072883608,
                 "metallic": 0.5,
                 "rotation": [
-                    0.0,
-                    180.0,
-                    180.0
+                    45.0,
+                    90.0,
+                    0.0
+                ],
+                "offset": [
+                    -0.029999999329447748,
+                    0.07000000029802323,
+                    0.029999999329447748
                 ],
                 "projectileRotation": [],
                 "locked": false,
@@ -1399,6 +1484,7 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
                 "tokens": 100
@@ -1424,6 +1510,7 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
                 "tokens": 100
@@ -1449,6 +1536,7 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
                 "tokens": 100
@@ -1474,6 +1562,7 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
                 "tokens": 100
@@ -1499,6 +1588,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 1000
@@ -1524,9 +1614,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 100
             }
         },
         {
@@ -1549,6 +1640,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1574,6 +1666,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1599,6 +1692,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1624,6 +1718,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1649,9 +1744,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -1674,6 +1770,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1699,9 +1796,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1724,9 +1822,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1749,9 +1848,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1774,9 +1874,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -1799,9 +1900,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -1824,6 +1926,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1849,6 +1952,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1874,6 +1978,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1899,6 +2004,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1924,9 +2030,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -1949,6 +2056,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 150
@@ -1974,6 +2082,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -1999,9 +2108,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2024,9 +2134,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2049,9 +2160,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2074,9 +2186,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2099,9 +2212,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2124,6 +2238,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2149,6 +2264,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2174,6 +2290,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2199,6 +2316,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2224,9 +2342,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2249,6 +2368,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2274,9 +2394,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2299,9 +2420,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2324,9 +2446,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2349,9 +2472,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2374,9 +2498,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2399,6 +2524,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2424,6 +2550,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2449,6 +2576,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2474,6 +2602,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2499,9 +2628,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2524,6 +2654,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2549,9 +2680,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2574,9 +2706,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2599,9 +2732,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2624,9 +2758,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2649,9 +2784,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2674,6 +2810,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2699,6 +2836,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2724,6 +2862,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2749,6 +2888,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2774,9 +2914,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2799,6 +2940,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2824,9 +2966,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2849,9 +2992,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2874,9 +3018,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2899,9 +3044,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -2924,9 +3070,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -2949,6 +3096,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -2978,6 +3126,7 @@
                     180.0,
                     0.0
                 ],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
                 "tokens": 400
@@ -3003,6 +3152,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3028,6 +3178,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3053,6 +3204,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3078,9 +3230,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3103,6 +3256,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3128,9 +3282,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3153,9 +3308,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3178,9 +3334,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3203,9 +3360,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3228,9 +3386,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3253,6 +3412,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3278,6 +3438,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3303,6 +3464,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3328,6 +3490,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3353,9 +3516,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3378,6 +3542,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3403,9 +3568,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3428,9 +3594,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3453,9 +3620,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3478,9 +3646,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3503,9 +3672,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3528,6 +3698,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3553,6 +3724,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3578,6 +3750,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3603,6 +3776,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3628,9 +3802,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3653,6 +3828,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3678,9 +3854,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3703,9 +3880,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3728,9 +3906,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3753,9 +3932,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3778,9 +3958,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3803,6 +3984,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3828,6 +4010,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3853,6 +4036,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3878,6 +4062,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3903,9 +4088,10 @@
                 "smoothness": 0.75,
                 "metallic": 0.8999999761581421,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -3928,6 +4114,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
@@ -3953,9 +4140,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -3978,9 +4166,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -4003,9 +4192,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -4028,9 +4218,10 @@
                 "smoothness": 0.550000011920929,
                 "metallic": 0.20000000298023225,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": true,
-                "tokens": 100
+                "tokens": 90
             }
         },
         {
@@ -4053,9 +4244,10 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "tokens": 75
             }
         },
         {
@@ -4078,6 +4270,7 @@
                 "smoothness": 0.20000000298023225,
                 "metallic": 0.0,
                 "rotation": [],
+                "offset": [],
                 "projectileRotation": [],
                 "locked": false,
                 "tokens": 0
