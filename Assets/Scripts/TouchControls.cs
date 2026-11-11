@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
-public enum TouchButton { Fire, Jump, Crouch, Reload, Switch, Scope, Use, Drop, Buy, Scores, Pause, Talk, Previous, Next }
+public enum TouchButton { Fire, Jump, Crouch, Reload, Switch, Scope, Use, Drop, Buy, Scores, Pause, Talk, Previous, Next, Inspect }
 
 /// <summary>
 /// On-screen controls for phones and tablets: a stick that appears where the left thumb touches (push it a little
@@ -14,7 +14,8 @@ public enum TouchButton { Fire, Jump, Crouch, Reload, Switch, Scope, Use, Drop, 
 /// switch players while spectating. On by itself on phones and tablets; -ds-touch shows it on a PC, where the mouse
 /// acts as one finger. Laid out for a 1080-high screen like the rest of the HUD. Every button can be moved and
 /// resized in Settings > TOUCH CONTROLS (<see cref="DrawEditor"/>), and a second FIRE (for the left thumb), JUMP,
-/// CROUCH, SCOPE or RELOAD can be added there (<see cref="AddExtra"/>); that layout is saved on the device.
+/// CROUCH, SCOPE or RELOAD can be added there (<see cref="AddExtra"/>), and INSPECT (F on a keyboard), which has no
+/// button of its own until added; that layout is saved on the device.
 /// </summary>
 [DefaultExecutionOrder(-100)]   // read the fingers before the player moves
 public class TouchControls : MonoBehaviour
@@ -103,11 +104,14 @@ public class TouchControls : MonoBehaviour
         (TouchButton.Buy, "buy"), (TouchButton.Talk, "mic"), (TouchButton.Scores, "scores"), (TouchButton.Pause, "pause"),
     };
 
-    /// <summary>The buttons the player can add a second one of (ADD BUTTON in the editor), with their pictures.</summary>
+    /// <summary>
+    /// The buttons the player can add a second one of (ADD BUTTON in the editor), with their pictures; and INSPECT, which
+    /// is only there once added.
+    /// </summary>
     public static readonly (TouchButton Button, string Label)[] ExtraActions =
     {
         (TouchButton.Fire, "fire"), (TouchButton.Jump, "jump"), (TouchButton.Crouch, "crouch"), (TouchButton.Scope, "scope"),
-        (TouchButton.Reload, "reload"),
+        (TouchButton.Reload, "reload"), (TouchButton.Inspect, "inspect"),
     };
 
     public const int MaxExtras = 6;
@@ -155,6 +159,7 @@ public class TouchControls : MonoBehaviour
             case TouchButton.Use: return (new Vector2(r - 470f, h - 560f), 58f);
             case TouchButton.Drop: return (new Vector2(r - 300f, h - 560f), 44f);
             case TouchButton.Buy: return (new Vector2(l + 110f, 560f), 62f);
+            case TouchButton.Inspect: return (new Vector2(r - 300f, h - 700f), 48f);   // only once added (ADD BUTTON)
             default: return (new Vector2(l + 110f, 430f), 52f);   // MIC
         }
     }
@@ -440,9 +445,17 @@ public class TouchControls : MonoBehaviour
             Add(TouchButton.Talk, "mic");
 
         // The buttons the player added: each only while its original is shown (SCOPE with a scoped gun), with the
-        // original's picture and light. Last, so they are drawn over the usual ones.
+        // original's picture and light; INSPECT, which has no original, whenever the gun is in hand. Last, so they are
+        // drawn over the usual ones.
         int usual = pads.Count;
         for (int i = 0; i < extras.Count; i++)
+        {
+            if (extras[i].Button == TouchButton.Inspect)
+            {
+                var (place, size) = ExtraPlace(i);
+                pads.Add(new Pad { Button = TouchButton.Inspect, Center = place, Radius = size, Label = "inspect", Extra = i });
+                continue;
+            }
             for (int j = 0; j < usual; j++)
             {
                 var original = pads[j];
@@ -451,6 +464,7 @@ public class TouchControls : MonoBehaviour
                 pads.Add(new Pad { Button = original.Button, Center = center, Radius = radius, Label = original.Label, Lit = original.Lit, Extra = i });
                 break;
             }
+        }
     }
 
     // ----------------------------------------------------------------- drawing (called by GameUI with its 1080p matrix)

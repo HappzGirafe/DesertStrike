@@ -150,6 +150,12 @@ public static class Icons
             case "ring":
                 p.Ring(0.5f, 0.5f, 0.475f, 0.035f);
                 return true;
+            case "inspect":
+                // An eye: the lids are where two big circles overlap, round the iris with a glint.
+                p.Add(q => Mathf.Abs(Mathf.Max(Circle(q, 0.5f, 0.77f, 0.5f), Circle(q, 0.5f, 0.23f, 0.5f))) - 0.035f);
+                p.Circle(0.5f, 0.5f, 0.15f);
+                p.Cut(q => Circle(q, 0.555f, 0.445f, 0.045f));
+                return true;
         }
         return false;
     }

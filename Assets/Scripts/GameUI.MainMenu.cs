@@ -430,12 +430,14 @@ public partial class GameUI
                 ("W A S D", "Move"), ("Mouse", "Aim"), ("Left click", "Shoot"), ("Right click", "Scope (AWP), semi or full auto (TEC-DC9, M1911)"),
                 ("R", "Reload"), ("Space", "Jump"), (GameInput.CrouchOnC ? "C" : "Ctrl / C", "Crouch"), ("Shift", "Walk quietly"),
                 ("1  2  3", "Weapons"), ("Q", "Last weapon"), ("E", "Plant or defuse, take a gun"), ("G", "Drop the gun (with the knife: the bomb)"),
-                ("B", "Buy (in your spawn)"), ("Tab", "Scores"), ("V", "Talk (LAN)"), ("Esc", "Pause"),
+                ("F", "Inspect the weapon"), ("B", "Buy (in your spawn)"), ("Tab", "Scores"), ("V", "Talk (LAN)"), ("Esc", "Pause"),
             };
-            float col = (w - 140f) / 2f, top = y + 112f;
+            // Two columns; the rows close up a little when there are more keys, to stay above BACK.
+            int rows = (keys.Length + 1) / 2;
+            float col = (w - 140f) / 2f, top = y + 112f, step = Mathf.Min(76f, 640f / rows);
             for (int i = 0; i < keys.Length; i++)
             {
-                float kx = x + 60f + (i / 8) * (col + 20f), ky = top + (i % 8) * 76f;
+                float kx = x + 60f + (i / rows) * (col + 20f), ky = top + (i % rows) * step;
                 var cap = new Rect(kx, ky, 172f, 54f);
                 Round(new Rect(cap.x, cap.y + 5f, cap.width, cap.height), new Color(0f, 0f, 0f, 0.55f), 10f);   // its side
                 Round(cap, new Color(0.2f, 0.215f, 0.25f), 10f);

@@ -32,6 +32,7 @@ public class OnlineHost : MonoBehaviour
     class Report
     {
         public string room_id = "", state = "lobby", version = "", map = "";
+        public string difficulty = "";   // the bots' difficulty the match is played on: the API pays by it, not by the room's setting
         public int protocol, match_number, terrorist_wins, swat_wins;
         public List<HostPlayer> players = new List<HostPlayer>();
     }
@@ -124,6 +125,7 @@ public class OnlineHost : MonoBehaviour
             terrorist_wins = gm.TerroristWins,
             swat_wins = gm.SwatWins,
             map = gm.Map != null ? gm.Map.Id : "",
+            difficulty = gm.Difficulty.ToString(),
         };
         foreach (var peer in net.Peers)
             if (peer.AccountId != null)

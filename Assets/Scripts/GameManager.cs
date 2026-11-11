@@ -427,8 +427,10 @@ public class GameManager : MonoBehaviour
         if (Tutorial != null || Net.OnlineClient || Net.OnlineHost || Player == null || Online == null || !Online.LoggedIn) return;
         var me = Player.Self;
         Team winner = TerroristWins >= RoundsToWin ? Team.Terrorists : Team.Swat;
-        // The bots' difficulty multiplies the Tokens; a LAN guest does not know the host's, so it counts as Normal.
-        Online.ReportMatch(me.Kills, me.Team == winner, Round, Time.time - matchStartedAt, Net.IsClient ? "Normal" : Difficulty.ToString());
+        // The bots' difficulty multiplies the Tokens: a LAN guest's is the host's (its lobby says; a host before 1.22.5
+        // does not, and then it counts as Normal).
+        var played = Net.IsClient ? Net.HostDifficulty ?? BotDifficulty.Normal : Difficulty;
+        Online.ReportMatch(me.Kills, me.Team == winner, Round, Time.time - matchStartedAt, played.ToString());
     }
 
     /// <summary>The tutorial running now (a practice round), or null.</summary>
@@ -1492,6 +1494,12 @@ public class GameManager : MonoBehaviour
                     var turn = new Vector3(float.Parse(args[++i], CultureInfo.InvariantCulture), float.Parse(args[++i], CultureInfo.InvariantCulture),
                                            float.Parse(args[++i], CultureInfo.InvariantCulture));
                     if (equipWeapon != null && WeaponSkins.Find(equipWeapon, equipSkin) is WeaponSkin turned) turned.Rotation = turn;
+                    break;
+                case "-ds-offset" when i + 3 < args.Length:
+                    // -ds-offset <x> <y> <z>: moves the skin chosen with -ds-equip in the hand, for this run (trying places)
+                    var shift = new Vector3(float.Parse(args[++i], CultureInfo.InvariantCulture), float.Parse(args[++i], CultureInfo.InvariantCulture),
+                                            float.Parse(args[++i], CultureInfo.InvariantCulture));
+                    if (equipWeapon != null && WeaponSkins.Find(equipWeapon, equipSkin) is WeaponSkin moved) moved.Offset = shift;
                     break;
                 case "-ds-login" when i + 2 < args.Length:
                     // -ds-login <nickname> <password>: logs in at the start (signing up first when there is no such

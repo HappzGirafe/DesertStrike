@@ -2,9 +2,10 @@ using UnityEngine;
 using UnityEngine.AI;
 
 /// <summary>
-/// First-person controls: movement, mouse look, shooting, recoil, scope, the view model, and the bomb
-/// (E to plant or defuse, G to drop it). Input comes from <see cref="GameInput"/> (keyboard and mouse, or the
-/// touch controls on a phone). In a LAN game as a client the shots and actions go to the host.
+/// First-person controls: movement, mouse look, shooting, recoil, scope, the view model (with its draw and the inspect
+/// on F, <see cref="ViewModelInspect"/>), and the bomb (E to plant or defuse, G to drop it). Input comes from
+/// <see cref="GameInput"/> (keyboard and mouse, or the touch controls on a phone). In a LAN game as a client the shots
+/// and actions go to the host.
 /// </summary>
 [RequireComponent(typeof(CharacterController), typeof(Combatant))]
 public class PlayerController : MonoBehaviour, ICombatantController
@@ -32,6 +33,16 @@ public class PlayerController : MonoBehaviour, ICombatantController
     float yaw, pitch, recoil, sprayHeat, kick;
     float lastShotTime = -1f, stepTimer, rescopeAt = -1f;
     bool crouching;
+
+    // F: the inspect, and the draw when a weapon comes out. Only how the gun looks in your hands: nothing goes over the
+    // network, and bots and other players are not touched.
+    readonly ViewModelInspect inspect = new ViewModelInspect();
+    IViewModelMoves moves;                    // the model's own moves in the hands (the karambit's spin), or null
+    Vector3 handPivot;                        // where the hand holds the gun: the inspect turns it about this point
+    float viewTime;                           // the view model's clock: it stops while paused, as the models' own moves do
+                                              // (a network game runs on behind the pause menu)
+    float ownInspectUntil, ownDrawUntil;      // when the model's own inspect / draw is over (viewTime)
+    bool testInspectDue;                      // -ds-inspect: inspect this gun as soon as it is in hand
 
     public void Setup(Camera camera)
     {
@@ -75,6 +86,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
         TouchControls.StandUp();
         SetHeight(StandHeight);
         AttachCamera();
+        StopInspect();   // the draw of the round's gun (just handed out) plays on
+        testInspectDue = ViewModelInspect.HoldInspectAt >= 0f;
     }
 
     void AttachCamera()
@@ -91,6 +104,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         controller.enabled = false;
         IsScoped = false;
         UseHeld = false;
+        StopInspect(true);
         viewModel.gameObject.SetActive(false);
         cam.transform.SetParent(null, true);
     }
@@ -101,10 +115,15 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void Update()
     {
         UseHeld = false;
-        if (shownSkins != WeaponSkins.Version && Self.Current != null) BuildViewModel();   // a skin came from another game
+        if (shownSkins != WeaponSkins.Version && Self.Current != null) BuildViewModel(false);   // a skin came from another game
         if (!Self.IsAlive) return;
         var gm = GameManager.Instance;
         if (gm.IsPaused) return;
+        if (testInspectDue && Self.Current != null)
+        {
+            testInspectDue = false;
+            StartInspect();
+        }
 
         bool inRound = gm.State == MatchState.Freeze || gm.State == MatchState.Live || gm.State == MatchState.RoundEnd;
         bool hasControl = inRound && !gm.BuyMenuOpen && !gm.ConsoleOpen;
@@ -113,6 +132,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
         if (hasControl) Look();
         ApplyView();
         if (canAct) HandleBomb(gm);
+        // F: look the gun in hand over (in freeze time too, as in CS:GO), but not while planting or defusing.
+        if (hasControl && GameInput.InspectDown && gm.Bomb.User != Self) StartInspect();
         // Planting or defusing keeps you in place (looking around is fine).
         Move(canAct && gm.Bomb.User != Self);
         if (canAct) HandleWeapons();
@@ -130,7 +151,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
         if (UseHeld && !Self.IsMirror) gm.Bomb.HoldUse(Self);
         if (GameInput.UseDown && !BombJobHere(gm))
         {
-            // E next to a gun on the ground: take it (it swaps for the one of that kind carried).
+            // E next to a gun on the ground: take it (it swaps for the one of that kind carried). If it comes into the
+            // hands, building its model ends the inspect.
             var gun = gm.Drops.Nearest(Self, WeaponDrops.SwapRadius);
             if (gun != null)
             {
@@ -140,7 +162,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         }
         if (GameInput.DropDown)
         {
-            // G drops the gun in hand; with the knife in hand, the bomb.
+            // G drops the gun in hand; with the knife in hand, the bomb (the knife's inspect plays on).
             var current = Self.Current;
             if (current == null || current.Data.Slot == WeaponSlot.Knife)
             {
@@ -308,6 +330,16 @@ public class PlayerController : MonoBehaviour, ICombatantController
         bool trigger = weapon.IsAutomatic ? GameInput.FireHeld : GameInput.FireDown;
         if (trigger)
         {
+            // A gun handed out at once (a new round, a respawn) can fire during its draw.
+            bool drawCut = inspect.Drawing && Self.CanFire;
+            if (inspect.Inspecting || viewTime < ownInspectUntil || drawCut)
+            {
+                // Firing ends the inspect (and the draw) at once, and the shot leaves the gun where it is held, not where
+                // it was shown.
+                StopInspect(true);
+                if (drawCut) inspect.EndDraw();
+                PlaceViewModel(0f);
+            }
             if (!data.IsMelee && weapon.Mag == 0)
             {
                 if (GameInput.FireDown)
@@ -318,6 +350,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
             }
             else if (Self.TryFire(cam.transform.forward, ComputeSpread(weapon)))
             {
+                StopInspect(true);   // a model's own draw too (the knife snaps into the hand)
                 lastShotTime = Time.time;
                 recoil += data.Recoil;
                 sprayHeat = Mathf.Min(sprayHeat + data.Recoil * 0.5f, 4f);
@@ -393,31 +426,92 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void RefreshViewModel()
     {
         IsScoped = false;
-        BuildViewModel();
+        BuildViewModel(true);
     }
 
     int shownSkins;
 
     // The gun in the hands, with its own skin: a gun picked up from someone keeps theirs (on a network client the host
-    // says which skin each gun has).
-    void BuildViewModel()
+    // says which skin each gun has). `draw`: it has just come out (not only a skin that arrived), so it plays the draw.
+    void BuildViewModel(bool draw)
     {
         shownSkins = WeaponSkins.Version;
+        // Only a skin that arrived: the hand's inspect plays on, unless the old model was playing its own (the new one
+        // starts still).
+        if (draw || viewTime < ownInspectUntil) inspect.Stop();
+        moves = null;
+        ownInspectUntil = ownDrawUntil = 0f;
         for (int i = viewModel.childCount - 1; i >= 0; i--) Destroy(viewModel.GetChild(i).gameObject);
         if (Self.Current == null) return;
-        WeaponModels.Build(Self.Current.Data, viewModel, false, out var muzzle, WeaponSkins.SkinOf(Self, Self.Current));
+        var data = Self.Current.Data;
+        var skin = WeaponSkins.SkinOf(Self, Self.Current);
+        var root = WeaponModels.Build(data, viewModel, false, out var muzzle, skin);
         Self.Muzzle = muzzle;
+        // The karambit spins on its finger ring in your hands (only here: the body and the menus keep it still).
+        if (KarambitSpin.IsKarambit(data, skin)) root.gameObject.AddComponent<KarambitSpin>().Setup(root);
+        // A model that moves itself (the karambit, the balisong) plays its own draw and inspect: looked for once, here.
+        moves = root.GetComponentInChildren<IViewModelMoves>(true);
+        handPivot = ViewModelInspect.HandPivot(data, root);
+        testInspectDue = ViewModelInspect.HoldInspectAt >= 0f;
+        if (!draw) return;
+        inspect.StartDraw();
+        if (moves != null) ownDrawUntil = viewTime + moves.Draw();
+        // In the draw's first pose at once: the gun may come out after this frame's UpdateViewModel (a network message).
+        PlaceViewModel(0f);
+    }
+
+    // F (again: from the start): the inspect of the gun in hand, the model's own when it has one (the karambit's spin).
+    // Not while it is busy: scoped, reloading, or a bolt-action working its bolt before it scopes in again.
+    void StartInspect()
+    {
+        if (Self.Current == null || IsScoped || rescopeAt > 0f || Self.IsReloading) return;
+        float own = 0f;
+        if (moves != null)
+        {
+            own = moves.Inspect();
+            ownInspectUntil = viewTime + own;
+            ownDrawUntil = 0f;   // it took the place of a draw still playing
+        }
+        inspect.StartInspect(Self.Current.Data, own);
+    }
+
+    // Firing, reloading, scoping, dying or respawning ends the inspect at once (switching, dropping or taking a gun builds
+    // a new model). `draw`: the gun is used, so the model's own draw ends too (the knife snaps into the hand).
+    void StopInspect(bool draw = false)
+    {
+        inspect.Stop();
+        bool own = viewTime < ownInspectUntil || (draw && viewTime < ownDrawUntil);
+        ownInspectUntil = 0f;
+        if (draw) ownDrawUntil = 0f;
+        if (own && moves != null) moves.Stop();
     }
 
     void UpdateViewModel()
     {
+        // Reloading or scoping ends the inspect at once (firing does in HandleWeapons).
+        if ((Self.IsReloading || IsScoped) && (inspect.Inspecting || viewTime < ownInspectUntil)) StopInspect(true);
+        PlaceViewModel(Time.deltaTime);
+        viewModel.gameObject.SetActive(!IsScoped);
+    }
+
+    // The gun in the hands: bob, kick and the reload's dip, with the draw and the inspect (moved `deltaTime` on) on top.
+    void PlaceViewModel(float deltaTime)
+    {
+        viewTime += deltaTime;
         float speed = new Vector2(velocity.x, velocity.z).magnitude;
         float bobAmount = controller.isGrounded ? Mathf.Clamp01(speed / 6f) : 0f;
         float t = Time.time * 9f;
         var bob = new Vector3(Mathf.Cos(t) * 0.012f, Mathf.Abs(Mathf.Sin(t)) * 0.015f, 0f) * bobAmount;
-        viewModel.localPosition = ViewModelOffset + bob + new Vector3(0f, 0f, -0.06f * kick);
+        Vector3 position = ViewModelOffset + bob + new Vector3(0f, 0f, -0.06f * kick);
         float reloadDip = Self.IsReloading ? Mathf.Sin(Self.ReloadProgress * Mathf.PI) * 35f : 0f;
-        viewModel.localRotation = Quaternion.Euler(-4f * kick + reloadDip, 0f, 0f);
-        viewModel.gameObject.SetActive(!IsScoped);
+        Quaternion rotation = Quaternion.Euler(-4f * kick + reloadDip, 0f, 0f);
+        // Moved in the view, and turned about the hand, so the gun turns in the hand.
+        if (inspect.Pose(deltaTime, out Vector3 move, out Quaternion turn))
+        {
+            position += rotation * (handPivot - turn * handPivot) + move;
+            rotation *= turn;
+        }
+        viewModel.localPosition = position;
+        viewModel.localRotation = rotation;
     }
 }

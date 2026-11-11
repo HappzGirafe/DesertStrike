@@ -9,7 +9,7 @@ public partial class GameUI
     const string ControlsHelp =
         "WASD move  ·  Mouse aim  ·  Left click shoot  ·  R reload  ·  Space jump\n" +
         "Right click: AWP scope  ·  TEC-DC9 / M1911 switch semi-auto and full-auto\n" +
-        "1 / 2 / 3 weapons  ·  Q last weapon  ·  Ctrl crouch  ·  Shift walk (silent)  ·  V talk (LAN)\n" +
+        "1 / 2 / 3 weapons  ·  Q last weapon  ·  F inspect  ·  Ctrl crouch  ·  Shift walk (silent)  ·  V talk (LAN)\n" +
         "E plant / defuse, take a gun  ·  G drop the gun (knife in hand: the bomb)  ·  B buy (in your spawn)  ·  Tab scores  ·  Esc pause";
 
     // Two columns: who plays on the left, where and how on the right; the buttons and controls below.

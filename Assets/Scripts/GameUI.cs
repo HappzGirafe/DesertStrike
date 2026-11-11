@@ -21,7 +21,7 @@ public partial class GameUI : MonoBehaviour
         "Left thumb: move (a small push walks quietly)  ·  Right side: drag to look around\n" +
         "FIRE (drag it to aim while shooting)  ·  JUMP  ·  CROUCH on / off  ·  R reload  ·  GUN next weapon\n" +
         "SCOPE (AWP) or AUTO (TEC-DC9, M1911)  ·  PLANT / DEFUSE (hold)  ·  BUY in your spawn  ·  TAB scores  ·  II pause\n" +
-        "Move or resize the buttons: Settings > TOUCH CONTROLS";
+        "Move, resize or add buttons (a second FIRE, inspect...): Settings > TOUCH CONTROLS";
 
     GameManager gm;
     Texture2D scopeMask, svdScopeMask;
@@ -340,9 +340,14 @@ public partial class GameUI : MonoBehaviour
         return Mathf.Clamp(stepped, 1, GameManager.MaxPerTeam);
     }
 
-    float DifficultyRow(float x, float y, float rowWidth) =>
-        OptionRow(x, y, "Bot difficulty", new[] { "Easy", "Normal", "Hard", "Extreme" }, (int)gm.Difficulty, i => gm.Difficulty = (BotDifficulty)i, rowWidth,
-                  i => (BotDifficulty)i == BotDifficulty.Extreme && !Accounts.LoggedIn);
+    float DifficultyRow(float x, float y, float rowWidth)
+    {
+        float end = OptionRow(x, y, "Bot difficulty", new[] { "Easy", "Normal", "Hard", "Extreme" }, (int)gm.Difficulty, i => gm.Difficulty = (BotDifficulty)i,
+                              rowWidth, i => (BotDifficulty)i == BotDifficulty.Extreme && !Accounts.LoggedIn);
+        if (Accounts.IsOnline)   // the Tokens a match pays, times this (as in the main menu)
+            Label(new Rect(x + 40f, y, rowWidth, 34f), $"Tokens ×{TokenRate(gm.Difficulty)}", 18, Pumpkin, TextAnchor.MiddleRight);
+        return end;
+    }
 
     float RoundsRow(float x, float y, float rowWidth)
     {
@@ -671,7 +676,10 @@ public partial class GameUI : MonoBehaviour
         Panel(new Rect(x, y, w, h));
         var net = gm.Net;
         Label(new Rect(x, y + 20f, w, 60f), net.Connected ? $"JOINED {net.HostName.ToUpperInvariant()}" : "CONNECTING...", 40, Gold, TextAnchor.MiddleCenter);
-        Label(new Rect(x, y + 75f, w, 28f), net.Connected ? net.LobbySettings : net.Status, 18, Dim, TextAnchor.MiddleCenter);
+        string settings = net.Connected ? net.LobbySettings : net.Status;
+        if (net.Connected && Accounts.IsOnline && net.HostDifficulty is BotDifficulty hostLevel)   // what this match pays
+            settings += $"  ·  Tokens ×{TokenRate(hostLevel)}";
+        Label(new Rect(x, y + 75f, w, 28f), settings, 18, Dim, TextAnchor.MiddleCenter);
         y += 125f;
         foreach (var line in net.LobbyPlayers)
         {

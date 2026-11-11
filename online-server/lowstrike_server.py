@@ -1258,6 +1258,7 @@ class Heartbeat(BaseModel):
     terrorist_wins: int = 0
     swat_wins: int = 0
     map: str = ""
+    difficulty: str = ""   # the bots' difficulty the match was played on (1.22.5); the room's setting may have changed since
     players: list[HostPlayer] = []
 
 
@@ -1297,7 +1298,9 @@ def heartbeat(slot_id: str, body: Heartbeat, request: Request):
                                     (str(uuid.uuid4()), room["id"], body.match_number, body.map or room["map"], body.terrorist_wins,
                                      body.swat_wins, players, now()))
                 if saved.rowcount == 1:   # reported the first time: the players are paid in Tokens
-                    TOKENS["room_match_over"](con, body.players, body.terrorist_wins, body.swat_wins, room["difficulty"])
+                    # Paid by what the host played: the room's setting can still be changed just after the start.
+                    played = body.difficulty if body.difficulty in DIFFICULTIES else room["difficulty"]
+                    TOKENS["room_match_over"](con, body.players, body.terrorist_wins, body.swat_wins, played)
             room = open_room(con, room["id"])
         members = members_of(con, room["id"])
         return {"has_room": True, "room": {

@@ -97,10 +97,10 @@ to the menu with your own match settings. **Settings > TUTORIAL** plays it again
 ### Tokens
 
 **Tokens** are the game's money for skins, kept on your **online account** (the balance shows next to EXIT in
-the main menu and in the inventory). You earn **1 for every kill** and **5 for every match you win**: online-room
-matches pay everyone in them (the room's game server reports the result), and matches against bots on your own game
-pay up to **40 tokens a day** (the server also checks that the match could have happened). They buy these skins in
-the **INVENTORY**:
+the main menu and in the inventory). You earn **1 for every kill** and **5 for every match you win**, times the bots'
+difficulty: **Easy x0, Normal x1, Hard x1.5, Extreme x2** (rounded). Online-room matches pay everyone in them (the
+room's game server reports the result), and so do matches against bots on your own game, with **no limit a day**
+since 1.22.5 (the server checks that the match could have happened). They buy these skins in the **INVENTORY**:
 
 | Skin | Price |
 | --- | --- |
@@ -112,7 +112,17 @@ the **INVENTORY**:
 | Desert Eagle: digle | 750 |
 | RPG: Web | 400 |
 | AWP: AWPOLD | 750 |
-| Every weapon: Neon Cyan, Neon Pink, Neon Green, Neon Yellow | 100 each |
+| Knife: Balisong (the butterfly knife; flips open when drawn, tricks on F) | 750 |
+| Every weapon: Neon Cyan, Neon Pink, Neon Green, Neon Yellow | 90 each, the knife's 100 |
+| Every weapon: Gold, Pink Scribble | 75 each, the knife's 100 |
+
+**CASES** in the main menu open a random skin you have not got yet (the dearer a skin, the rarer it is):
+
+| Case | Price | What can come out |
+| --- | --- | --- |
+| Neon case | 85 | any neon wrap (all 56) |
+| Old case | 120 | AWPOLD, karambit, nogektestskin, digle, and every Gold and Pink Scribble skin |
+| Halloween case | 350 | AK-47 Halloween, M4A1 Halloween, Knife: Classic Halloween, RPG: Web |
 
 A skin bought is yours for good, on every computer and phone you log in on. Until then it shows its price and a
 padlock. A skin is sold for tokens when its `skin.json` has `"tokens": <price>` (the price shown until the server's is
@@ -313,9 +323,10 @@ pistol gives nothing.
 **INVENTORY** in the main menu lets you pick a skin for every weapon, with a turning 3D preview.
 Hover a skin to preview it and click to equip it; the choice is saved. Bots carry random skins.
 
-Every weapon has: Default, Desert Camo, Jungle, Urban Digital, Gold, Arctic, and the neon wraps Neon Cyan, Neon Pink,
-Neon Green and Neon Yellow (a dark circuit pattern whose traces glow; 100 Tokens each).
-Custom skins: Pink Scribble (Glock-18, USP), AWP_1skin (AWP), and skins with their own model:
+Every weapon has: Default, Desert Camo, Jungle, Urban Digital, Arctic, Gold and Pink Scribble (75 Tokens each, the
+knife's 100), and the neon wraps Neon Cyan, Neon Pink, Neon Green and Neon Yellow (a dark circuit pattern whose traces
+glow; 90 Tokens each, the knife's 100). The knife also has the Balisong (a butterfly knife built in code, 750 Tokens).
+Custom skins: AWP_1skin (AWP), and skins with their own model:
 nogektestskin and karambit (knife), digle (Desert Eagle), Web (RPG) and AWPOLD (AWP: the older AWP with the green
 AWP1Skin body, `AWPOLD.blend`).
 

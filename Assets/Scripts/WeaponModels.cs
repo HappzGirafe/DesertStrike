@@ -4,8 +4,8 @@ using UnityEngine.Rendering;
 
 /// <summary>
 /// Weapon models, shared by the first-person view model, the bots and the inventory preview.
-/// Weapons with a Blender model (Glock-18, USP, and knife skins that bring one) use it with their skin;
-/// everything else is built from boxes.
+/// Weapons with a Blender model (Glock-18, USP, and knife skins that bring one) use it with their skin; the Balisong
+/// knife skin is made in code (<see cref="Balisong"/>); everything else is built from boxes.
 /// </summary>
 public static class WeaponModels
 {
@@ -29,7 +29,10 @@ public static class WeaponModels
         root.SetParent(parent, false);
         skin ??= WeaponSkins.DefaultFor(weapon);
 
-        if (!BuildFromModel(weapon, skin, root, out Vector3 muzzlePosition))
+        Vector3 muzzlePosition;
+        if (Balisong.IsBalisong(weapon, skin))
+            muzzlePosition = Balisong.Build(root, skin);   // a butterfly knife made in code: its handles swing on their pins
+        else if (!BuildFromModel(weapon, skin, root, out muzzlePosition))
             muzzlePosition = new Vector3(0f, 0.02f, BuildFromBoxes(weapon, new Painter(root, skin)));
 
         muzzle = new GameObject("Muzzle").transform;
@@ -163,6 +166,8 @@ public static class WeaponModels
             model.localPosition = pivot + turn * (model.localPosition - pivot);
             model.localRotation = turn * model.localRotation;
         }
+        if (skin != null && skin.Offset != Vector3.zero && weapon.Slot != WeaponSlot.Primary)
+            model.localPosition += skin.Offset;   // skin.json "offset": where it sits in the hand after its turn
 
         main = LocalBounds(root, mains);
         Bounds fitted = LocalBounds(root, all);

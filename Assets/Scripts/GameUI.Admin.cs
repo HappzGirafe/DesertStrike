@@ -114,7 +114,7 @@ public partial class GameUI
             Label(new Rect(lx + 20f, cy + 10f, lw - 40f, 44f), $"Account since {since}  ·  Time in the game: {PlayedText(player.played)}", 18, Dim,
                   TextAnchor.MiddleRight);
             Label(new Rect(lx + 20f, cy + 66f, lw - 40f, 44f), $"Tokens: {player.tokens}", 30, Pumpkin);
-            Label(new Rect(lx + 20f, cy + 66f, lw - 40f, 44f), $"Today from own matches: {player.today} / {player.day_limit}", 18, Dim,
+            Label(new Rect(lx + 20f, cy + 66f, lw - 40f, 44f), player.day_limit > 0 ? $"Today from own matches: {player.today} / {player.day_limit}" : $"Today from own matches: {player.today}", 18, Dim,
                   TextAnchor.MiddleRight);
             cy += 144f;
 

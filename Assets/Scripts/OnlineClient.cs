@@ -186,10 +186,11 @@ public class OnlineClient : MonoBehaviour
     public int Tokens { get; private set; } = -1;
     /// <summary>Tokens earned today from the player's own matches, and the most a day gives.</summary>
     public int TokensToday { get; private set; }
-    public int TokenDayLimit { get; private set; } = 40;
     /// <summary>What the last match paid, and when (shown for a while after it).</summary>
     public int LastEarned { get; private set; }
     public float LastEarnedAt { get; private set; } = -100f;
+    /// <summary>Why a match paid less than it might have (Easy bots, today's limit), shown with the amount; or null.</summary>
+    public string LastEarnedNote { get; private set; }
     readonly HashSet<string> ownedSkins = new HashSet<string>();
     readonly Dictionary<string, int> skinPrices = new Dictionary<string, int>();
     /// <summary>The cases on sale (the server's list; empty until the Tokens are known).</summary>
@@ -209,7 +210,6 @@ public class OnlineClient : MonoBehaviour
         var answer = JsonUtility.FromJson<TokensAnswer>(text);
         Tokens = answer.tokens;
         TokensToday = answer.today;
-        TokenDayLimit = answer.day_limit;
         ownedSkins.Clear();
         foreach (var owned in answer.owned) ownedSkins.Add(owned);
         skinPrices.Clear();
@@ -217,13 +217,16 @@ public class OnlineClient : MonoBehaviour
         if (answer.cases != null) Cases = answer.cases;
     }
 
-    void Earned(int amount)
+    void Earned(int amount, string note = null)
     {
-        if (amount <= 0) return;
-        LastEarned = amount;
+        if (amount <= 0 && note == null) return;
+        LastEarned = Mathf.Max(0, amount);
+        LastEarnedNote = note;
         LastEarnedAt = Time.unscaledTime;
-        Debug.Log($"[Online] +{amount} Tokens (now {Tokens})");
+        Debug.Log($"[Online] +{LastEarned} Tokens (now {Tokens}){(note != null ? ": " + note : "")}");
     }
+
+    const string EasyNote = "Easy bots pay no Tokens";
 
     public void RefreshTokens()
     {
@@ -238,7 +241,8 @@ public class OnlineClient : MonoBehaviour
         Ask(null, "POST", "/tokens/match", new MatchBody { kills = kills, won = won, rounds = rounds, seconds = seconds, difficulty = difficulty }, text =>
         {
             UseTokens(text);
-            Earned(JsonUtility.FromJson<TokensAnswer>(text).earned);
+            var answer = JsonUtility.FromJson<TokensAnswer>(text);
+            Earned(answer.earned, difficulty == "Easy" ? EasyNote : null);   // Easy bots pay x0: say so instead of nothing
         });
     }
 
@@ -290,10 +294,11 @@ public class OnlineClient : MonoBehaviour
         if (roomMatchTokensAt < 0f || now < roomMatchTokensAt) return;
         roomMatchTokensAt = -1f;
         int before = tokensBeforeRoomMatch;
+        bool roomEasy = Room != null && Room.difficulty == "Easy";   // the room's bots pay x0: say so instead of nothing
         Ask("tokens", "GET", "/tokens", null, text =>
         {
             UseTokens(text);
-            if (before >= 0) Earned(Tokens - before);
+            if (before >= 0) Earned(Tokens - before, roomEasy ? EasyNote : null);
         });
     }
 

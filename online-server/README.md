@@ -136,11 +136,12 @@ API: хости онлайн-кімнат через внутрішній пор
 ## Tokens (з 1.20)
 
 `tokens.py`: ігрова валюта на онлайн-акаунті (`users.halloween_tokens`, міграція 8), куплені скіни (`owned_skins`) і
-денний облік (`token_days`). 1 токен за вбивство, 5 за виграний матч. Матчі онлайн-кімнат платить хост через
+денний облік (`token_days`). 1 токен за вбивство, 5 за виграний матч, помножені на складність ботів (`DIFFICULTY_PAY`:
+Easy x0, Normal x1, Hard x1.5, Extreme x2). Матчі онлайн-кімнат платить хост через
 внутрішній heartbeat (кожен гравець зі своїми вбивствами, один раз на матч, без денної межі). Одиночні матчі з ботами гра
 надсилає сама (`POST /tokens/match`): сервер перевіряє, що такий матч міг бути (раунди, вбивства, тривалість), не
-частіше 12 на годину, і не більше 40 токенів на день. `GET /tokens` — баланс, куплені скіни й ціни; `POST /tokens/buy`
-купує скін (ціни в `SHOP` у `tokens.py`: AK-47 Halloween 150, M4A1 Halloween 150, ніж Classic Halloween 500, karambit 400, nogektestskin 1000, digle 750, RPG Web 400, AWP AWPOLD 750, and the neon wraps: Neon Cyan / Pink / Green / Yellow for every weapon, 100 each). Перевірка:
+частіше 12 на годину; денної межі немає (з 1.22.5, до того було 40 на день). `GET /tokens` — баланс, куплені скіни й ціни; `POST /tokens/buy`
+купує скін (ціни в `SHOP` у `tokens.py`: AK-47 Halloween 150, M4A1 Halloween 150, ніж Classic Halloween 500, karambit 400, Balisong 750, nogektestskin 1000, digle 750, RPG Web 400, AWP AWPOLD 750; неонові Neon Cyan / Pink / Green / Yellow на кожну зброю по 90, ніж 100; Gold і Pink Scribble на кожну зброю по 75, ніж 100). `POST /tokens/open` відкриває кейс (`CASES`: Neon case 85, Old case 120, Halloween case 350) і дає скін, якого в гравця ще немає (що дорожчий, то рідший). `Tools/check_skin_prices.py` звіряє `"tokens"` у кожному `skin.json` з `SHOP`. Перевірка:
 `tests/smoke_test.py`.
 
 ## Адмін-панель (з 1.20)

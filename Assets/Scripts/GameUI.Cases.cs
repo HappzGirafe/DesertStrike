@@ -125,6 +125,10 @@ public partial class GameUI
                 StartOpening(info);
         }
         if (caseProblem != null) Label(new Rect(x, top + 580f, w, 30f), caseProblem, 19, Danger, TextAnchor.MiddleCenter);
+        else if (Online.Tokens >= 0 && cases.TrueForAll(k => Online.Tokens < k.price))   // none affordable: how Tokens are earned
+            WrapLabel(new Rect(x + 80f, top + 576f, w - 160f, 64f),
+                      $"Earn more in matches: 1 for every kill and 5 for every win, times the bots' difficulty (Easy x0, Normal x1, Hard x1.5, Extreme x2).",
+                      18, Dim);
     }
 
     // A case, drawn: a box with a lid, metal corners and a lock, in the case's colours.

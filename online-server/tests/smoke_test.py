@@ -116,11 +116,11 @@ def main():
     sys.exit(1 if failures else 0)
 
 
-def beat(room_id="", state="lobby", players=(), key=None, match=0):
+def beat(room_id="", state="lobby", players=(), key=None, match=0, difficulty=""):
     internal_key = key or hmac.new(JOIN_SECRET.encode(), b"lowstrike-internal", hashlib.sha256).hexdigest()
     return call("POST", "/internal/slots/room-1/heartbeat", {
         "room_id": room_id, "state": state, "protocol": 5, "version": "1.19", "match_number": match, "terrorist_wins": 8,
-        "swat_wins": 3, "map": "dune",
+        "swat_wins": 3, "map": "dune", "difficulty": difficulty,
         "players": [{"user_id": p[0], "team": p[1], "connected": True, "kills": p[2] if len(p) > 2 else 0} for p in players]},
         base=CONTROL, headers={"X-Internal-Key": internal_key})
 
@@ -238,6 +238,8 @@ def run(join_secret):
     check("Alice shows In match", presence["friends"][0]["status"] == "in_match", presence)
     beat(room["id"], state="over", players=[(a_id, "t", 7), (b_id, "swat", 2)], match=1)
     beat(room["id"], state="over", players=[(a_id, "t", 7), (b_id, "swat", 2)], match=1)   # reported twice: paid once
+    # The host says it played on Easy (the room's Hard may have been set after the start): that match pays nothing.
+    beat(room["id"], state="over", players=[(a_id, "t", 7), (b_id, "swat", 2)], match=2, difficulty="Easy")
     beat(room["id"], state="lobby", players=[(a_id, "t"), (b_id, "swat")])
     status, details = call("GET", f"/rooms/{room['id']}", token=a)
     check("after the match: waiting again", details["status"] == "waiting", details)
@@ -421,23 +423,32 @@ def run(join_secret):
 
     print("tokens")
     status, mine = call("GET", "/tokens", token=a)
-    check("a room's match pays its players once, times its Hard bots (x1.5): Alice's 7 kills and the win",
-          status == 200 and mine["tokens"] == 18 and mine["owned"] == [] and len(mine["shop"]) == 64, mine)
+    check("a room's match pays its players once, times its Hard bots (x1.5): Alice's 7 kills and the win; the one played on Easy nothing",
+          status == 200 and mine["tokens"] == 18 and mine["owned"] == [] and len(mine["shop"]) == 93, mine)
     check("bob_2 lost: his 2 kills x1.5", call("GET", "/tokens", token=b)[1]["tokens"] == 3)
     match = {"kills": 10, "won": True, "rounds": 8, "seconds": 600}
     check("a match too short to be real is refused", call("POST", "/tokens/match", dict(match, seconds=30), a)[0] == 422)
     status, paid = call("POST", "/tokens/match", dict(match, difficulty="Easy"), a)
-    check("Easy bots pay nothing (x0)", status == 200 and paid["earned"] == 0 and paid["tokens"] == 18 and paid["today"] == 0, paid)
+    check("Easy bots pay nothing (x0)", status == 200 and paid["earned"] == 0 and paid["worth"] == 0 and paid["tokens"] == 18
+          and paid["today"] == 0, paid)
     status, paid = call("POST", "/tokens/match", match, a)
     check("own match, no difficulty said (an older game): as Normal, 10 kills and the win", status == 200
           and paid["earned"] == 15 and paid["tokens"] == 33 and paid["today"] == 15, paid)
     status, paid = call("POST", "/tokens/match", dict(match, kills=3, won=False, difficulty="Extreme"), a)
     check("Extreme bots pay double", paid["earned"] == 6 and paid["tokens"] == 39, paid)
     status, paid = call("POST", "/tokens/match", dict(match, kills=40, difficulty="Hard"), a)
-    check("own matches stop at the day's limit", paid["earned"] == 19 and paid["tokens"] == 58 and paid["today"] == 40, paid)
-    check("nothing more today", call("POST", "/tokens/match", match, a)[1]["earned"] == 0)
-    check("a skin that is not for sale", call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Gold"}, a)[0] == 404)
-    check("58 tokens are not enough for the Halloween AK-47 (150)",
+    check("no limit a day (1.22.5): 40 kills and the win on Hard pay all 68", paid["earned"] == 68
+          and paid["tokens"] == 107 and paid["today"] == 89, paid)
+    status, paid = call("POST", "/tokens/match", match, a)
+    check("and the next match pays in full too", paid["earned"] == 15 and paid["tokens"] == 122 and paid["today"] == 104, paid)
+    check("a 1.22.5 game is told there is no limit (0)",
+          call("GET", "/tokens", token=a, headers={"X-Game-Version": "1.22.5"})[1]["day_limit"] == 0)
+    check("an older game still reads 40 (its text says 'up to N a day')", call("GET", "/tokens", token=a)[1]["day_limit"] == 40)
+    easy = [call("POST", "/tokens/match", dict(match, difficulty="Easy"), a)[0] for _ in range(12)]
+    check("Easy matches (nothing to pay) do not use up the 12 reports an hour", easy == [200] * 12
+          and call("POST", "/tokens/match", match, a)[0] == 200, easy)
+    check("a skin that is not for sale", call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Arctic"}, a)[0] == 404)
+    check("137 tokens are not enough for the Halloween AK-47 (150)",
           call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Halloween"}, a)[0] == 409)
 
 
@@ -472,7 +483,7 @@ def run_admin():
     check("not an admin cannot give tokens", call("POST", "/admin/tokens", {"nick": "carol", "amount": 500}, c)[0] == 403)
     status, found = call("GET", "/admin/player?nick=CAROL", token=a)
     check("find a player (any case)", status == 200 and found["nick"] == "carol" and found["owned"] == []
-          and len(found["shop"]) == 64 and "created_at" in found, found)
+          and len(found["shop"]) == 93 and "created_at" in found, found)
     had = found["tokens"]
     check("no such player: 404", call("GET", "/admin/player?nick=nobody_here", token=a)[0] == 404)
     status, given = call("POST", "/admin/tokens", {"nick": "carol", "amount": 100}, a)
@@ -486,7 +497,7 @@ def run_admin():
     check("carol has it as her own", call("GET", "/tokens", token=c)[1]["owned"] == ["knife/Classic Halloween"])
     status, back = call("POST", "/admin/skins", {"nick": "carol", "weapon": "knife", "skin": "Classic Halloween", "owned": False}, a)
     check("take it back", status == 200 and back["owned"] == [], back)
-    check("only shop skins", call("POST", "/admin/skins", {"nick": "carol", "weapon": "ak47", "skin": "Gold"}, a)[0] == 404)
+    check("only shop skins", call("POST", "/admin/skins", {"nick": "carol", "weapon": "ak47", "skin": "Arctic"}, a)[0] == 404)
     status, log = call("GET", "/admin/log", token=a)
     check("every change is logged, newest first", status == 200 and [e["action"] for e in log["entries"]] == [
         "took knife/Classic Halloween", "gave knife/Classic Halloween", f"-100000 tokens ({had + 100} -> 0)",
@@ -510,19 +521,22 @@ def run_admin():
     check("and the digle Desert Eagle for 750", status == 200 and bought["tokens"] == 100, bought)
     check("100 are not enough for nogektestskin (1000)", call("POST", "/tokens/buy", {"weapon": "knife", "skin": "nogektestskin"}, c)[0] == 409)
     prices = {(i["weapon"], i["skin"]): i["price"] for i in bought["shop"]}
-    neon = {(w, f"Neon {c}"): 100 if w == "knife" else 75 if c == "Pink" else 90
-            for w in ("knife", "glock", "usp", "tec9", "m1911", "deagle", "uzi", "mp5", "shotgun", "ak47",
-                      "m4a1", "awp", "rpg", "svd") for c in ("Cyan", "Pink", "Green", "Yellow")}
+    weapons = ("knife", "glock", "usp", "tec9", "m1911", "deagle", "uzi", "mp5", "shotgun", "ak47", "m4a1", "awp", "rpg", "svd")
+    neon = {(w, f"Neon {c}"): 100 if w == "knife" else 90 for w in weapons for c in ("Cyan", "Pink", "Green", "Yellow")}
+    neon.update({(w, look): 100 if w == "knife" else 75 for w in weapons for look in ("Gold", "Pink Scribble")})
     check("the shop's prices", prices == {("ak47", "Halloween"): 150, ("m4a1", "Halloween"): 150, ("knife", "Classic Halloween"): 500,
-                                          ("knife", "karambit"): 400, ("knife", "nogektestskin"): 1000, ("deagle", "digle"): 750,
+                                          ("knife", "karambit"): 400, ("knife", "Balisong"): 750, ("knife", "nogektestskin"): 1000, ("deagle", "digle"): 750,
                                           ("rpg", "Web"): 400, ("awp", "AWPOLD"): 750, **neon}, prices)
 
     print("cases")
-    cases = {k["id"]: k for k in bought["cases"]}
-    check("three cases: neon 85, old 800, Halloween 350", {k: (v["price"], len(v["items"])) for k, v in cases.items()}
-          == {"neon": (85, 56), "old": (800, 4), "halloween": (350, 4)}, cases)
+    new_game = {"X-Game-Version": "1.22.5"}   # the Old case needs 1.22.5 (Gold and Pink Scribble are free in older games)
+    cases = {k["id"]: k for k in call("GET", "/tokens", token=c, headers=new_game)[1]["cases"]}
+    check("three cases: neon 85, old 120, Halloween 350", {k: (v["price"], len(v["items"])) for k, v in cases.items()}
+          == {"neon": (85, 56), "old": (120, 32), "halloween": (350, 4)}, cases)
+    check("a game before 1.22.5 is not offered the old case", [k["id"] for k in bought["cases"]] == ["neon", "halloween"], bought["cases"])
+    check("nor can it open it", call("POST", "/tokens/open", {"case": "old"}, c)[0] == 426)
     check("no such case", call("POST", "/tokens/open", {"case": "gold"}, c)[0] == 404)
-    check("100 tokens are not enough for the old case", call("POST", "/tokens/open", {"case": "old"}, c)[0] == 409)
+    check("100 tokens are not enough for the old case (120)", call("POST", "/tokens/open", {"case": "old"}, c, headers=new_game)[0] == 409)
     call("POST", "/admin/tokens", {"nick": "carol", "amount": 2000}, a)
     halloween = set(cases["halloween"]["items"])
     status, opened = call("POST", "/tokens/open", {"case": "halloween"}, c)
@@ -536,9 +550,9 @@ def run_admin():
     check("then it does not open (and costs nothing)", status == 409 and call("GET", "/tokens", token=c)[1]["tokens"] == 1050, again)
     status, opened = call("POST", "/tokens/open", {"case": "neon"}, c)
     check("a neon case gives a neon skin for 85", status == 200 and opened["won"] in cases["neon"]["items"] and opened["tokens"] == 965, opened)
-    status, opened = call("POST", "/tokens/open", {"case": "old"}, c)
+    status, opened = call("POST", "/tokens/open", {"case": "old"}, c, headers=new_game)
     check("the old case gives an old skin carol has not got (not the digle she bought)", status == 200
-          and opened["won"] in cases["old"]["items"] and opened["won"] != "deagle/digle" and opened["tokens"] == 165, opened)
+          and opened["won"] in cases["old"]["items"] and opened["won"] != "deagle/digle" and opened["tokens"] == 845, opened)
 
 
     print("password recovery by email")

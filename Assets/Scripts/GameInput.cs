@@ -37,6 +37,8 @@ public static class GameInput
     public static bool CrouchOnC => Application.platform == RuntimePlatform.WebGLPlayer;
     public static bool WalkHeld => !Touch && Input.GetKey(KeyCode.LeftShift);
     public static bool ReloadDown => Touch ? TouchControls.Down(TouchButton.Reload) : Input.GetKeyDown(KeyCode.R);
+    /// <summary>F: look the gun in hand over (the inspect). On a phone an INSPECT button the player adds in Settings.</summary>
+    public static bool InspectDown => Touch ? TouchControls.Down(TouchButton.Inspect) : Input.GetKeyDown(KeyCode.F);
 
     /// <summary>A weapon slot picked directly (keys 1 / 2 / 3), or null.</summary>
     public static WeaponSlot? SlotDown

@@ -109,6 +109,8 @@ public partial class NetSession : MonoBehaviour
     string resolvingHost;
     int resolvingPort;
     public string LobbySettings { get; private set; } = "";
+    /// <summary>A guest: the host's bots' difficulty, which a match's Tokens are paid by (hosts before 1.22.5 do not say).</summary>
+    public BotDifficulty? HostDifficulty { get; private set; }
     public int MyNetId { get; private set; }
     public string PlayerName = "Player";
     public Team PreferredTeam = Team.Terrorists;
@@ -359,6 +361,7 @@ public partial class NetSession : MonoBehaviour
         AllowedAccounts.Clear();
         Peers.Clear();
         LobbyPlayers.Clear();
+        HostDifficulty = null;
         MyNetId = 0;
         events.SetLength(0);
         eventCount = 0;
@@ -698,6 +701,9 @@ public partial class NetSession : MonoBehaviour
             w.Write((byte)Msg.Welcome);
             w.Write(HostName);
             w.Write(sentAt);   // back to the player, who measures the ping with it
+            // 1.22.5: the bots' difficulty (Tokens are paid by it), also for a guest who joins a match already running
+            // and so never sees the lobby. Older guests stop reading before this.
+            w.Write((byte)(1 + (int)gm.Difficulty));
         }), from);
     }
 
@@ -844,6 +850,8 @@ public partial class NetSession : MonoBehaviour
             w.Write(gm.Map.Id);
             w.Write((byte)names.Count);
             foreach (var name in names) w.Write(name);
+            // 1.22.5: the bots' difficulty, so a guest is paid its Tokens by it (older guests stop reading before this).
+            w.Write((byte)(1 + (int)gm.Difficulty));
         });
         foreach (var peer in Peers)
             if (!peer.Away) Send(data, peer.EndPoint);
@@ -1047,6 +1055,7 @@ public partial class NetSession : MonoBehaviour
             case Msg.Welcome:
                 HostName = reader.ReadString();
                 PingMs = (Time.unscaledTime - reader.ReadSingle()) * 1000f;
+                ReadHostDifficulty(reader);
                 if (!Connected) Debug.Log($"[Net] Connected to {HostName} (ping {PingMs:0} ms)");
                 Connected = true;
                 Status = "";
@@ -1061,6 +1070,7 @@ public partial class NetSession : MonoBehaviour
                 LobbyPlayers.Clear();
                 int count = reader.ReadByte();
                 for (int i = 0; i < count; i++) LobbyPlayers.Add(reader.ReadString());
+                ReadHostDifficulty(reader);
                 Connected = true;
                 break;
             case Msg.Snapshot:
@@ -1420,6 +1430,14 @@ public partial class NetSession : MonoBehaviour
         {
             // Unreachable for a moment (e.g. a broadcast address without a route): the next send retries.
         }
+    }
+
+    // A 1.22.5 host ends its welcome and lobby with its bots' difficulty (an older host's end before it).
+    void ReadHostDifficulty(BinaryReader reader)
+    {
+        if (reader.BaseStream.Position >= reader.BaseStream.Length) return;
+        int level = reader.ReadByte() - 1;
+        if (level >= (int)BotDifficulty.Easy && level <= (int)BotDifficulty.Extreme) HostDifficulty = (BotDifficulty)level;
     }
 
     static byte[] Packet(Action<BinaryWriter> write)

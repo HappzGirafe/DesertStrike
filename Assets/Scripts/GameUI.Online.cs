@@ -205,7 +205,7 @@ public partial class GameUI
                 string state = !room.server_online ? "server offline" : room.status == "playing" ? "Playing" : "Waiting";
                 Label(new Rect(16f, ry + 34f, rw - 220f, 28f),
                       $"{MapName(room.map)}  ·  {room.players}/{room.max_players} players{(room.spectators > 0 ? $" + {room.spectators} watching" : "")}  ·  " +
-                      $"{state}  ·  {room.difficulty} bots  ·  host {room.owner}", 16, room.status == "playing" ? InMatchColor : Dim);
+                      $"{state}  ·  {RoomBots(room.difficulty)}  ·  host {room.owner}", 16, room.status == "playing" ? InMatchColor : Dim);
                 if (room.@private) DrawLock(rw - 210f, ry + 24f, LockColor);
                 if (Button(new Rect(rw - 170f, ry + 13f, 150f, 44f), full ? "FULL" : "JOIN", false, !full && room.server_online && !online.Busy, 20))
                     online.JoinRoom(room.id, OnlineTeamKey, problem => ShowOnlineResult(problem));
@@ -250,6 +250,10 @@ public partial class GameUI
     }
 
     static string MapName(string id) => MapCatalog.Find(id)?.Name ?? id;
+
+    /// <summary>"Hard bots (Tokens ×1.5)": a room's bots and what its matches pay (an Easy room pays nothing).</summary>
+    static string RoomBots(string difficulty) =>
+        Enum.TryParse(difficulty, out BotDifficulty level) ? $"{difficulty} bots (Tokens ×{TokenRate(level)})" : $"{difficulty} bots";
 
     void DrawCreateRoom(float x, float y, float w, float bottom)
     {
@@ -378,7 +382,7 @@ public partial class GameUI
             if (room.is_owner && !playing && Button(new Rect(right + column - 160f, ry - 2f, 160f, 36f), "CHANGE", false, true, 17)) roomEditing = true;
             ry += 40f;
             WrapLabel(new Rect(right, ry, column, 90f),
-                      $"{MapName(room.map)}  ·  {room.Terrorists}v{room.Swat}  ·  {room.difficulty} bots  ·  first to {room.rounds}  ·  " +
+                      $"{MapName(room.map)}  ·  {room.Terrorists}v{room.Swat}  ·  {RoomBots(room.difficulty)}  ·  first to {room.rounds}  ·  " +
                       $"friendly fire {(room.friendly_fire ? "on" : "off")}" +
                       (Math.Max(room.Terrorists, room.Swat) <= 3 && (room.closed_site == "A" || room.closed_site == "B") ? $"  ·  site {room.closed_site} closed" : ""), 19, Dim);
             ry += 70f;
@@ -419,6 +423,8 @@ public partial class GameUI
         y = OptionRow(x - 40f, y, "Map", names, Array.FindIndex(maps, m => m.Id == room.map), i => Change(s => s.map = maps[i].Id), column);
         y = TeamCountsRow(x - 40f, y, column, "room", room.Terrorists, room.Swat, (t, s) => Change(body => body.SetTeams(t, s)));
         string[] difficulties = { "Easy", "Normal", "Hard", "Extreme" };
+        if (Enum.TryParse(room.difficulty, out BotDifficulty roomLevel))   // what the room's matches pay, as in the menus
+            Label(new Rect(x, y, column, 34f), $"Tokens ×{TokenRate(roomLevel)}", 18, Pumpkin, TextAnchor.MiddleRight);
         y = OptionRow(x - 40f, y, "Bot difficulty", difficulties, Array.IndexOf(difficulties, room.difficulty), i => Change(s => s.difficulty = difficulties[i]), column);
         int[] rounds = { 3, 5, 8, 16 };
         y = OptionRow(x - 40f, y, "Rounds to win", new[] { "3", "5", "8", "16" }, Array.IndexOf(rounds, room.rounds), i => Change(s => s.rounds = rounds[i]), column);

@@ -73,7 +73,8 @@ public class BotController : MonoBehaviour, ICombatantController
     /// <summary>The round's site of the Terrorist bots ("A", "B", or null: no plant), for a bot that joins mid-round.</summary>
     public static string RoundTarget;
 
-    bool HoldingAngle => routeIndex >= route.Count && !hunting;
+    // At its post watching an angle (not while it has walked off for a gun: no crouch or holding bonuses on the way).
+    bool HoldingAngle => routeIndex >= route.Count && !hunting && !gunHuntOn && weaponToFetch == null;
     static bool Learned => BotKnowledge.Instance != null && BotKnowledge.Instance.Active;
 
     static Skill SkillFor(BotDifficulty difficulty)
@@ -145,6 +146,7 @@ public class BotController : MonoBehaviour, ICombatantController
     /// <summary>Took over a person's player (GameManager.StandIn): onto the navmesh where it stands, if alive.</summary>
     public void TakeOver()
     {
+        enemySeenAt = Time.time;   // the person may have been fighting a moment ago: its own 15 s before a gun hunt
         agent.enabled = false;
         if (!Self.IsAlive) return;   // dead: it comes back with the next round (Respawn)
         Vector3 p = transform.position;
@@ -186,6 +188,11 @@ public class BotController : MonoBehaviour, ICombatantController
         target = null;
         targetVisible = false;
         lastSeenTime = -99f;
+        enemySeenAt = -99f;
+        upgrade = null;
+        gunHuntOn = false;
+        holdLeftAfterHunt = -1f;
+        failedGuns.Clear();
         alertUntil = -1f;
         preAim = null;
         preAimedSighting = false;
@@ -566,61 +573,131 @@ public class BotController : MonoBehaviour, ICombatantController
         return false;
     }
 
-    // No enemy seen for UpgradeAfter seconds of the round: walk to the nearest gun on the ground that is better than
-    // the one carried (dearer), and swap for it. Seeing an enemy on the way calls it off (Scan).
+    // No enemy seen for UpgradeAfter seconds (its own clock: losing sight of one and walking to where it was does not
+    // count as 15 s): walk to the nearest gun on the ground that is better than the one carried, and swap for it.
+    // Seeing an enemy on the way calls it off (Scan). A bot that left its post for the gun goes back to hold it.
     const float UpgradeAfter = 15f;
     WeaponDrops.Dropped upgrade;
-    float nextUpgradeLook;
+    float nextUpgradeLook, enemySeenAt = -99f;
+    bool gunHuntOn;
+    Vector3? gunHuntPost;              // the post it left for the gun (null: it was on its way, and carries on from there)
+    float gunHuntStart, gunHuntDeadline, holdLeftAfterHunt = -1f;
+    readonly HashSet<int> failedGuns = new HashSet<int>();   // guns it could not get this round: not tried again
 
     bool FetchBetterWeapon()
     {
         var gm = GameManager.Instance;
-        if (gm.State != MatchState.Live || gm.Warmup || Time.time - Mathf.Max(lastSeenTime, gm.RoundLiveAt) < UpgradeAfter)
+        if (gm.State != MatchState.Live || gm.Warmup || Time.time - Mathf.Max(enemySeenAt, gm.RoundLiveAt) < UpgradeAfter)
         {
-            upgrade = null;
+            EndGunHunt();
             return false;
         }
-        if (upgrade != null && !gm.Drops.Items.Contains(upgrade)) upgrade = null;   // someone took it first
+        if (upgrade != null && (!gm.Drops.Items.Contains(upgrade) || !IsBetter(upgrade) || Time.time > gunHuntDeadline))
+        {
+            // Someone took it first, it is no longer better (another gun was picked up on the way), or it cannot be reached.
+            if (Time.time > gunHuntDeadline) failedGuns.Add(upgrade.Id);
+            upgrade = null;
+            nextUpgradeLook = 0f;   // look for another at once
+        }
         if (upgrade == null && Time.time >= nextUpgradeLook)
         {
             nextUpgradeLook = Time.time + 1.5f;
-            upgrade = BetterWeaponOnGround();
-            if (upgrade != null) Debug.Log($"[Bots] {Self.DisplayName} saw no enemy for {UpgradeAfter:0} s: going for the {upgrade.Data.Name}");
+            var found = BetterWeaponOnGround(out float pathLength);
+            if (found == null) EndGunHunt();
+            else
+            {
+                if (!gunHuntOn) Debug.Log($"[Bots] {Self.DisplayName} saw no enemy for {UpgradeAfter:0} s: going for the {found.Data.Name}");
+                StartGunHunt(found, pathLength);
+            }
         }
         if (upgrade == null) return false;
         agent.updateRotation = true;
-        if (FlatDistance(transform.position, upgrade.Position) < WeaponDrops.SwapRadius - 0.6f)
+        if (FlatDistance(transform.position, upgrade.Position) < WeaponDrops.SwapRadius - 0.6f
+            && Mathf.Abs(transform.position.y - upgrade.Position.y) < 1.8f)   // within PickUp's reach
         {
             var gun = upgrade;
-            upgrade = null;
             if (gm.Drops.PickUp(Self, gun.Id)) Self.Equip(Self.BestSlot());
+            else failedGuns.Add(gun.Id);
+            EndGunHunt();
             return true;
         }
         MoveTo(upgrade.Position);
         return true;
     }
 
-    // The nearest gun on the ground (that can be walked to) better than what is carried: a dearer main gun, or with no
-    // main gun a dearer pistol too.
-    WeaponDrops.Dropped BetterWeaponOnGround()
+    void StartGunHunt(WeaponDrops.Dropped gun, float pathLength)
     {
-        int primary = Self.Primary != null ? Self.Primary.Data.Price : 0, secondary = Self.Secondary != null ? Self.Secondary.Data.Price : 0;
+        bool holding = HoldingAngle;
+        upgrade = gun;
+        gunHuntDeadline = Time.time + pathLength / Mathf.Max(1f, agent.speed) + 5f;   // the walk, and some time to spare
+        if (gunHuntOn) return;
+        gunHuntOn = true;
+        gunHuntStart = Time.time;
+        gunHuntPost = null;
+        if (holding)
+        {
+            gunHuntPost = transform.position;
+            holdLeftAfterHunt = Mathf.Max(4f, holdUntil - Time.time);
+        }
+    }
+
+    // The gun hunt is over (got it, called off, or nothing left to get): back to the round plan.
+    void EndGunHunt()
+    {
+        upgrade = null;
+        if (!gunHuntOn) return;
+        gunHuntOn = false;
+        waypointDeadline += Time.time - gunHuntStart;   // the time away does not count against the waypoint it was going to
+        if (gunHuntPost is Vector3 post && routeIndex >= route.Count)
+        {
+            route.Add(post);   // back to its post, to hold it for the rest of its time (AdvanceWaypoint)
+            waypointDeadline = Time.time + 30f;
+        }
+    }
+
+    // What a carried gun is worth to a bot: its price, or nothing once it is out of ammo.
+    static int Worth(WeaponInstance weapon) => weapon != null && weapon.Mag + weapon.Reserve > 0 ? weapon.Data.Price : 0;
+
+    // Better than what is carried: a dearer main gun, or with no usable main gun a dearer pistol too; and loaded (at least
+    // a magazine's worth, two rockets), so a bot does not swap a full rifle for an AWP with one round left.
+    bool IsBetter(WeaponDrops.Dropped d)
+    {
+        if (d.Data.IsMelee || d.Mag + d.Reserve < Mathf.Max(2, d.Data.MagSize) || (d.DroppedBy == Self && Time.time < d.NoPickupUntil))
+            return false;
+        int primary = Worth(Self.Primary);
+        return d.Data.Slot == WeaponSlot.Primary ? d.Data.Price > primary : primary == 0 && d.Data.Price > Worth(Self.Secondary);
+    }
+
+    // The nearest better gun on the ground by the way there on foot (not through walls) that it has not failed to get
+    // this round; pathLength is the length of that way.
+    WeaponDrops.Dropped BetterWeaponOnGround(out float pathLength)
+    {
+        pathLength = 0f;
         var candidates = new List<WeaponDrops.Dropped>();
         foreach (var d in GameManager.Instance.Drops.Items)
-        {
-            if (d.Data.IsMelee || d.Mag + d.Reserve <= 0 || (d.DroppedBy == Self && Time.time < d.NoPickupUntil)) continue;
-            bool better = d.Data.Slot == WeaponSlot.Primary ? d.Data.Price > primary : Self.Primary == null && d.Data.Price > secondary;
-            if (better) candidates.Add(d);
-        }
+            if (!failedGuns.Contains(d.Id) && IsBetter(d)) candidates.Add(d);
         candidates.Sort((a, b) => FlatDistance(transform.position, a.Position).CompareTo(FlatDistance(transform.position, b.Position)));
+        WeaponDrops.Dropped best = null;
+        float bestLength = float.MaxValue;
         var path = new NavMeshPath();
-        for (int i = 0; i < candidates.Count && i < 3; i++)
+        for (int i = 0; i < candidates.Count && i < 6; i++)
         {
-            if (!NavMesh.SamplePosition(candidates[i].Position, out var hit, 2f, NavMesh.AllAreas)) continue;
-            if (NavMesh.CalculatePath(transform.position, hit.position, NavMesh.AllAreas, path) && path.status == NavMeshPathStatus.PathComplete)
-                return candidates[i];
+            if (FlatDistance(transform.position, candidates[i].Position) >= bestLength) break;   // no shorter way on foot from here
+            // Near the walkable ground, so that standing there the gun is in reach (PickUp).
+            if (!NavMesh.SamplePosition(candidates[i].Position, out var hit, 1.2f, NavMesh.AllAreas)) continue;
+            if (!NavMesh.CalculatePath(transform.position, hit.position, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete)
+                continue;
+            float length = 0f;
+            var corners = path.corners;
+            for (int c = 1; c < corners.Length; c++) length += Vector3.Distance(corners[c - 1], corners[c]);
+            if (length < bestLength)
+            {
+                bestLength = length;
+                best = candidates[i];
+            }
         }
-        return null;
+        if (best != null) pathLength = bestLength;
+        return best;
     }
 
     // No main gun: go for one lying near (a fallen player's), when in sight and not far.
@@ -642,7 +719,7 @@ public class BotController : MonoBehaviour, ICombatantController
             float best = 14f;
             foreach (var d in gm.Drops.Items)
             {
-                if (d.Data.Slot != WeaponSlot.Primary) continue;
+                if (d.Data.Slot != WeaponSlot.Primary || d.Mag + d.Reserve <= 0) continue;   // an empty one is no use
                 float distance = FlatDistance(transform.position, d.Position);
                 if (distance < best && Ballistics.HasLineOfSight(Self.EyePosition, d.Position + Vector3.up * 0.3f))
                 {
@@ -722,7 +799,8 @@ public class BotController : MonoBehaviour, ICombatantController
             toTarget.y = 0f;
             preAimedSighting = preAim.HasValue && Vector3.Angle(transform.forward, toTarget) < 15f;
         }
-        upgrade = null;   // an enemy in sight: no time for a better gun now
+        EndGunHunt();   // an enemy in sight: no time for a better gun now
+        enemySeenAt = Time.time;
         target = best;
         headVisible = bestHead;
         chestVisible = bestChest;
@@ -874,6 +952,8 @@ public class BotController : MonoBehaviour, ICombatantController
         if (routeIndex >= route.Count)
         {
             holdUntil = timed ? Mathf.Max(waitUntil, Time.time + 4f) : Time.time + holdDuration;
+            if (holdLeftAfterHunt >= 0f) holdUntil = Time.time + holdLeftAfterHunt;   // back at its post after a gun
+            holdLeftAfterHunt = -1f;
             crouchHolding = holdCrouched ?? Random.value < 0.4f;   // some hold their angle crouched, as players do
         }
     }

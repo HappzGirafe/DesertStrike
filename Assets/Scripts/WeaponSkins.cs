@@ -16,6 +16,8 @@ public class SkinInfo
     public float smoothness = 0.2f;
     public float metallic;
     public float[] rotation;          // [x, y, z] degrees: turns a skin's model (a pistol or knife around its grip)
+    public float[] offset;            // [x, y, z] metres: moves a pistol's or knife's model in the hand after its turn
+                                      // (x right, y up, z forward), e.g. to show more of a knife held side-on
     public float[] projectileRotation; // [x, y, z] degrees: turns the skin's projectile (projectile.fbx) in flight
     public bool locked;               // true: only a logged-in player can use it (see Accounts)
     public int tokens;                // its price in Tokens (online-server/tokens.py has the real one); 0: free
@@ -110,6 +112,7 @@ public class WeaponSkin
     public float Smoothness = 0.2f;
     public float Metallic;
     public Vector3 Rotation;                               // extra turn of the model in the hand (degrees)
+    public Vector3 Offset;                                 // then moved in the hand (metres; pistols and knives)
     public string Projectile;                              // Resources path of the skin's own projectile model, or null
     public Vector3 ProjectileRotation;
     public bool Locked;                                    // only with an account (skin.json "locked": true)
@@ -473,6 +476,7 @@ public static class WeaponSkins
                 Metallic = info.metallic,
             };
             if (info.rotation != null && info.rotation.Length == 3) skin.Rotation = new Vector3(info.rotation[0], info.rotation[1], info.rotation[2]);
+            if (info.offset != null && info.offset.Length == 3) skin.Offset = new Vector3(info.offset[0], info.offset[1], info.offset[2]);
             skin.Locked = info.locked;
             skin.TokenPrice = info.tokens;
             if (entry.hasProjectile) skin.Projectile = entry.folder + "/projectile";
