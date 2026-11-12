@@ -281,6 +281,29 @@ While in a LAN game the game keeps running when its window is not in front, so t
 - Unity menu **Low Strike > Build iOS Xcode Project** (needs Unity's iOS Build Support module) → `Builds/iOS/`,
   which Xcode on a Mac builds and installs (see Play above)
 
+### Demo
+
+A demo for trying the game: only Dune, matches against bots and LAN games, and nothing online (no online rooms,
+accounts, Tokens, friends, inventory or cases; Extreme bots stay locked, and the tutorial is on Dune). It is an app of
+its own, "Low Strike Demo", so it sits next to the game with its own settings: on Windows it unpacks to
+`%LOCALAPPDATA%\LowStrikeDemo`, on Android it is `com.happzgirafe.lowstrike.demo`. In a LAN game a demo joins only
+games on Dune (on another map it says so and leaves; the game list already marks them); players of the whole game
+can join a demo's game.
+
+- Unity menu **Low Strike > Build Windows Demo** → `Builds/WindowsDemo/`, then the one-file exe:
+  `powershell -ExecutionPolicy Bypass -File Tools/build_launcher.ps1 -Demo` → `Builds/LowStrike-Demo-Windows.exe`
+- Unity menu **Low Strike > Build Android Demo** → `Builds/AndroidDemo/LowStrike-Demo-Android.apk`
+- In code it is `Edition.Demo`: the demo is compiled with `LOWSTRIKE_DEMO`, and `-ds-demo` makes the whole game act
+  as the demo for a run (tests). Its builds leave the other maps' files out.
+
+### Hidden maps
+
+A map can be finished before it goes into the game: `Hidden = true` in its `MapCatalog` entry (`GameMap.cs`). No
+menu, LAN game or online room offers it, and builds leave its files out (`Assets/Resources/Maps/<id>` and
+`MapCards/<id>.png`; while a build runs they wait in `BuildLeftOut/`). `DesertStrikeSetup.BuildWindowsWithHiddenMaps`
+makes a test build that has them (`Builds/WindowsHidden/`), where `-ds-map <id>` plays one. Taking `Hidden` away
+puts the map in the game.
+
 ## Controls
 
 | Key | Action |

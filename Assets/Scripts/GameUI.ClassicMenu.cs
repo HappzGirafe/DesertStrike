@@ -20,7 +20,7 @@ public partial class GameUI
         float w = Mathf.Min(1480f, width - 40f), x = (width - w) / 2f;
         float column = (w - 120f) / 2f, right = x + column + 40f;
         Panel(new Rect(x, top, w, 720f));
-        Label(new Rect(x, top + 20f, w, 80f), "LOW STRIKE", 66, Gold, TextAnchor.MiddleCenter);
+        Label(new Rect(x, top + 20f, w, 80f), Edition.Demo ? "LOW STRIKE DEMO" : "LOW STRIKE", 66, Gold, TextAnchor.MiddleCenter);
         Label(new Rect(x, top + 95f, w, 30f), $"Terrorists vs SWAT on {gm.Map.Description}", 22, Dim, TextAnchor.MiddleCenter);
         DrawAccountBox(x + 24f, top + 22f);
         if (Accounts.IsOnline && Online.Tokens >= 0)   // between the title and EXIT
@@ -42,17 +42,27 @@ public partial class GameUI
         y = Mathf.Max(leftEnd, rightEnd) + 6f;
 
         const float small = 188f, gap = 12f;
-        float buttons = 300f + 5f * small + 5f * gap, bx = x + (w - buttons) / 2f;
+        int count = Edition.Demo ? 2 : 5;   // the demo: LAN GAME and SETTINGS (nothing online, no friends or inventory)
+        float buttons = 300f + count * small + count * gap, bx = x + (w - buttons) / 2f;
         if (Button(new Rect(bx, y, 300f, 66f), "START MATCH", true, true, 30)) gm.StartMatch();
         bx += 300f + gap;
-        if (Button(new Rect(bx, y, small, 66f), "PLAY ONLINE", false, true, 21)) OpenOnline();
-        bx += small + gap;
+        if (!Edition.Demo)
+        {
+            if (Button(new Rect(bx, y, small, 66f), "PLAY ONLINE", false, true, 21)) OpenOnline();
+            bx += small + gap;
+        }
         if (Button(new Rect(bx, y, small, 66f), "LAN GAME", false, true, 21))
         {
             if (WebLink.Available) gm.MenuNotice = BrowserNoLan;   // the browser version
             else OpenLan();
         }
         bx += small + gap;
+        if (Edition.Demo)
+        {
+            if (Button(new Rect(bx, y, small, 66f), "SETTINGS", false, true, 21)) settingsOpen = true;
+            ClassicMenuFooter(x, y + 82f, w);
+            return;
+        }
         bool onlineFriends = Accounts.IsOnline;
         int requests = onlineFriends ? Online.RequestCount + Online.InviteCount : gm.Friends.Incoming.Count;
         int online = onlineFriends ? Online.Friends.FindAll(f => f.status == "online" || f.status == "in_match").Count
@@ -69,7 +79,12 @@ public partial class GameUI
         if (Button(new Rect(bx, y, small, 66f), "INVENTORY", false, true, 21)) inventoryOpen = true;
         bx += small + gap;
         if (Button(new Rect(bx, y, small, 66f), "SETTINGS", false, true, 21)) settingsOpen = true;
-        y += 82f;
+        ClassicMenuFooter(x, y + 82f, w);
+    }
+
+    // Under the buttons: a message from the game, then the keys.
+    void ClassicMenuFooter(float x, float y, float w)
+    {
         if (!string.IsNullOrEmpty(gm.MenuNotice))
         {
             Label(new Rect(x, y - 6f, w, 26f), gm.MenuNotice, 18, Danger, TextAnchor.MiddleCenter);

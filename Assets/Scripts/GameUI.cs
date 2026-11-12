@@ -79,7 +79,7 @@ public partial class GameUI : MonoBehaviour
         Accounts.Changed += () => gm.Net.PlayerName = Accounts.LoggedIn ? Accounts.Current : PlayerPrefs.GetString(NameKey, Environment.UserName);
         var commandLine = Environment.GetCommandLineArgs();
         int accountArg = Array.IndexOf(commandLine, "-ds-account-screen");   // [signup]: screenshots of it
-        askAccount = accountArg >= 0 || !Array.Exists(commandLine, a => a.StartsWith("-ds-"));
+        askAccount = !Edition.Demo && (accountArg >= 0 || !Array.Exists(commandLine, a => a.StartsWith("-ds-")));
         accountSignUp = accountArg >= 0 && accountArg + 1 < commandLine.Length && commandLine[accountArg + 1] == "signup";
         lanOpen = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-find") >= 0;   // smoke test: search the network
         settingsOpen = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-settings") >= 0;   // smoke-test screenshots
@@ -286,15 +286,16 @@ public partial class GameUI : MonoBehaviour
     /// <summary>The map: choosing one loads it at once, so it shows behind the menu.</summary>
     float MapRow(float x, float y, float rowWidth)
     {
-        var names = new string[MapCatalog.All.Length];
+        var maps = MapCatalog.Playable;
+        var names = new string[maps.Length];
         int selected = -1;
         for (int i = 0; i < names.Length; i++)
         {
-            names[i] = MapCatalog.All[i].Name;
-            if (MapCatalog.All[i].Id == gm.Map.Id) selected = i;
+            names[i] = maps[i].Name;
+            if (maps[i].Id == gm.Map.Id) selected = i;
         }
-        return OptionRow(x, y, "Map", names, selected, i => gm.SelectMap(MapCatalog.All[i].Id), rowWidth,
-                         i => MapCatalog.All[i].AccountOnly && !Accounts.LoggedIn);
+        return OptionRow(x, y, "Map", names, selected, i => gm.SelectMap(maps[i].Id), rowWidth,
+                         i => maps[i].AccountOnly && !Accounts.LoggedIn);
     }
 
     float PlayersRow(float x, float y, float rowWidth) =>
@@ -629,10 +630,16 @@ public partial class GameUI : MonoBehaviour
         }
         foreach (var host in hosts)
         {
-            Fill(new Rect(x + 40f, y, w - 80f, 50f), new Color(1f, 1f, 1f, 0.06f));
+            // The demo joins only games on Dune (a game before 1.22.5 does not say its map: that is checked on joining).
+            bool otherMap = Edition.Demo && host.MapId != null && !MapCatalog.CanPlay(host.MapId);
+            Fill(new Rect(x + 40f, y, w - 80f, 50f), otherMap ? new Color(0.85f, 0.25f, 0.2f, 0.14f) : new Color(1f, 1f, 1f, 0.06f));
             string state = host.InMatch ? "match running" : "in lobby";
             Label(new Rect(x + 55f, y, w - 300f, 50f), $"{host.Name}   ({host.Players} players, {state})   {host.Address}", 20, Color.white);
-            if (Button(new Rect(x + w - 200f, y + 6f, 150f, 38f), "JOIN", false, true, 20)) gm.Net.Join(host.Address);
+            if (Button(new Rect(x + w - 200f, y + 6f, 150f, 38f), "JOIN", false, true, 20))
+            {
+                if (otherMap) gm.MenuNotice = $"This game is on {MapCatalog.Find(host.MapId)?.Name ?? host.MapId}. The demo has only Dune.";
+                else gm.Net.Join(host.Address);
+            }
             y += 58f;
         }
 
@@ -1088,6 +1095,11 @@ public partial class GameUI : MonoBehaviour
 
     void OpenAccount(string message = null, bool? online = null)
     {
+        if (Edition.Demo)   // no accounts in the demo: what they unlock (Extreme bots) is the whole game's
+        {
+            gm.MenuNotice = "Not in the demo: get the full game";
+            return;
+        }
         if (inventoryOpen) CloseInventory();
         settingsOpen = false;
         accountOpen = true;
@@ -1100,6 +1112,12 @@ public partial class GameUI : MonoBehaviour
     /// <summary>Top left of the main menu: who is playing, and the way to log in or out.</summary>
     void DrawAccountBox(float x, float y)
     {
+        if (Edition.Demo)   // no accounts: what this is, and the way to the whole game
+        {
+            Label(new Rect(x, y, 420f, 28f), "Low Strike demo: only Dune", 20, Gold);
+            if (Button(new Rect(x, y + 32f, 260f, 38f), "GET THE FULL GAME", false, true, 18)) OpenFullGame();
+            return;
+        }
         if (Accounts.LoggedIn)
         {
             Label(new Rect(x, y, 420f, 28f), $"Logged in as {Accounts.Current}{(Accounts.IsOnline ? "  (online)" : "")}", 20, Gold);
@@ -1296,7 +1314,7 @@ public partial class GameUI : MonoBehaviour
         OptionRow(x + half + 20f, y, "Start menu", new[] { "New", "Classic" }, GameSettings.ClassicMenu ? 1 : 0, i => GameSettings.SetClassicMenu(i == 1), half);
 
         y = top + 145f;
-        y = OptionRow(right, y, "Voice chat (LAN and online games)", new[] { "Off", "On" }, GameSettings.VoiceChat ? 1 : 0,
+        y = OptionRow(right, y, Edition.Demo ? "Voice chat (LAN games)" : "Voice chat (LAN and online games)", new[] { "Off", "On" }, GameSettings.VoiceChat ? 1 : 0,
                       i => GameSettings.SetVoiceChat(i == 1), column);
         y = OptionRow(right, y, "When the others hear you", new[] { "Hold V", "Open mic" }, (int)GameSettings.Voice,
                       i => GameSettings.SetVoiceMode((VoiceMode)i), column);
@@ -1304,12 +1322,15 @@ public partial class GameUI : MonoBehaviour
         y += 24f;
         y = MicrophoneTest(right, y, column);
         y = SensitivitySlider(right + 40f, y, column);
-        y = OptionRow(right, y, "Online status (friends)", new[] { "Visible", "Hidden" }, Accounts.HideStatus ? 1 : 0,
-                      i => Accounts.SetHideStatus(i == 1), column, i => !Accounts.LoggedIn);
-        WrapLabel(new Rect(right + 40f, y - 14f, column, 44f),
-                  !Accounts.LoggedIn ? "Friends need an account: log in to choose."
-                  : Accounts.HideStatus ? "Hidden: nobody sees when you are online, and you can't see when your friends are online either."
-                  : "Visible: your friends see when you are online.", 16, Dim);
+        if (!Edition.Demo)   // the demo has no accounts, so no friends
+        {
+            y = OptionRow(right, y, "Online status (friends)", new[] { "Visible", "Hidden" }, Accounts.HideStatus ? 1 : 0,
+                          i => Accounts.SetHideStatus(i == 1), column, i => !Accounts.LoggedIn);
+            WrapLabel(new Rect(right + 40f, y - 14f, column, 44f),
+                      !Accounts.LoggedIn ? "Friends need an account: log in to choose."
+                      : Accounts.HideStatus ? "Hidden: nobody sees when you are online, and you can't see when your friends are online either."
+                      : "Visible: your friends see when you are online.", 16, Dim);
+        }
 
         bool tutorial = gm.State == MatchState.Menu && gm.Net.Role == NetSession.Mode.Off;
         int count = (GameInput.Touch ? 4 : 3) + (tutorial ? 1 : 0);

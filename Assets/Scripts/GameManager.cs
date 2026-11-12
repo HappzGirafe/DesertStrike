@@ -210,9 +210,10 @@ public class GameManager : MonoBehaviour
         SoundFX.Init();
         CreateSun();
         MainCamera = CreateCamera();
-        // The saved map, unless it needs an account: nobody is logged in yet (OnAccountChanged loads it then).
+        // The saved map, unless it needs an account: nobody is logged in yet (OnAccountChanged loads it then). The demo
+        // has only Dune.
         var saved = MapCatalog.Find(PlayerPrefs.GetString(MapKey, MapCatalog.DefaultId));
-        MapId = saved != null && (!saved.AccountOnly || Accounts.LoggedIn) ? saved.Id : MapCatalog.DefaultId;
+        MapId = saved != null && MapCatalog.CanPlay(saved.Id) && (!saved.AccountOnly || Accounts.LoggedIn) ? saved.Id : MapCatalog.DefaultId;
         GameMap.KeepMeshesApart = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-export-closed") >= 0;
         LoadMap(MapId);
         Accounts.Changed += OnAccountChanged;
@@ -401,7 +402,7 @@ public class GameManager : MonoBehaviour
         }
         else if (closedSite == "OFF") CloseHalf = false;   // the whole map
         if (State != MatchState.Menu) return;
-        if (MapCatalog.Find(mapId) != null && mapId != MapId)
+        if (MapCatalog.CanPlay(mapId) && mapId != MapId)
         {
             MapId = mapId;
             LoadMap(mapId);
@@ -472,7 +473,7 @@ public class GameManager : MonoBehaviour
     public void SelectMap(string id)
     {
         var entry = MapCatalog.Find(id);
-        if (entry == null || Net.IsClient || (entry.AccountOnly && !Accounts.LoggedIn)) return;
+        if (entry == null || !MapCatalog.CanPlay(id) || Net.IsClient || (entry.AccountOnly && !Accounts.LoggedIn)) return;
         MapId = id;
         PlayerPrefs.SetString(MapKey, id);
         LoadMap(id);
@@ -503,10 +504,22 @@ public class GameManager : MonoBehaviour
         if (Difficulty == BotDifficulty.Extreme) Difficulty = BotDifficulty.Hard;
     }
 
-    /// <summary>A LAN client plays on the host's map (from the lobby, or when the match starts).</summary>
-    public void UseHostMap(string id)
+    /// <summary>
+    /// A LAN client plays on the host's map (from the lobby, or when the match starts). False when this game cannot:
+    /// the demo has only Dune, or the map is one this game does not have; then it leaves the game, saying why.
+    /// </summary>
+    public bool UseHostMap(string id)
     {
-        if (MapCatalog.Find(id) != null) LoadMap(id);
+        string problem = Edition.Demo && !MapCatalog.CanPlay(id) ? $"This game is on {MapCatalog.Find(id)?.Name ?? id}. The demo has only Dune."
+                       : !MapCatalog.HasFiles(id) ? $"This game is on a map your Low Strike does not have ({id}). Use the same version on both."
+                       : null;
+        if (problem != null)
+        {
+            OnNetworkGameEnded(problem);
+            return false;
+        }
+        LoadMap(id);
+        return true;
     }
 
     /// <summary>
@@ -1576,9 +1589,10 @@ public class GameManager : MonoBehaviour
                     }
                     break;
                 case "-ds-map" when hasValue:
-                    // -ds-map <dune|village|halloween|industrial>: plays that map this run (not saved)
+                    // -ds-map <dune|village|halloween|industrial|bone>: plays that map this run (not saved); also a hidden
+                    // map (christmas) in a build that has its files (DesertStrikeSetup.BuildWindowsWithHiddenMaps)
                     string mapId = args[++i];
-                    if (MapCatalog.Find(mapId) != null)
+                    if (MapCatalog.HasFiles(mapId) && (!Edition.Demo || MapCatalog.CanPlay(mapId)))
                     {
                         MapId = mapId;
                         LoadMap(mapId);

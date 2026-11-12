@@ -90,6 +90,11 @@ public partial class GameUI
 
     void OpenOnline()
     {
+        if (Edition.Demo)
+        {
+            gm.MenuNotice = "Not in the demo: get the full game";
+            return;
+        }
         onlineOpen = true;
         onlineCreating = false;
         onlineMessage = null;
@@ -418,7 +423,7 @@ public partial class GameUI
             edit(settings);
             online.ChangeRoom(settings, problem => ShowOnlineResult(problem));
         }
-        var maps = MapCatalog.All;
+        var maps = MapCatalog.Playable;   // not a hidden map
         var names = Array.ConvertAll(maps, m => m.Name);
         y = OptionRow(x - 40f, y, "Map", names, Array.FindIndex(maps, m => m.Id == room.map), i => Change(s => s.map = maps[i].Id), column);
         y = TeamCountsRow(x - 40f, y, column, "room", room.Terrorists, room.Swat, (t, s) => Change(body => body.SetTeams(t, s)));

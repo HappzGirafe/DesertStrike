@@ -29,7 +29,7 @@ public partial class GameUI
         if (narrow)
         {
             DrawLogo(28f, 20f, 44);
-            DrawAccountBox(width - 450f, 18f);
+            DrawAccountBox(width - 450f, 18f);   // the demo: its name instead
             DrawNavRow(24f, 96f, width - 48f);
             x = 24f;
             w = width - 48f;
@@ -70,7 +70,7 @@ public partial class GameUI
         Fill(new Rect(side - 2f, 0f, 2f, RefHeight), new Color(Gold.r, Gold.g, Gold.b, 0.22f));
         float x = 28f, w = side - 56f;
         DrawLogo(x + 6f, 40f, 58, w - 12f);
-        float y = DrawAccountCard(x, 150f, w);
+        float y = Edition.Demo ? DrawDemoCard(x, 150f, w) : DrawAccountCard(x, 150f, w);
         y += 26f;
         foreach (var item in NavItems())
         {
@@ -78,7 +78,7 @@ public partial class GameUI
             y += 62f;
         }
         float bottom = RefHeight - 34f;
-        Text(new Rect(x + 6f, bottom - 6f, w, 24f), "Low Strike " + Application.version, 15, new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
+        Text(new Rect(x + 6f, bottom - 6f, w, 24f), Edition.Title + " " + Application.version, 15, new Color(1f, 1f, 1f, 0.35f), TextAnchor.MiddleLeft);
         if (CanQuit && NavItem(new Rect(x, bottom - 76f, w, 56f), "EXIT", false, null, Color.clear, Danger))
         {
             Debug.Log("[DesertStrike] Exit from the main menu");
@@ -105,6 +105,13 @@ public partial class GameUI
 
     List<(string Text, string Badge, Color BadgeColor, Action Click)> NavItems()
     {
+        if (Edition.Demo)   // nothing online, no accounts: no friends, inventory or cases
+            return new List<(string, string, Color, Action)>
+            {
+                ("LAN GAME", null, Color.clear, OpenLan),
+                ("SETTINGS", null, Color.clear, () => settingsOpen = true),
+                ("CONTROLS", null, Color.clear, () => controlsOpen = true),
+            };
         bool onlineFriends = Accounts.IsOnline;
         int requests = onlineFriends ? Online.RequestCount + Online.InviteCount : gm.Friends.Incoming.Count;
         int online = onlineFriends ? Online.Friends.FindAll(f => f.status == "online" || f.status == "in_match").Count
@@ -201,6 +208,32 @@ public partial class GameUI
         return y + 42f;
     }
 
+    // The demo's card in place of the account: what the demo has, and the way to the whole game.
+    float DrawDemoCard(float x, float y, float w)
+    {
+        var card = new Rect(x, y, w, 86f);
+        Round(card, new Color(1f, 1f, 1f, 0.06f), 14f);
+        Outline(card, new Color(Accent.r, Accent.g, Accent.b, 0.35f), 14f);
+        var pill = new Rect(card.x + 14f, card.y + 23f, 92f, 40f);
+        Glow(pill, new Color(Accent.r, Accent.g, Accent.b, 0.25f), 8f);
+        Round(pill, Accent, 12f);
+        string demo = Loc.T("DEMO");
+        Text(pill, demo, FitSize(demo, 22, pill.width - 10f), Color.white, TextAnchor.MiddleCenter);
+        float tx = pill.xMax + 16f, tw = card.xMax - tx - 12f;
+        FitLabel(new Rect(tx, card.y + 12f, tw, 34f), "Only Dune", 22, Color.white);
+        FitLabel(new Rect(tx, card.y + 46f, tw, 26f), "Bots and LAN games", 17, Dim);
+        y = card.yMax + 10f;
+        if (Button(new Rect(x, y, w, 46f), "GET THE FULL GAME", true, true, 19)) OpenFullGame();
+        return y + 46f;
+    }
+
+    /// <summary>The demo: the website's download page, where the whole game is.</summary>
+    void OpenFullGame()
+    {
+        Debug.Log("[DesertStrike] Demo: opening " + Online.DownloadUrl);
+        Application.OpenURL(Online.DownloadUrl);
+    }
+
     // ----------------------------------------------------------------- the match against bots
 
     Texture2D MapCard(string id)
@@ -213,12 +246,15 @@ public partial class GameUI
         return texture;
     }
 
-    // Every map as a picture; choosing one loads it at once (it shows behind the menu). Locked: log in first.
+    // Every map as a picture; choosing one loads it at once (it shows behind the menu). Locked: log in first. The demo
+    // has Dune alone, as big as one of five, and beside it what else the whole game has.
     float DrawMapCards(float x, float y, float w, float room)
     {
-        var maps = MapCatalog.All;
+        var maps = MapCatalog.Playable;
         const float gap = 18f;
-        float cw = (w - gap * (maps.Length - 1)) / maps.Length, ih = Mathf.Round(Mathf.Clamp(room - 52f, cw * 0.5f, cw * 0.78f)), ch = ih + 52f;
+        int slots = Mathf.Max(maps.Length, 5);
+        float cw = (w - gap * (slots - 1)) / slots, ih = Mathf.Round(Mathf.Clamp(room - 52f, cw * 0.5f, cw * 0.78f)), ch = ih + 52f;
+        if (Edition.Demo) DrawFullGameNote(new Rect(x + maps.Length * (cw + gap), y, w - maps.Length * (cw + gap), ch));
         for (int i = 0; i < maps.Length; i++)
         {
             var map = maps[i];
@@ -249,6 +285,23 @@ public partial class GameUI
             }
         }
         return y + ch;
+    }
+
+    // The demo, beside Dune: what only the whole game has, and the way to it.
+    void DrawFullGameNote(Rect area)
+    {
+        Panel(area, 18f);
+        const float pad = 26f;
+        float tw = area.width - 2f * pad;
+        Label(new Rect(area.x + pad, area.y + 18f, tw, 32f), "MORE IN THE FULL GAME", 22, Gold);
+        var others = new List<string>();
+        foreach (var map in MapCatalog.All)
+            if (!map.Hidden && map.Id != MapCatalog.DefaultId) others.Add(map.Name);
+        FitLabel(new Rect(area.x + pad, area.y + 58f, tw, 30f), $"More maps: {string.Join(", ", others)}", 20, Color.white);
+        FitLabel(new Rect(area.x + pad, area.y + 90f, tw, 30f), "Online rooms, friends, skins and cases", 20, Color.white);
+        float bh = Mathf.Min(56f, area.height - 150f);
+        if (bh >= 40f && Button(new Rect(area.x + pad, area.yMax - bh - 20f, Mathf.Min(360f, tw), bh), "GET THE FULL GAME", true, true, 20))
+            OpenFullGame();
     }
 
     // Who plays and how, in one panel: team and bots on the first line, the number of players on the second, the

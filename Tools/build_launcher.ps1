@@ -1,12 +1,15 @@
 # Builds Builds/LowStrike-Windows.exe: one file that carries the whole Windows game (Builds/Windows)
 # and starts it. Run after "Low Strike > Build Windows Game". Uses the C# compiler that ships with Windows.
 #   powershell -ExecutionPolicy Bypass -File Tools/build_launcher.ps1
+# -Demo: Builds/LowStrike-Demo-Windows.exe from the demo (Builds/WindowsDemo, "Low Strike > Build Windows Demo"); it
+# unpacks to its own folder (%LOCALAPPDATA%\LowStrikeDemo), apart from the game's.
+param([switch] $Demo)
 $ErrorActionPreference = "Stop"
 $project = Split-Path $PSScriptRoot -Parent
-$game = Join-Path $project "Builds\Windows"
-$work = Join-Path $project "Logs\launcher"
-$output = Join-Path $project "Builds\LowStrike-Windows.exe"
-if (-not (Test-Path (Join-Path $game "LowStrike.exe"))) { throw "Build the Windows game first (Builds\Windows\LowStrike.exe is missing)." }
+$game = Join-Path $project $(if ($Demo) { "Builds\WindowsDemo" } else { "Builds\Windows" })
+$work = Join-Path $project $(if ($Demo) { "Logs\launcher-demo" } else { "Logs\launcher" })
+$output = Join-Path $project $(if ($Demo) { "Builds\LowStrike-Demo-Windows.exe" } else { "Builds\LowStrike-Windows.exe" })
+if (-not (Test-Path (Join-Path $game "LowStrike.exe"))) { throw "Build the Windows game first ($game\LowStrike.exe is missing)." }
 
 New-Item -ItemType Directory -Force $work | Out-Null
 $zip = Join-Path $work "game.zip"
@@ -20,7 +23,8 @@ $file = [System.IO.File]::Create($icon)
 $file.Close()
 
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-& $csc /nologo /target:winexe /optimize "/out:$output" "/win32icon:$icon" "/resource:$zip,game.zip" `
+$define = if ($Demo) { "/define:DEMO" } else { "/define:GAME" }
+& $csc /nologo /target:winexe /optimize $define "/out:$output" "/win32icon:$icon" "/resource:$zip,game.zip" `
     /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll `
     /reference:System.Windows.Forms.dll /reference:System.Drawing.dll `
     (Join-Path $PSScriptRoot "Launcher\Launcher.cs")

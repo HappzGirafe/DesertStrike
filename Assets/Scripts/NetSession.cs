@@ -79,6 +79,7 @@ public partial class NetSession : MonoBehaviour
         public int Players;
         public bool InMatch;
         public float LastSeen;
+        public string MapId;   // the host's map (null from a game before 1.22.5, whose beacon does not say)
     }
 
     public Mode Role { get; private set; }
@@ -533,6 +534,7 @@ public partial class NetSession : MonoBehaviour
                 host.Name = parts[2];
                 int.TryParse(parts[3], out host.Players);
                 host.InMatch = parts[4] == "1";
+                host.MapId = parts.Length > 5 ? parts[5] : null;
                 host.LastSeen = Time.unscaledTime;
             }
         }
@@ -815,7 +817,8 @@ public partial class NetSession : MonoBehaviour
         if (beaconTargets.Count > 0 && now >= nextBeacon)
         {
             nextBeacon = now + 1f;
-            byte[] beacon = Encoding.UTF8.GetBytes($"{BeaconTag}|{ProtocolVersion}|{HostName}|{Peers.Count + 1}|{(gm.State == MatchState.Menu ? 0 : 1)}");
+            // The map last (games before 1.22.5 read the first five parts only): the demo only joins games on Dune.
+            byte[] beacon = Encoding.UTF8.GetBytes($"{BeaconTag}|{ProtocolVersion}|{HostName}|{Peers.Count + 1}|{(gm.State == MatchState.Menu ? 0 : 1)}|{gm.Map.Id}");
             foreach (var target in beaconTargets) Send(beacon, target);
         }
 
@@ -1065,8 +1068,8 @@ public partial class NetSession : MonoBehaviour
                 if (gm.IsClient) gm.EndClientMatch();
                 HostName = reader.ReadString();
                 LobbySettings = reader.ReadString();
-                if (gm.State == MatchState.Menu) gm.UseHostMap(reader.ReadString());   // the host's map shows behind the lobby
-                else reader.ReadString();
+                if (gm.State != MatchState.Menu) reader.ReadString();
+                else if (!gm.UseHostMap(reader.ReadString())) return;   // the host's map shows behind the lobby (or: left)
                 LobbyPlayers.Clear();
                 int count = reader.ReadByte();
                 for (int i = 0; i < count; i++) LobbyPlayers.Add(reader.ReadString());
@@ -1201,7 +1204,7 @@ public partial class NetSession : MonoBehaviour
         }
 
         MyNetId = myId;
-        if (gm.Map.Id != match.MapId) gm.UseHostMap(match.MapId);
+        if (gm.Map.Id != match.MapId && !gm.UseHostMap(match.MapId)) return;   // a map this game cannot play: it has left
         if (!gm.IsClient)
         {
             // The host's difficulty may have changed just before it started: its Welcome (the answer) says the final one.

@@ -398,6 +398,15 @@ public class OnlineClient : MonoBehaviour
     {
         gm = GetComponent<GameManager>();
         WeaponSkins.Bought = skin => LoggedIn && Owns(skin.WeaponId, skin.Id);
+        if (Edition.Demo)
+        {
+            // The demo has nothing online: it never asks the website or the online server anything (no saved login, no
+            // update question), so ApiUrl stays null and Update does nothing.
+            State = Service.NotSetUp;
+            Problem = "Online play is in the full game.";
+            Debug.Log("[Online] The demo: nothing online");
+            return;
+        }
         var args = Environment.GetCommandLineArgs();
         testApi = Array.IndexOf(args, "-ds-api") >= 0;
         token = testApi ? "" : PlayerPrefs.GetString(TokenKey, "");

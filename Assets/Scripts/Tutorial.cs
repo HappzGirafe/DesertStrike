@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// The practice round for new accounts (and from Settings > TUTORIAL): one round on Village as a Terrorist, against a
+/// The practice round for new accounts (and from Settings > TUTORIAL): one round on Village (Dune in the demo) as a Terrorist, against a
 /// training bot that stands in front of the spawn, does not shoot and cannot die. Steps on screen, each ticked off when
 /// done: walk, look around, jump, crouch, buy a rifle, hit the bot three times, plant the bomb. The round clock and the
 /// buy time do not run out meanwhile; SKIP ends it at any time (GameManager.StartTutorial / EndTutorial, GameUI draws it).
@@ -10,7 +10,8 @@ public class Tutorial
 {
     public enum Step { Walk, Look, Jump, Crouch, Buy, Shoot, Plant, Done }
 
-    public const string MapId = "village";
+    /// <summary>Village (the demo has only Dune).</summary>
+    public static string MapId => Edition.Demo ? MapCatalog.DefaultId : "village";
     public const int Hits = 3;
     public const int Steps = (int)Step.Done;
 

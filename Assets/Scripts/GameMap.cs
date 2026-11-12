@@ -42,6 +42,9 @@ public static class MapCatalog
         public float Scale = 1f;   // the Blender model's size in the game (people and guns keep theirs)
         public float? ClosedScale; // the same for its closed versions, when they were made at another size
         public bool OneSite;       // a single bombsite (the model marks only Decal_A); "Site in play" does nothing
+        // Made but not in the game yet: no menu, LAN game or online room offers it, and builds leave its files out
+        // (DesertStrikeSetup); BuildWindowsWithHiddenMaps makes a test build that has them, played with -ds-map <id>.
+        public bool Hidden;
     }
 
     public const string DefaultId = "dune";
@@ -123,7 +126,27 @@ public static class MapCatalog
                 HighlightTint = new Color(1f, 0.72f, 0.45f, 0.14f), ShadowTint = new Color(0.62f, 0.48f, 1f, 0.14f), Vignette = 0.26f,
             },
         },
+        new Entry
+        {
+            // Made for December, not in the game yet (Hidden): Art/Blender/christmas_map.blend.
+            Id = "christmas", Name = "Christmas", Description = "a snowy village at Christmas, with a market and a big tree", Hidden = true,
+            Lighting = new MapLighting
+            {
+                // A winter evening: cold blue moonlight on the snow, a deep blue sky with stars, warm glow from the lights.
+                Sun = new Color(0.72f, 0.8f, 1f), SunIntensity = 0.62f, SunAngles = new Vector3(42f, 120f, 0f), ShadowStrength = 0.6f,
+                Sky = new Color(0.38f, 0.45f, 0.62f), Equator = new Color(0.33f, 0.36f, 0.46f), Ground = new Color(0.3f, 0.32f, 0.38f),
+                Fog = new Color(0.4f, 0.46f, 0.6f), FogStart = 30f, FogEnd = 200f,
+                Zenith = new Color(0.04f, 0.07f, 0.18f), Horizon = new Color(0.28f, 0.34f, 0.5f),
+                SunGlow = new Color(0.5f, 0.6f, 0.9f), SunDisc = 0.03f, Stars = 0.6f,
+                BloomThreshold = 0.6f, Bloom = 1f, Exposure = 1.05f, Contrast = 1.08f, Saturation = 1.1f, Vibrance = 0.25f,
+                HighlightTint = new Color(1f, 0.75f, 0.45f, 0.12f), ShadowTint = new Color(0.55f, 0.65f, 1f, 0.14f), Vignette = 0.25f,
+            },
+        },
     };
+
+    /// <summary>The maps a player can choose (the menus, LAN games, online rooms): not the hidden ones, and in the
+    /// demo only Dune.</summary>
+    public static readonly Entry[] Playable = System.Array.FindAll(All, e => Edition.Demo ? e.Id == DefaultId : !e.Hidden);
 
     public static Entry Find(string id)
     {
@@ -131,6 +154,12 @@ public static class MapCatalog
             if (entry.Id == id) return entry;
         return null;
     }
+
+    /// <summary>A map a player can choose (see <see cref="Playable"/>).</summary>
+    public static bool CanPlay(string id) => System.Array.Exists(Playable, e => e.Id == id);
+
+    /// <summary>Whether this build has the map's files (a hidden map's are only in test builds; the demo has only Dune's).</summary>
+    public static bool HasFiles(string id) => id == DefaultId || (Find(id) != null && Exported("Maps/" + id));
 
     static readonly Dictionary<string, bool> present = new Dictionary<string, bool>();
 

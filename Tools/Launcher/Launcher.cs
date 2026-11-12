@@ -1,8 +1,9 @@
 // One-file Windows launcher for Low Strike (built by Tools/build_launcher.ps1).
 //
 // The game is a folder of files, so this exe carries the whole folder inside it (the "game.zip" resource).
-// The first time it runs, and after an update, it unpacks the game to %LOCALAPPDATA%\DesertStrike;
+// The first time it runs, and after an update, it unpacks the game to %LOCALAPPDATA%\LowStrike;
 // then it starts the game from there. Written for the C# 5 compiler that ships with Windows.
+// Compiled with DEMO (build_launcher.ps1 -Demo) it carries the demo instead, kept apart in %LOCALAPPDATA%\LowStrikeDemo.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -11,15 +12,26 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Windows.Forms;
 
+#if DEMO
+[assembly: AssemblyTitle("Low Strike Demo")]
+[assembly: AssemblyProduct("Low Strike Demo")]
+#else
 [assembly: AssemblyTitle("Low Strike")]
 [assembly: AssemblyProduct("Low Strike")]
+#endif
 
 static class Launcher
 {
+#if DEMO
+    const string Title = "Low Strike Demo", Folder = "LowStrikeDemo";
+#else
+    const string Title = "Low Strike", Folder = "LowStrike";
+#endif
+
     [STAThread]
     static void Main(string[] args)
     {
-        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LowStrike");
+        string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Folder);
         string game = Path.Combine(folder, "LowStrike.exe");
         string stamp = Path.Combine(folder, "launcher-version.txt");
         // Changes with every build of this launcher, so an updated launcher unpacks its newer game.
@@ -36,14 +48,16 @@ static class Launcher
             if (args.Length > 0) start.Arguments = "\"" + string.Join("\" \"", args) + "\"";
             Process.Start(start);
             Log("Started the game");
+#if !DEMO
             RemoveOldName();
+#endif
         }
         catch (Exception e)
         {
             Log("Failed: " + e);
-            MessageBox.Show("Low Strike could not start:\n\n" + e.Message +
+            MessageBox.Show(Title + " could not start:\n\n" + e.Message +
                             "\n\nIf the game is already running, close it and try again.",
-                            "Low Strike", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -53,7 +67,7 @@ static class Launcher
     {
         using (var form = new Form
         {
-            Text = "Low Strike",
+            Text = Title,
             Width = 440,
             Height = 130,
             FormBorderStyle = FormBorderStyle.FixedDialog,
@@ -63,7 +77,7 @@ static class Launcher
         {
             form.Controls.Add(new Label
             {
-                Text = "Unpacking Low Strike... (only the first time)",
+                Text = "Unpacking " + Title + "... (only the first time)",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleCenter,
                 Font = new Font("Segoe UI", 11f),
@@ -121,12 +135,13 @@ static class Launcher
         }
     }
 
-    // %LOCALAPPDATA%\LowStrike-launcher.log: what the launcher did the last few times, for finding problems.
+    // %LOCALAPPDATA%\LowStrike-launcher.log (the demo's: LowStrikeDemo-launcher.log): what the launcher did the last few
+    // times, for finding problems.
     static void Log(string line)
     {
         try
         {
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "LowStrike-launcher.log");
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Folder + "-launcher.log");
             if (File.Exists(path) && new FileInfo(path).Length > 64 * 1024) File.Delete(path);
             File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + line + Environment.NewLine);
         }

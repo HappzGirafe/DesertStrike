@@ -13,6 +13,9 @@
 !/[Bb]uilds/LowStrike-Windows.exe
 !/[Bb]uilds/LowStrike-macOS.zip
 
+# What a build leaves out of Assets while it runs (DesertStrikeSetup puts it back)
+/BuildLeftOut/
+
 # Blender automatic backups
 *.blend1
 

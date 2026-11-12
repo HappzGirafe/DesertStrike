@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using UnityEditor;
@@ -16,11 +17,20 @@ public static class DesertStrikeSetup
     /// <summary>The game's name: window title, Mac app name, where its settings are saved.</summary>
     public const string GameName = "Low Strike";
 
+    /// <summary>The demo's name (see Edition): its window, phone app and settings are its own, apart from the game's.</summary>
+    public const string DemoName = "Low Strike Demo";
+
     static DesertStrikeSetup()
     {
         // Open the game scene instead of an empty untitled scene when the project is opened.
         EditorApplication.delayCall += () =>
         {
+            // A build stopped half way (Unity was closed, or crashed): put back what it left out.
+            if (Directory.Exists(LeftOutFolder))
+            {
+                PutBack();
+                AssetDatabase.Refresh();
+            }
             if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
             var active = SceneManager.GetActiveScene();
             if (string.IsNullOrEmpty(active.path) && !active.isDirty && File.Exists(ScenePath))
@@ -54,6 +64,16 @@ public static class DesertStrikeSetup
 
     [MenuItem("Low Strike/Build Windows Game")]
     public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/LowStrike.exe");
+
+    /// <summary>The demo for Windows (see <see cref="Edition"/>): Builds/WindowsDemo, made into one file by
+    /// Tools/build_launcher.ps1 -Demo.</summary>
+    [MenuItem("Low Strike/Build Windows Demo")]
+    public static void BuildWindowsDemo() => Build(BuildTarget.StandaloneWindows64, "Builds/WindowsDemo/LowStrike.exe", demo: true);
+
+    /// <summary>A Windows test build that has the hidden maps too (MapCatalog.Entry.Hidden, made but not in the game
+    /// yet): Builds/WindowsHidden, where -ds-map &lt;id&gt; plays one. Never one for players.</summary>
+    public static void BuildWindowsWithHiddenMaps() =>
+        Build(BuildTarget.StandaloneWindows64, "Builds/WindowsHidden/LowStrike.exe", hiddenMaps: true);
 
     /// <summary>Linux (x86-64) for players: Builds/Linux/LowStrike.x86_64 next to LowStrike_Data (needs Unity's
     /// "Linux Build Support (Mono)" module). Players make it runnable once: chmod +x LowStrike.x86_64.</summary>
@@ -107,10 +127,17 @@ public static class DesertStrikeSetup
     /// module). 64-bit and 32-bit ARM; signed with Unity's debug key, which is fine for installing it yourself.
     /// </summary>
     [MenuItem("Low Strike/Build Android Game")]
-    public static void BuildAndroid()
+    public static void BuildAndroid() => AndroidBuild(demo: false);
+
+    /// <summary>The demo for Android (see <see cref="Edition"/>): its own app ("Low Strike Demo", <see cref="DemoBundleId"/>),
+    /// so it installs next to the game.</summary>
+    [MenuItem("Low Strike/Build Android Demo")]
+    public static void BuildAndroidDemo() => AndroidBuild(demo: true);
+
+    static void AndroidBuild(bool demo)
     {
         SetMobileSettings();
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, demo ? DemoBundleId : BundleId);
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         // -ds-arm64-only: a smaller test build for 64-bit phones (nearly all of them); releases carry both.
         bool arm64Only = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ds-arm64-only") >= 0;
@@ -126,7 +153,14 @@ public static class DesertStrikeSetup
         var probe = AssetImporter.GetAtPath("Assets/Resources/Skins/AK-47/Pink Scribble/grip.png") as TextureImporter;
         Debug.Log($"[DesertStrike] Android pictures: {string.Join(", ", PlayerSettings.Android.textureCompressionFormats)}, " +
                   $"subtarget {EditorUserBuildSettings.androidBuildSubtarget}, a skin picture as {probe?.GetAutomaticFormat("Android")}");
-        Build(BuildTarget.Android, "Builds/Android/LowStrike-Android.apk");
+        try
+        {
+            Build(BuildTarget.Android, demo ? "Builds/AndroidDemo/LowStrike-Demo-Android.apk" : "Builds/Android/LowStrike-Android.apk", demo: demo);
+        }
+        finally
+        {
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);   // the project keeps the game's
+        }
     }
 
     /// <summary>
@@ -145,6 +179,7 @@ public static class DesertStrikeSetup
     }
 
     const string BundleId = "com.happzgirafe.lowstrike";
+    const string DemoBundleId = "com.happzgirafe.lowstrike.demo";
     // The game's version (Application.version): shown by the systems, and online rooms need the server's release
     // (a fix like 1.21.1 plays with a 1.21 server). Phones only install a higher code over an older one: major * 10000
     // + minor * 100 + fix since the 1.20.1 beta (1.20 was 120, the beta 12001, 1.21 is 12100).
@@ -161,10 +196,14 @@ public static class DesertStrikeSetup
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
     }
 
+    /// <param name="demo">The demo (see <see cref="Edition"/>): compiled with LOWSTRIKE_DEMO, named <see cref="DemoName"/>,
+    /// with no map but Dune.</param>
+    /// <param name="hiddenMaps">A test build that keeps the hidden maps' files (MapCatalog.Entry.Hidden).</param>
     static void Build(BuildTarget target, string path, BuildOptions options = BuildOptions.None,
-                      StandaloneBuildSubtarget subtarget = StandaloneBuildSubtarget.Player)
+                      StandaloneBuildSubtarget subtarget = StandaloneBuildSubtarget.Player, bool demo = false, bool hiddenMaps = false)
     {
-        PlayerSettings.productName = GameName;
+        PutBack();   // a build that stopped half way left these out
+        PlayerSettings.productName = demo ? DemoName : GameName;
         PlayerSettings.bundleVersion = GameVersion;
         // Online game hosts (-ds-server) report to the online API on the same PC over plain HTTP (127.0.0.1). Players'
         // games use HTTPS only: OnlineClient refuses other addresses except this computer's (tests).
@@ -182,16 +221,103 @@ public static class DesertStrikeSetup
         if (!File.Exists(ScenePath)) CreateScene();
         EnsureMaterials();
         SkinIndexBuilder.Build();
-        var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        var leftOut = LeftOut(demo, hiddenMaps);
+        BuildReport report;
+        try
         {
-            scenes = new[] { ScenePath },
-            locationPathName = path,
-            target = target,
-            subtarget = (int)subtarget,
-            options = options,
-        });
-        Debug.Log("[DesertStrike] Build " + report.summary.result + ": " + report.summary.outputPath);
+            if (leftOut.Count > 0)
+            {
+                TakeOut(leftOut);
+                Debug.Log("[DesertStrike] Left out of this build: " + string.Join(", ", leftOut));
+            }
+            report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = target,
+                subtarget = (int)subtarget,
+                options = options,
+                extraScriptingDefines = demo ? new[] { "LOWSTRIKE_DEMO" } : null,
+            });
+        }
+        finally
+        {
+            if (leftOut.Count > 0)
+            {
+                PutBack();
+                AssetDatabase.Refresh();
+            }
+            PlayerSettings.productName = GameName;   // the project keeps the game's name
+        }
+        Debug.Log("[DesertStrike] Build " + report.summary.result + ": " + report.summary.outputPath + (demo ? " (the demo)" : ""));
         if (Application.isBatchMode && report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
+    // ----------------------------------------------------------------- what a build leaves out
+
+    // While a build runs, what it leaves out of Assets waits here, outside Assets so Unity does not see it (and not in
+    // Temp, which Unity empties); it is put back right after the build, or when the editor next starts.
+    const string LeftOutFolder = "BuildLeftOut";
+
+    /// <summary>The files a build leaves out: a hidden map's (unless <paramref name="hiddenMaps"/>), and in the demo
+    /// every map's but Dune's; each with its picture in MapCards.</summary>
+    static List<string> LeftOut(bool demo, bool hiddenMaps)
+    {
+        var paths = new List<string>();
+        foreach (var map in MapCatalog.All)
+        {
+            if (demo ? map.Id == MapCatalog.DefaultId : !map.Hidden || hiddenMaps) continue;
+            paths.Add("Assets/Resources/Maps/" + map.Id);
+            paths.Add("Assets/Resources/MapCards/" + map.Id + ".png");
+        }
+        return paths.FindAll(p => Directory.Exists(p) || File.Exists(p));
+    }
+
+    static void TakeOut(List<string> paths)
+    {
+        foreach (string path in paths)
+            foreach (string item in new[] { path, path + ".meta" })   // with its .meta, so it comes back the same asset
+            {
+                string to = Path.Combine(LeftOutFolder, item);
+                Directory.CreateDirectory(Path.GetDirectoryName(to));
+                if (Directory.Exists(item)) Directory.Move(item, to);
+                else if (File.Exists(item)) File.Move(item, to);
+            }
+        AssetDatabase.Refresh();
+    }
+
+    /// <summary>Puts back everything a build left out.</summary>
+    static void PutBack()
+    {
+        if (!Directory.Exists(LeftOutFolder)) return;
+        int moved = MoveBack(LeftOutFolder, ".");
+        if (Directory.GetFiles(LeftOutFolder, "*", SearchOption.AllDirectories).Length == 0) Directory.Delete(LeftOutFolder, true);
+        else Debug.LogError($"[DesertStrike] {LeftOutFolder} still holds files that could not be put back (something is in their place)");
+        Debug.Log($"[DesertStrike] Put back {moved} things a build left out");
+    }
+
+    // Moves everything in `from` to the same place under `to`; a folder that is there already is gone through.
+    static int MoveBack(string from, string to)
+    {
+        int moved = 0;
+        foreach (string dir in Directory.GetDirectories(from))
+        {
+            string target = Path.Combine(to, Path.GetFileName(dir));
+            if (Directory.Exists(target)) moved += MoveBack(dir, target);
+            else
+            {
+                Directory.Move(dir, target);
+                moved++;
+            }
+        }
+        foreach (string file in Directory.GetFiles(from))
+        {
+            string target = Path.Combine(to, Path.GetFileName(file));
+            if (File.Exists(target)) continue;
+            File.Move(file, target);
+            moved++;
+        }
+        return moved;
     }
 
     // The setting lives in the Mac Build Support module's assembly, so it is set by name.
