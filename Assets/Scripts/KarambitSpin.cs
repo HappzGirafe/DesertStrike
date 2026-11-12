@@ -28,7 +28,7 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
     static readonly Vector3 Raise = new Vector3(0.05f, 0.18f, 0.1f);
 
     public static bool IsKarambit(WeaponData weapon, WeaponSkin skin) =>
-        weapon != null && weapon.IsMelee && skin != null && string.Equals(skin.Id, SkinId, StringComparison.OrdinalIgnoreCase);
+        weapon != null && weapon.IsMelee && skin != null && skin.Id.EndsWith(SkinId, StringComparison.OrdinalIgnoreCase);   // and "Gold Karambit"
 
     // Each key: the turn about the ring (degrees) and how much of Raise (0 to 1), reached at its time (seconds) with an
     // ease from the key before.

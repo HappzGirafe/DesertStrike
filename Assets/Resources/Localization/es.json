@@ -727,6 +727,7 @@
  "Today from own matches: {0}": "Hoy de partidas propias: {0}",
  "INSPECT": "INSPECCIONAR",
  "RELOAD": "RECARGAR",
+ "EXCLUSIVE": "EXCLUSIVO",
  "Unknown bot difficulty.": "Dificultad de bots desconocida.",
  "Rounds to win: 3, 5, 8 or 16.": "Rondas para ganar: 3, 5, 8 o 16.",
  "Closed site: A or B.": "Sitio cerrado: A o B.",

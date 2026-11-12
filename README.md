@@ -113,6 +113,8 @@ since 1.22.5 (the server checks that the match could have happened). They buy th
 | RPG: Web | 400 |
 | AWP: AWPOLD | 750 |
 | Knife: Balisong (the butterfly knife; flips open when drawn, tricks on F) | 750 |
+| Knife: Gold Karambit, Gold Balisong | 1000 each |
+| AWP: AWP_1skin (the triangles) | 100 |
 | Every weapon: Neon Cyan, Neon Pink, Neon Green, Neon Yellow | 90 each, the knife's 100 |
 | Every weapon: Gold, Pink Scribble | 75 each, the knife's 100 |
 
@@ -122,7 +124,9 @@ since 1.22.5 (the server checks that the match could have happened). They buy th
 | --- | --- | --- |
 | Neon case | 85 | any neon wrap (all 56) |
 | Old case | 120 | AWPOLD, karambit, nogektestskin, digle, and every Gold and Pink Scribble skin |
-| Halloween case | 350 | AK-47 Halloween, M4A1 Halloween, Knife: Classic Halloween, RPG: Web |
+
+The Halloween skins (AK-47 and M4A1 Halloween, Knife: Classic Halloween, RPG: Web) are no longer in a case (the
+Halloween case went in 1.22.5) but are still sold; the inventory marks them EXCLUSIVE (skin.json `"exclusive": true`).
 
 A skin bought is yours for good, on every computer and phone you log in on. Until then it shows its price and a
 padlock. A skin is sold for tokens when its `skin.json` has `"tokens": <price>` (the price shown until the server's is

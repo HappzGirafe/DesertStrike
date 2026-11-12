@@ -20,6 +20,7 @@ public class SkinInfo
                                       // (x right, y up, z forward), e.g. to show more of a knife held side-on
     public float[] projectileRotation; // [x, y, z] degrees: turns the skin's projectile (projectile.fbx) in flight
     public bool locked;               // true: only a logged-in player can use it (see Accounts)
+    public bool exclusive;            // true: a small violet EXCLUSIVE before its name in the inventory
     public int tokens;                // its price in Tokens (online-server/tokens.py has the real one); 0: free
 }
 
@@ -116,6 +117,7 @@ public class WeaponSkin
     public string Projectile;                              // Resources path of the skin's own projectile model, or null
     public Vector3 ProjectileRotation;
     public bool Locked;                                    // only with an account (skin.json "locked": true)
+    public bool Exclusive;                                 // marked EXCLUSIVE in the inventory (skin.json "exclusive")
     public int TokenPrice;                                 // bought with Tokens (skin.json "tokens"); 0: free
     public string Folder;                                  // Resources path of the skin folder ("Skins/AK-47/Jungle")
 
@@ -478,6 +480,7 @@ public static class WeaponSkins
             if (info.rotation != null && info.rotation.Length == 3) skin.Rotation = new Vector3(info.rotation[0], info.rotation[1], info.rotation[2]);
             if (info.offset != null && info.offset.Length == 3) skin.Offset = new Vector3(info.offset[0], info.offset[1], info.offset[2]);
             skin.Locked = info.locked;
+            skin.Exclusive = info.exclusive;
             skin.TokenPrice = info.tokens;
             if (entry.hasProjectile) skin.Projectile = entry.folder + "/projectile";
             if (info.projectileRotation != null && info.projectileRotation.Length == 3)

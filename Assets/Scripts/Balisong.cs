@@ -19,7 +19,7 @@ public class Balisong : MonoBehaviour, IViewModelMoves
     public const string SkinId = "Balisong";
 
     public static bool IsBalisong(WeaponData weapon, WeaponSkin skin) =>
-        weapon != null && weapon.IsMelee && skin != null && string.Equals(skin.Id, SkinId, StringComparison.OrdinalIgnoreCase);
+        weapon != null && weapon.IsMelee && skin != null && skin.Id.EndsWith(SkinId, StringComparison.OrdinalIgnoreCase);   // and "Gold Balisong"
 
     // Sizes in the weapon root's space (metres; x right, y up, z forward), close to the box knife's: the tip at z 0.23
     // and the handles where the hand holds the box knife's grip.

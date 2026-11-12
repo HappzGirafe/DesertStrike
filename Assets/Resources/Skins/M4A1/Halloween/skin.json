@@ -1,1 +1,1 @@
-{ "name": "Halloween", "tokens": 150 }
+{ "name": "Halloween", "tokens": 150, "exclusive": true }

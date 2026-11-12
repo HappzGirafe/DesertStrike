@@ -340,6 +340,42 @@ public partial class GameUI : MonoBehaviour
         return Mathf.Clamp(stepped, 1, GameManager.MaxPerTeam);
     }
 
+    static readonly Color ExclusiveViolet = new Color(0.74f, 0.47f, 1f);
+
+    /// <summary>
+    /// A skin's name centred in `rect` as Label would draw it, with `before` in front and, for an exclusive skin
+    /// (skin.json "exclusive"), a small violet EXCLUSIVE just before the name; `under` is a second line (EQUIPPED, a price).
+    /// </summary>
+    void TaggedName(Rect rect, string before, WeaponSkin skin, string under, int size, Color color)
+    {
+        string lead = Loc.T(before), tag = skin.Exclusive ? Loc.T("EXCLUSIVE") : "";
+        int tagSize;
+        float leadWidth, tagWidth, nameWidth;
+        // Shrinks (to 70% at most) when it does not fit, as Label does for a longer translation.
+        int smallest = Mathf.Max(10, Mathf.RoundToInt(size * 0.7f));
+        while (true)
+        {
+            tagSize = Mathf.Max(10, Mathf.RoundToInt(size * 0.62f));
+            leadWidth = lead.Length > 0 ? Style(size, TextAnchor.MiddleLeft).CalcSize(new GUIContent(lead)).x : 0f;
+            tagWidth = tag.Length > 0 ? Style(tagSize, TextAnchor.MiddleLeft).CalcSize(new GUIContent(tag)).x + 6f : 0f;
+            nameWidth = Style(size, TextAnchor.MiddleLeft).CalcSize(new GUIContent(skin.Name)).x;
+            if (leadWidth + tagWidth + nameWidth <= rect.width || size <= smallest) break;
+            size--;
+        }
+        float line = Style(size, TextAnchor.MiddleLeft).lineHeight;
+        float middle = under != null ? rect.center.y - line / 2f : rect.center.y;
+        float x = rect.center.x - (leadWidth + tagWidth + nameWidth) / 2f;
+        if (lead.Length > 0) Text(new Rect(x, middle - line, leadWidth + 4f, line * 2f), lead, size, color, TextAnchor.MiddleLeft);
+        x += leadWidth;
+        if (tag.Length > 0)
+            Text(new Rect(x, middle - line, tagWidth + 4f, line * 2f), tag, tagSize,
+                 new Color(ExclusiveViolet.r, ExclusiveViolet.g, ExclusiveViolet.b, color.a), TextAnchor.MiddleLeft);
+        x += tagWidth;
+        Text(new Rect(x, middle - line, nameWidth + 4f, line * 2f), skin.Name, size, color, TextAnchor.MiddleLeft);
+        if (under != null)   // the second line, a line lower (as the button lays out two lines)
+            Label(new Rect(rect.x, rect.center.y, rect.width, line), under, size, color, TextAnchor.MiddleCenter);
+    }
+
     float DifficultyRow(float x, float y, float rowWidth)
     {
         float end = OptionRow(x, y, "Bot difficulty", new[] { "Easy", "Normal", "Hard", "Extreme" }, (int)gm.Difficulty, i => gm.Difficulty = (BotDifficulty)i,
@@ -953,7 +989,7 @@ public partial class GameUI : MonoBehaviour
         float rowY = top;
         var skins = WeaponSkins.For(inventoryWeapon);
         float step = Mathf.Min(64f, (y + h - 30f - top) / Mathf.Max(1, skins.Count)), rowHeight = step - 8f;
-        int textSize = step >= 60f ? 20 : 17;
+        int textSize = step >= 60f ? 20 : step >= 44f ? 17 : 15;
         foreach (var skin in skins)
         {
             var row = new Rect(listX, rowY, listWidth, rowHeight);
@@ -973,9 +1009,13 @@ public partial class GameUI : MonoBehaviour
                 else OpenAccount($"Log in or sign up to use the {skin.Name} skin");
                 return;
             }
-            string text = isEquipped ? $"{skin.Name}\nEQUIPPED"
-                        : forTokens ? $"{skin.Name}\n{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens" : skin.Name;
-            if (Button(row, text, isEquipped, !locked, textSize) && WeaponSkins.Equip(inventoryWeapon, skin))
+            string under = isEquipped ? "EQUIPPED" : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens" : null;
+            string text = under != null ? $"{skin.Name}\n{under}" : skin.Name;
+            bool pressed = Button(row, skin.Exclusive ? "" : text, isEquipped, !locked, textSize);
+            if (skin.Exclusive)
+                TaggedName(new Rect(row.x + 70f, row.y, row.width - 110f, row.height), "", skin, under, textSize,
+                           !locked ? Color.white : new Color(1f, 1f, 1f, 0.4f));
+            if (pressed && WeaponSkins.Equip(inventoryWeapon, skin))
             {
                 previewSkin = null;
                 SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.6f, 1f, false);
@@ -990,7 +1030,9 @@ public partial class GameUI : MonoBehaviour
         var shown = previewSkin ?? hovered ?? equipped;
         preview.Show(inventoryWeapon, shown);
         GUI.DrawTexture(previewRect, preview.Texture);
-        Label(new Rect(previewRect.x, previewRect.yMax + 10f, previewRect.width, 36f), $"{inventoryWeapon.Name}   |   {shown.Name}", 26, Color.white, TextAnchor.MiddleCenter);
+        if (shown.Exclusive)
+            TaggedName(new Rect(previewRect.x, previewRect.yMax + 10f, previewRect.width, 36f), $"{inventoryWeapon.Name}   |   ", shown, null, 26, Color.white);
+        else Label(new Rect(previewRect.x, previewRect.yMax + 10f, previewRect.width, 36f), $"{inventoryWeapon.Name}   |   {shown.Name}", 26, Color.white, TextAnchor.MiddleCenter);
         Label(new Rect(previewRect.x, previewRect.yMax + 50f, previewRect.width, 60f),
               "Add your own: make a folder in Assets/Resources/Skins/<weapon>/<skin name>/\nwith main.png, grip.png, detail.png (and model.fbx or skin.json if you like)",
               15, Dim, TextAnchor.UpperCenter);

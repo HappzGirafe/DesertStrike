@@ -424,7 +424,7 @@ def run(join_secret):
     print("tokens")
     status, mine = call("GET", "/tokens", token=a)
     check("a room's match pays its players once, times its Hard bots (x1.5): Alice's 7 kills and the win; the one played on Easy nothing",
-          status == 200 and mine["tokens"] == 18 and mine["owned"] == [] and len(mine["shop"]) == 93, mine)
+          status == 200 and mine["tokens"] == 18 and mine["owned"] == [] and len(mine["shop"]) == 96, mine)
     check("bob_2 lost: his 2 kills x1.5", call("GET", "/tokens", token=b)[1]["tokens"] == 3)
     match = {"kills": 10, "won": True, "rounds": 8, "seconds": 600}
     check("a match too short to be real is refused", call("POST", "/tokens/match", dict(match, seconds=30), a)[0] == 422)
@@ -483,7 +483,7 @@ def run_admin():
     check("not an admin cannot give tokens", call("POST", "/admin/tokens", {"nick": "carol", "amount": 500}, c)[0] == 403)
     status, found = call("GET", "/admin/player?nick=CAROL", token=a)
     check("find a player (any case)", status == 200 and found["nick"] == "carol" and found["owned"] == []
-          and len(found["shop"]) == 93 and "created_at" in found, found)
+          and len(found["shop"]) == 96 and "created_at" in found, found)
     had = found["tokens"]
     check("no such player: 404", call("GET", "/admin/player?nick=nobody_here", token=a)[0] == 404)
     status, given = call("POST", "/admin/tokens", {"nick": "carol", "amount": 100}, a)
@@ -525,34 +525,33 @@ def run_admin():
     neon = {(w, f"Neon {c}"): 100 if w == "knife" else 90 for w in weapons for c in ("Cyan", "Pink", "Green", "Yellow")}
     neon.update({(w, look): 100 if w == "knife" else 75 for w in weapons for look in ("Gold", "Pink Scribble")})
     check("the shop's prices", prices == {("ak47", "Halloween"): 150, ("m4a1", "Halloween"): 150, ("knife", "Classic Halloween"): 500,
-                                          ("knife", "karambit"): 400, ("knife", "Balisong"): 750, ("knife", "nogektestskin"): 1000, ("deagle", "digle"): 750,
+                                          ("knife", "karambit"): 400, ("knife", "Balisong"): 750, ("knife", "Gold Karambit"): 1000,
+                                          ("knife", "Gold Balisong"): 1000, ("awp", "AWP_1skin"): 100, ("knife", "nogektestskin"): 1000, ("deagle", "digle"): 750,
                                           ("rpg", "Web"): 400, ("awp", "AWPOLD"): 750, **neon}, prices)
 
     print("cases")
     new_game = {"X-Game-Version": "1.22.5"}   # the Old case needs 1.22.5 (Gold and Pink Scribble are free in older games)
     cases = {k["id"]: k for k in call("GET", "/tokens", token=c, headers=new_game)[1]["cases"]}
-    check("three cases: neon 85, old 120, Halloween 350", {k: (v["price"], len(v["items"])) for k, v in cases.items()}
-          == {"neon": (85, 56), "old": (120, 32), "halloween": (350, 4)}, cases)
-    check("a game before 1.22.5 is not offered the old case", [k["id"] for k in bought["cases"]] == ["neon", "halloween"], bought["cases"])
+    check("two cases (the Halloween one is gone, its skins are still sold): neon 85, old 120",
+          {k: (v["price"], len(v["items"])) for k, v in cases.items()} == {"neon": (85, 56), "old": (120, 32)}, cases)
+    check("a game before 1.22.5 is not offered the old case", [k["id"] for k in bought["cases"]] == ["neon"], bought["cases"])
+    check("the Halloween case cannot be opened any more", call("POST", "/tokens/open", {"case": "halloween"}, c)[0] == 404)
     check("nor can it open it", call("POST", "/tokens/open", {"case": "old"}, c)[0] == 426)
     check("no such case", call("POST", "/tokens/open", {"case": "gold"}, c)[0] == 404)
     check("100 tokens are not enough for the old case (120)", call("POST", "/tokens/open", {"case": "old"}, c, headers=new_game)[0] == 409)
     call("POST", "/admin/tokens", {"nick": "carol", "amount": 2000}, a)
-    halloween = set(cases["halloween"]["items"])
-    status, opened = call("POST", "/tokens/open", {"case": "halloween"}, c)
-    won = opened.get("won")
-    check("carol opens the Halloween case: one she has not got", status == 200 and opened["tokens"] == 1750 and won in halloween
-          and won != "ak47/Halloween" and won in opened["owned"], opened)
-    for _ in range(2):
-        status, opened = call("POST", "/tokens/open", {"case": "halloween"}, c)
-    check("two more: she has the whole case", status == 200 and halloween <= set(opened["owned"]) and opened["tokens"] == 1050, opened)
-    status, again = call("POST", "/tokens/open", {"case": "halloween"}, c)
-    check("then it does not open (and costs nothing)", status == 409 and call("GET", "/tokens", token=c)[1]["tokens"] == 1050, again)
     status, opened = call("POST", "/tokens/open", {"case": "neon"}, c)
-    check("a neon case gives a neon skin for 85", status == 200 and opened["won"] in cases["neon"]["items"] and opened["tokens"] == 965, opened)
+    check("a neon case gives a neon skin for 85, hers now", status == 200 and opened["won"] in cases["neon"]["items"]
+          and opened["won"] in opened["owned"] and opened["tokens"] == 2015, opened)
+    for item in cases["old"]["items"]:
+        if item != "knife/karambit":   # an admin gives carol every skin of the old case but the karambit
+            weapon, skin = item.split("/", 1)
+            call("POST", "/admin/skins", {"nick": "carol", "weapon": weapon, "skin": skin, "owned": True}, a)
     status, opened = call("POST", "/tokens/open", {"case": "old"}, c, headers=new_game)
-    check("the old case gives an old skin carol has not got (not the digle she bought)", status == 200
-          and opened["won"] in cases["old"]["items"] and opened["won"] != "deagle/digle" and opened["tokens"] == 845, opened)
+    check("the old case gives the one skin carol has not got: the karambit", status == 200 and opened["won"] == "knife/karambit"
+          and opened["tokens"] == 1895, opened)
+    status, again = call("POST", "/tokens/open", {"case": "old"}, c, headers=new_game)
+    check("then it does not open (and costs nothing)", status == 409 and call("GET", "/tokens", token=c)[1]["tokens"] == 1895, again)
 
 
     print("password recovery by email")

@@ -23,6 +23,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -49,6 +50,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -75,6 +77,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -101,6 +104,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -127,6 +131,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": true,
                 "tokens": 150
             }
         },
@@ -153,6 +158,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -179,6 +185,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -205,6 +212,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -231,6 +239,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -257,6 +266,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -283,6 +293,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -309,6 +320,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -335,6 +347,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -361,6 +374,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -387,7 +401,8 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
-                "tokens": 0
+                "exclusive": false,
+                "tokens": 100
             }
         },
         {
@@ -413,6 +428,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 750
             }
         },
@@ -439,6 +455,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -465,6 +482,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -491,6 +509,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -517,6 +536,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -543,6 +563,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -569,6 +590,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -595,6 +617,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -621,6 +644,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -647,6 +671,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -673,6 +698,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -699,6 +725,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -725,6 +752,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -751,6 +779,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 750
             }
         },
@@ -777,6 +806,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -803,6 +833,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -829,6 +860,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -855,6 +887,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -881,6 +914,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -907,6 +941,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -933,6 +968,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -959,6 +995,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -985,6 +1022,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1011,6 +1049,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1037,6 +1076,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1063,6 +1103,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -1089,6 +1130,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1115,6 +1157,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1141,6 +1184,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1167,6 +1211,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1193,6 +1238,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1219,6 +1265,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -1245,6 +1292,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1271,6 +1319,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1297,6 +1346,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1323,6 +1373,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 750
             }
         },
@@ -1349,6 +1400,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": true,
                 "tokens": 500
             }
         },
@@ -1375,6 +1427,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1401,7 +1454,70 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 100
+            }
+        },
+        {
+            "weapon": "knife",
+            "id": "Gold Balisong",
+            "folder": "Skins/Knife/Gold Balisong",
+            "hasModel": false,
+            "hasMain": false,
+            "hasGrip": false,
+            "hasDetail": false,
+            "hasProjectile": false,
+            "info": {
+                "name": "Gold Balisong",
+                "main": "#D4AF37",
+                "grip": "#B8912F",
+                "detail": "#141414",
+                "mainGlow": "",
+                "gripGlow": "",
+                "detailGlow": "",
+                "smoothness": 0.75,
+                "metallic": 0.8999999761581421,
+                "rotation": [],
+                "offset": [],
+                "projectileRotation": [],
+                "locked": false,
+                "exclusive": false,
+                "tokens": 1000
+            }
+        },
+        {
+            "weapon": "knife",
+            "id": "Gold Karambit",
+            "folder": "Skins/Knife/Gold Karambit",
+            "hasModel": true,
+            "hasMain": false,
+            "hasGrip": false,
+            "hasDetail": false,
+            "hasProjectile": false,
+            "info": {
+                "name": "Gold Karambit",
+                "main": "#D4AF37",
+                "grip": "#141414",
+                "detail": "#B8912F",
+                "mainGlow": "",
+                "gripGlow": "",
+                "detailGlow": "",
+                "smoothness": 0.75,
+                "metallic": 0.8999999761581421,
+                "rotation": [
+                    14.0,
+                    46.779998779296878,
+                    -75.56999969482422
+                ],
+                "offset": [
+                    -0.029999999329447748,
+                    0.07000000029802323,
+                    0.029999999329447748
+                ],
+                "projectileRotation": [],
+                "locked": false,
+                "exclusive": false,
+                "tokens": 1000
             }
         },
         {
@@ -1427,6 +1543,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1461,6 +1578,7 @@
                 ],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 400
             }
         },
@@ -1487,6 +1605,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 100
             }
         },
@@ -1513,6 +1632,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 100
             }
         },
@@ -1539,6 +1659,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 100
             }
         },
@@ -1565,6 +1686,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 100
             }
         },
@@ -1591,6 +1713,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 1000
             }
         },
@@ -1617,6 +1740,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 100
             }
         },
@@ -1643,6 +1767,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1669,6 +1794,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1695,6 +1821,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1721,6 +1848,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1747,6 +1875,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -1773,6 +1902,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1799,6 +1929,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1825,6 +1956,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1851,6 +1983,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1877,6 +2010,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -1903,6 +2037,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -1929,6 +2064,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1955,6 +2091,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -1981,6 +2118,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2007,6 +2145,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2033,6 +2172,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2059,6 +2199,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": true,
                 "tokens": 150
             }
         },
@@ -2085,6 +2226,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2111,6 +2253,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2137,6 +2280,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2163,6 +2307,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2189,6 +2334,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2215,6 +2361,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2241,6 +2388,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2267,6 +2415,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2293,6 +2442,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2319,6 +2469,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2345,6 +2496,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2371,6 +2523,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2397,6 +2550,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2423,6 +2577,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2449,6 +2604,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2475,6 +2631,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2501,6 +2658,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2527,6 +2685,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2553,6 +2712,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2579,6 +2739,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2605,6 +2766,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2631,6 +2793,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2657,6 +2820,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2683,6 +2847,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2709,6 +2874,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2735,6 +2901,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2761,6 +2928,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2787,6 +2955,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2813,6 +2982,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2839,6 +3009,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2865,6 +3036,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2891,6 +3063,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2917,6 +3090,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -2943,6 +3117,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -2969,6 +3144,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -2995,6 +3171,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3021,6 +3198,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3047,6 +3225,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3073,6 +3252,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3099,6 +3279,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3129,6 +3310,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": true,
                 "tokens": 400
             }
         },
@@ -3155,6 +3337,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3181,6 +3364,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3207,6 +3391,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3233,6 +3418,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3259,6 +3445,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3285,6 +3472,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3311,6 +3499,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3337,6 +3526,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3363,6 +3553,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3389,6 +3580,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3415,6 +3607,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3441,6 +3634,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3467,6 +3661,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3493,6 +3688,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3519,6 +3715,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3545,6 +3742,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3571,6 +3769,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3597,6 +3796,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3623,6 +3823,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3649,6 +3850,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3675,6 +3877,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3701,6 +3904,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3727,6 +3931,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3753,6 +3958,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3779,6 +3985,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3805,6 +4012,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3831,6 +4039,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -3857,6 +4066,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3883,6 +4093,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3909,6 +4120,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3935,6 +4147,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -3961,6 +4174,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -3987,6 +4201,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -4013,6 +4228,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -4039,6 +4255,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -4065,6 +4282,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -4091,6 +4309,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -4117,6 +4336,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         },
@@ -4143,6 +4363,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -4169,6 +4390,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -4195,6 +4417,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -4221,6 +4444,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": true,
+                "exclusive": false,
                 "tokens": 90
             }
         },
@@ -4247,6 +4471,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 75
             }
         },
@@ -4273,6 +4498,7 @@
                 "offset": [],
                 "projectileRotation": [],
                 "locked": false,
+                "exclusive": false,
                 "tokens": 0
             }
         }

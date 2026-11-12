@@ -45,6 +45,9 @@ SHOP = {
     ("knife", "Classic Halloween"): 500,
     ("knife", "karambit"): 400,
     ("knife", "Balisong"): 750,          # 1.22.5: the butterfly knife, flips open in the hand
+    ("knife", "Gold Karambit"): 1000,    # 1.22.5: the karambit and the balisong in gold
+    ("knife", "Gold Balisong"): 1000,
+    ("awp", "AWP_1skin"): 100,           # 1.22.5: the triangles (free until then)
     ("knife", "nogektestskin"): 1000,
     ("deagle", "digle"): 750,
     ("rpg", "Web"): 400,
@@ -57,12 +60,12 @@ SHOP.update({(weapon, f"Neon {colour}"): 100 if weapon == "knife" else 90 for we
 # Gold and Pink Scribble (free until 1.22.5): 75 Tokens on every weapon, the knife's 100. Both are in the Old case too.
 OLD_LOOKS = ("Gold", "Pink Scribble")
 SHOP.update({(weapon, look): 100 if weapon == "knife" else 75 for weapon in NEON_WEAPONS for look in OLD_LOOKS})
-# Cases (1.22.2): each gives one of its skins the player has not got yet; the dearer the skin, the rarer.
+# Cases (1.22.2): each gives one of its skins the player has not got yet; the dearer the skin, the rarer. The Halloween
+# case went in 1.22.5; its skins are still sold (EXCLUSIVE in the game).
 CASES = {
     "neon": ("Neon case", 85, [(weapon, f"Neon {colour}") for weapon in NEON_WEAPONS for colour in NEON_COLOURS]),
     "old": ("Old case", 120, [("awp", "AWPOLD"), ("knife", "karambit"), ("knife", "nogektestskin"), ("deagle", "digle")]
             + [(weapon, look) for look in OLD_LOOKS for weapon in NEON_WEAPONS]),
-    "halloween": ("Halloween case", 350, [("ak47", "Halloween"), ("m4a1", "Halloween"), ("knife", "Classic Halloween"), ("rpg", "Web")]),
 }
 # A match's Tokens times the bots' difficulty (rooms keep it as "Normal", "Hard" and so on).
 DIFFICULTY_PAY = {"easy": 0.0, "normal": 1.0, "hard": 1.5, "extreme": 2.0}
