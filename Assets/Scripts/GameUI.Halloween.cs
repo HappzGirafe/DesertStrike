@@ -39,7 +39,8 @@ public partial class GameUI
         Fill(new Rect(0f, 0f, width, RefHeight), new Color(0f, 0f, 0f, 0.6f));
         float w = 860f, h = 640f, x = (width - w) / 2f, y = (RefHeight - h) / 2f;
         Fill(new Rect(x, y, w, h), new Color(0.05f, 0.05f, 0.06f, 0.96f));
-        Label(new Rect(x, y + 20f, w, 50f), $"{weapon?.Name} | {buying.Name}", 34, Gold, TextAnchor.MiddleCenter);
+        if (buying.Exclusive) TaggedName(new Rect(x, y + 20f, w, 50f), $"{weapon?.Name} | ", buying, null, 34, Gold);
+        else Label(new Rect(x, y + 20f, w, 50f), $"{weapon?.Name} | {buying.Name}", 34, Gold, TextAnchor.MiddleCenter);
         var previewRect = new Rect(x + (w - 480f) / 2f, y + 80f, 480f, 300f);
         if (weapon != null)
         {

@@ -1013,7 +1013,7 @@ public partial class GameUI : MonoBehaviour
             string text = under != null ? $"{skin.Name}\n{under}" : skin.Name;
             bool pressed = Button(row, skin.Exclusive ? "" : text, isEquipped, !locked, textSize);
             if (skin.Exclusive)
-                TaggedName(new Rect(row.x + 70f, row.y, row.width - 110f, row.height), "", skin, under, textSize,
+                TaggedName(new Rect(row.x + 70f, row.y, row.width - 140f, row.height), "", skin, under, textSize,   // centred like the other rows
                            !locked ? Color.white : new Color(1f, 1f, 1f, 0.4f));
             if (pressed && WeaponSkins.Equip(inventoryWeapon, skin))
             {
