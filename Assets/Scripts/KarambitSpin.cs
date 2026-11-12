@@ -4,8 +4,8 @@ using UnityEngine;
 /// <summary>
 /// The karambit in the player's hands spins around the finger in its ring, like CS2's (see <see cref="IViewModelMoves"/>):
 /// one turn as it comes out, and on F it is lifted into view, spun twice and caught. It turns the model about the ring's
-/// middle and its hole (measured from the model's ring part), so every spin starts and ends in the held pose skin.json
-/// gives it. Only the first-person view model gets one (PlayerController.BuildViewModel): the body and the menus keep it
+/// middle and its hole (measured from the model's ring part), turned to face the camera while it is lifted so the spin
+/// is seen flat on whatever the held pose, and every spin starts and ends in the held pose skin.json gives it. Only the first-person view model gets one (PlayerController.BuildViewModel): the body and the menus keep it
 /// still.
 /// </summary>
 public class KarambitSpin : MonoBehaviour, IViewModelMoves
@@ -70,6 +70,7 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
     Transform model;                  // the karambit's model, a child of the weapon root
     Vector3 restPosition, centre, axis;
     Quaternion restRotation;
+    Quaternion faceCamera = Quaternion.identity;   // turns the ring's hole from the held pose's way to point at the camera
     Key[] spin;                       // playing, or null
     float time, angle, lift, startAngle, startLift;
 
@@ -88,6 +89,7 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
         centre = RingCentre;
         axis = RingAxis.normalized;
         MeasureRing(root);
+        faceCamera = Quaternion.FromToRotation(axis, Vector3.back);   // the weapon root looks along +Z, like the camera
     }
 
     // The ring is the model's Detail part (Tools/export_gun_fbx.py names the blade Blade and the handle Grip): its middle
@@ -162,13 +164,16 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
              Mathf.LerpUnclamped(i == 1 ? startLift : from.Lift, to.Lift, eased));
     }
 
-    // Turns the model `degrees` about the finger in the ring from its held pose, lifted `raised` of the way up.
+    // Turns the model `degrees` about the finger in the ring from its held pose, lifted `raised` of the way up. As it is
+    // lifted it also turns to face the camera (its hole pointing at it), however the held pose lies, so the spin is seen
+    // flat on, as a clock hand round the ring (as with the first, upright pose); put down, it turns back to the held pose.
     void Turn(float degrees, float raised)
     {
         angle = degrees;
         lift = raised;
         if (model == null) return;
-        Quaternion around = Quaternion.AngleAxis(degrees, axis);
+        Quaternion facing = Quaternion.Slerp(Quaternion.identity, faceCamera, raised);
+        Quaternion around = facing * Quaternion.AngleAxis(degrees, axis);   // = the spin about the turned hole, after facing
         model.localPosition = centre + Raise * raised + around * (restPosition - centre);
         model.localRotation = around * restRotation;
     }
