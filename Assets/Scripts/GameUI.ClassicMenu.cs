@@ -20,7 +20,12 @@ public partial class GameUI
         float w = Mathf.Min(1480f, width - 40f), x = (width - w) / 2f;
         float column = (w - 120f) / 2f, right = x + column + 40f;
         Panel(new Rect(x, top, w, 720f));
-        Label(new Rect(x, top + 20f, w, 80f), Edition.Demo ? "LOW STRIKE DEMO" : "LOW STRIKE", 66, Gold, TextAnchor.MiddleCenter);
+        if (Edition.Demo)   // longer: it stays between the demo's box on the left and EXIT on the right
+        {
+            string title = Loc.T("LOW STRIKE DEMO");
+            Text(new Rect(x, top + 20f, w, 80f), title, FitSize(title, 66, w - 2f * 310f), Gold, TextAnchor.MiddleCenter);
+        }
+        else Label(new Rect(x, top + 20f, w, 80f), "LOW STRIKE", 66, Gold, TextAnchor.MiddleCenter);
         Label(new Rect(x, top + 95f, w, 30f), $"Terrorists vs SWAT on {gm.Map.Description}", 22, Dim, TextAnchor.MiddleCenter);
         DrawAccountBox(x + 24f, top + 22f);
         if (Accounts.IsOnline && Online.Tokens >= 0)   // between the title and EXIT

@@ -234,6 +234,28 @@ public partial class GameUI
         Application.OpenURL(Online.DownloadUrl);
     }
 
+    // The demo answers a click on something only the whole game has (a locked choice) with a short message where the
+    // player looks, on any menu screen, gone after a few seconds (the menu's notice line is for problems with games).
+    string demoToast;
+    float demoToastUntil;
+
+    void DemoToast(string text)
+    {
+        demoToast = text;
+        demoToastUntil = Time.unscaledTime + 3.5f;
+    }
+
+    void DrawDemoToast()
+    {
+        if (demoToast == null || Time.unscaledTime > demoToastUntil) return;
+        string text = Loc.T(demoToast);
+        float w = Mathf.Min(900f, width - 80f);
+        var box = new Rect((width - w) / 2f, 150f, w, 64f);
+        Round(box, new Color(0.06f, 0.06f, 0.08f, 0.95f), 14f);
+        Outline(box, new Color(Accent.r, Accent.g, Accent.b, 0.7f), 14f);
+        Text(new Rect(box.x + 20f, box.y, box.width - 40f, box.height), text, FitSize(text, 24, box.width - 40f), Color.white, TextAnchor.MiddleCenter);
+    }
+
     // ----------------------------------------------------------------- the match against bots
 
     Texture2D MapCard(string id)

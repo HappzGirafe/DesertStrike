@@ -1039,6 +1039,9 @@ public class GameManager : MonoBehaviour
         var remote = go.AddComponent<RemotePlayerController>();
         remote.Setup(peer);
         peer.Player = remote;
+        // In the match from its start, they were counted when the bots were filled in: they keep a stand-in if they drop
+        // before their first move. Only one joining a running match must move first (RemoveRemotePlayer).
+        peer.Played |= !midRound;
         Combatants.Add(combatant);
         if (midRound)
         {
@@ -1047,11 +1050,13 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    /// <summary>Host: a player on another PC left. During a match a bot plays on in their place (<see cref="StandIn"/>).</summary>
+    /// <summary>Host: a player on another PC left. During a match a bot plays on in their place (<see cref="StandIn"/>),
+    /// unless they joined the running match and left before moving (a demo finding the match is on a map it does not
+    /// have): then their player goes with them, and the teams are as before.</summary>
     public void RemoveRemotePlayer(NetSession.Peer peer)
     {
         if (peer.Player == null) return;
-        if (StandIn(peer)) return;
+        if (peer.Played && StandIn(peer)) return;
         var combatant = peer.Player.Self;
         Bomb.ReleaseFrom(combatant);
         Combatants.Remove(combatant);
@@ -1120,6 +1125,7 @@ public class GameManager : MonoBehaviour
         remote.TakeBack();
         peer.Player = remote;
         c.SpawnCount++;   // their game takes the place the host has for them (as after a respawn)
+        peer.Played = true;   // their player has played: should they drop again, a bot takes over again
         ShowMessage($"{peer.Name} IS BACK", 3f);
         Debug.Log($"[Net] {peer.Name} plays again (the bot that played for them steps aside)");
         return true;

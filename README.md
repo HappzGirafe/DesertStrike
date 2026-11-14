@@ -302,7 +302,8 @@ A map can be finished before it goes into the game: `Hidden = true` in its `MapC
 menu, LAN game or online room offers it, and builds leave its files out (`Assets/Resources/Maps/<id>` and
 `MapCards/<id>.png`; while a build runs they wait in `BuildLeftOut/`). `DesertStrikeSetup.BuildWindowsWithHiddenMaps`
 makes a test build that has them (`Builds/WindowsHidden/`), where `-ds-map <id>` plays one. Taking `Hidden` away
-puts the map in the game.
+puts the map in the game; for online rooms also add its id to `MAPS` in `online-server/lowstrike_server.py` and
+deploy the API first (it refuses rooms, bot knowledge and tactics on a map it does not know).
 
 ## Controls
 

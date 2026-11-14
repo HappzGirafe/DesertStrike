@@ -68,6 +68,7 @@ public partial class NetSession : MonoBehaviour
         public RemotePlayerController Player;
         internal float Tokens = PacketBurst, TokensAt;
         internal float SkinTokens = SkinChunkBurst, SkinTokensAt;   // skin pieces the host may send it
+        internal bool Played;           // host: in the match from its start, back in it, or it has sent a move (else no bot plays on for it)
         public bool Away => AwaySince >= 0f;
     }
 
@@ -367,6 +368,15 @@ public partial class NetSession : MonoBehaviour
         events.SetLength(0);
         eventCount = 0;
         StopSkinSharing();
+        // An old "Connecting to..." or "No answer from..." would hide the reason for leaving (GameManager.MenuNotice);
+        // whatever stops with a problem of its own (Fail, the joining timeout, StartHost) says it after this.
+        Status = "";
+    }
+
+    /// <summary>Forgets an old problem with joining or hosting, so a newer message in the menu shows instead.</summary>
+    public void ClearStatus()
+    {
+        if (Role == Mode.Off) Status = "";
     }
 
     public void StartDiscovery()
@@ -534,7 +544,9 @@ public partial class NetSession : MonoBehaviour
                 host.Name = parts[2];
                 int.TryParse(parts[3], out host.Players);
                 host.InMatch = parts[4] == "1";
-                host.MapId = parts.Length > 5 ? parts[5] : null;
+                // Only a map this game knows: an older host with a '|' in its name shifts the parts, and then it is
+                // left to the check made on joining (GameManager.UseHostMap).
+                host.MapId = parts.Length > 5 && MapCatalog.Find(parts[5]) != null ? parts[5] : null;
                 host.LastSeen = Time.unscaledTime;
             }
         }
@@ -569,6 +581,7 @@ public partial class NetSession : MonoBehaviour
         switch (msg)
         {
             case Msg.Input:
+                peer.Played = true;
                 int spawn = reader.ReadByte();
                 Vector3 position = reader.ReadVector3();
                 float yaw = reader.ReadSingle();
@@ -818,7 +831,8 @@ public partial class NetSession : MonoBehaviour
         {
             nextBeacon = now + 1f;
             // The map last (games before 1.22.5 read the first five parts only): the demo only joins games on Dune.
-            byte[] beacon = Encoding.UTF8.GetBytes($"{BeaconTag}|{ProtocolVersion}|{HostName}|{Peers.Count + 1}|{(gm.State == MatchState.Menu ? 0 : 1)}|{gm.Map.Id}");
+            // The name without '|', which would shift the parts after it.
+            byte[] beacon = Encoding.UTF8.GetBytes($"{BeaconTag}|{ProtocolVersion}|{(HostName ?? "").Replace("|", "/")}|{Peers.Count + 1}|{(gm.State == MatchState.Menu ? 0 : 1)}|{gm.Map.Id}");
             foreach (var target in beaconTargets) Send(beacon, target);
         }
 

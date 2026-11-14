@@ -25,11 +25,13 @@ public static class DesertStrikeSetup
         // Open the game scene instead of an empty untitled scene when the project is opened.
         EditorApplication.delayCall += () =>
         {
-            // A build stopped half way (Unity was closed, or crashed): put back what it left out.
+            // A build stopped half way (Unity was closed, or crashed): put back what it left out, and the game's own
+            // name and phone app id in case it was the demo's build.
             if (Directory.Exists(LeftOutFolder))
             {
                 PutBack();
                 AssetDatabase.Refresh();
+                KeepGameSettings();
             }
             if (Application.isBatchMode || EditorApplication.isPlayingOrWillChangePlaymode) return;
             var active = SceneManager.GetActiveScene();
@@ -137,7 +139,7 @@ public static class DesertStrikeSetup
     static void AndroidBuild(bool demo)
     {
         SetMobileSettings();
-        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, demo ? DemoBundleId : BundleId);
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);   // the demo's is set by Build, for its build only
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         // -ds-arm64-only: a smaller test build for 64-bit phones (nearly all of them); releases carry both.
         bool arm64Only = System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ds-arm64-only") >= 0;
@@ -153,14 +155,7 @@ public static class DesertStrikeSetup
         var probe = AssetImporter.GetAtPath("Assets/Resources/Skins/AK-47/Pink Scribble/grip.png") as TextureImporter;
         Debug.Log($"[DesertStrike] Android pictures: {string.Join(", ", PlayerSettings.Android.textureCompressionFormats)}, " +
                   $"subtarget {EditorUserBuildSettings.androidBuildSubtarget}, a skin picture as {probe?.GetAutomaticFormat("Android")}");
-        try
-        {
-            Build(BuildTarget.Android, demo ? "Builds/AndroidDemo/LowStrike-Demo-Android.apk" : "Builds/Android/LowStrike-Android.apk", demo: demo);
-        }
-        finally
-        {
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);   // the project keeps the game's
-        }
+        Build(BuildTarget.Android, demo ? "Builds/AndroidDemo/LowStrike-Demo-Android.apk" : "Builds/Android/LowStrike-Android.apk", demo: demo);
     }
 
     /// <summary>
@@ -196,14 +191,38 @@ public static class DesertStrikeSetup
         PlayerSettings.allowedAutorotateToLandscapeRight = true;
     }
 
-    /// <param name="demo">The demo (see <see cref="Edition"/>): compiled with LOWSTRIKE_DEMO, named <see cref="DemoName"/>,
-    /// with no map but Dune.</param>
+    /// <param name="demo">The demo (see <see cref="Edition"/>): compiled with LOWSTRIKE_DEMO, named <see cref="DemoName"/>
+    /// (on Android also <see cref="DemoBundleId"/>), with no map but Dune. The name and id are the demo's for this build
+    /// only: the project, on disk too, keeps the game's, also when the build fails (batch mode then quits at once).</param>
     /// <param name="hiddenMaps">A test build that keeps the hidden maps' files (MapCatalog.Entry.Hidden).</param>
     static void Build(BuildTarget target, string path, BuildOptions options = BuildOptions.None,
                       StandaloneBuildSubtarget subtarget = StandaloneBuildSubtarget.Player, bool demo = false, bool hiddenMaps = false)
     {
         PutBack();   // a build that stopped half way left these out
-        PlayerSettings.productName = demo ? DemoName : GameName;
+        var leftOut = new List<string>();
+        BuildReport report;
+        try
+        {
+            PlayerSettings.productName = GameName;
+            report = BuildWithSettings(target, path, options, subtarget, demo, hiddenMaps, leftOut);
+        }
+        finally
+        {
+            if (leftOut.Count > 0)
+            {
+                PutBack();
+                AssetDatabase.Refresh();
+            }
+            KeepGameSettings();
+        }
+        Debug.Log("[DesertStrike] Build " + report.summary.result + ": " + report.summary.outputPath + (demo ? " (the demo)" : ""));
+        if (Application.isBatchMode && report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
+
+    // The settings every build has, the files it leaves out (listed in leftOut as they go), and the build itself.
+    static BuildReport BuildWithSettings(BuildTarget target, string path, BuildOptions options, StandaloneBuildSubtarget subtarget,
+                                         bool demo, bool hiddenMaps, List<string> leftOut)
+    {
         PlayerSettings.bundleVersion = GameVersion;
         // Online game hosts (-ds-server) report to the online API on the same PC over plain HTTP (127.0.0.1). Players'
         // games use HTTPS only: OnlineClient refuses other addresses except this computer's (tests).
@@ -221,36 +240,38 @@ public static class DesertStrikeSetup
         if (!File.Exists(ScenePath)) CreateScene();
         EnsureMaterials();
         SkinIndexBuilder.Build();
-        var leftOut = LeftOut(demo, hiddenMaps);
-        BuildReport report;
-        try
+        var paths = LeftOut(demo, hiddenMaps);
+        if (paths.Count > 0)
         {
-            if (leftOut.Count > 0)
-            {
-                TakeOut(leftOut);
-                Debug.Log("[DesertStrike] Left out of this build: " + string.Join(", ", leftOut));
-            }
-            report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-            {
-                scenes = new[] { ScenePath },
-                locationPathName = path,
-                target = target,
-                subtarget = (int)subtarget,
-                options = options,
-                extraScriptingDefines = demo ? new[] { "LOWSTRIKE_DEMO" } : null,
-            });
+            leftOut.AddRange(paths);   // first, so the caller puts them back even if taking them out fails half way
+            TakeOut(paths);
+            Debug.Log("[DesertStrike] Left out of this build: " + string.Join(", ", paths));
         }
-        finally
+        // The demo's name and app id only now, after the last save of the project's settings (EnsureMaterials): a build
+        // that is killed leaves them only in memory (and the editor's next start puts the game's back, KeepGameSettings).
+        if (demo)
         {
-            if (leftOut.Count > 0)
-            {
-                PutBack();
-                AssetDatabase.Refresh();
-            }
-            PlayerSettings.productName = GameName;   // the project keeps the game's name
+            PlayerSettings.productName = DemoName;
+            if (target == BuildTarget.Android) PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, DemoBundleId);
         }
-        Debug.Log("[DesertStrike] Build " + report.summary.result + ": " + report.summary.outputPath + (demo ? " (the demo)" : ""));
-        if (Application.isBatchMode && report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        return BuildPipeline.BuildPlayer(new BuildPlayerOptions
+        {
+            scenes = new[] { ScenePath },
+            locationPathName = path,
+            target = target,
+            subtarget = (int)subtarget,
+            options = options,
+            extraScriptingDefines = demo ? new[] { "LOWSTRIKE_DEMO" } : null,
+        });
+    }
+
+    /// <summary>The project keeps the game's own name and phone app id, on disk as well: a demo build changes them
+    /// for itself only.</summary>
+    static void KeepGameSettings()
+    {
+        PlayerSettings.productName = GameName;
+        PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);
+        AssetDatabase.SaveAssets();
     }
 
     // ----------------------------------------------------------------- what a build leaves out
@@ -280,30 +301,35 @@ public static class DesertStrikeSetup
             {
                 string to = Path.Combine(LeftOutFolder, item);
                 Directory.CreateDirectory(Path.GetDirectoryName(to));
+                if (Directory.Exists(to) || File.Exists(to)) MoveAside(to, Stamp());   // an old copy PutBack could not place
                 if (Directory.Exists(item)) Directory.Move(item, to);
                 else if (File.Exists(item)) File.Move(item, to);
             }
         AssetDatabase.Refresh();
     }
 
-    /// <summary>Puts back everything a build left out.</summary>
+    /// <summary>Puts back everything a build left out. Where the project has the file again meanwhile (restored with
+    /// git, exported again), the project's copy stays: a left-out copy that is the same is dropped, a different one is
+    /// moved to Logs/BuildLeftOut-&lt;time&gt; with a warning, so nothing is lost and the next build starts clean.</summary>
     static void PutBack()
     {
         if (!Directory.Exists(LeftOutFolder)) return;
-        int moved = MoveBack(LeftOutFolder, ".");
+        int moved = MoveBack(LeftOutFolder, ".", Stamp());
         if (Directory.GetFiles(LeftOutFolder, "*", SearchOption.AllDirectories).Length == 0) Directory.Delete(LeftOutFolder, true);
-        else Debug.LogError($"[DesertStrike] {LeftOutFolder} still holds files that could not be put back (something is in their place)");
+        else Debug.LogError($"[DesertStrike] {LeftOutFolder} still holds files that could not be put back");
         Debug.Log($"[DesertStrike] Put back {moved} things a build left out");
     }
 
+    static string Stamp() => System.DateTime.Now.ToString("yyyyMMdd-HHmmss");
+
     // Moves everything in `from` to the same place under `to`; a folder that is there already is gone through.
-    static int MoveBack(string from, string to)
+    static int MoveBack(string from, string to, string stamp)
     {
         int moved = 0;
         foreach (string dir in Directory.GetDirectories(from))
         {
             string target = Path.Combine(to, Path.GetFileName(dir));
-            if (Directory.Exists(target)) moved += MoveBack(dir, target);
+            if (Directory.Exists(target)) moved += MoveBack(dir, target, stamp);
             else
             {
                 Directory.Move(dir, target);
@@ -313,11 +339,40 @@ public static class DesertStrikeSetup
         foreach (string file in Directory.GetFiles(from))
         {
             string target = Path.Combine(to, Path.GetFileName(file));
-            if (File.Exists(target)) continue;
-            File.Move(file, target);
-            moved++;
+            if (!File.Exists(target))
+            {
+                File.Move(file, target);
+                moved++;
+            }
+            else if (SameBytes(file, target)) File.Delete(file);   // the same file is back already: a spare copy
+            else
+            {
+                MoveAside(file, stamp);
+                Debug.LogWarning($"[DesertStrike] {target} changed while a build had it out: kept the new one; the old one is in Logs/BuildLeftOut-{stamp}");
+            }
         }
         return moved;
+    }
+
+    // An old left-out copy (a file or folder in BuildLeftOut) goes to Logs/BuildLeftOut-<stamp>, at the same place.
+    static void MoveAside(string leftOver, string stamp)
+    {
+        string inside = leftOver.Substring(LeftOutFolder.Length).TrimStart('/', '\\');
+        string to = Path.Combine("Logs", "BuildLeftOut-" + stamp, inside);
+        Directory.CreateDirectory(Path.GetDirectoryName(to));
+        if (Directory.Exists(leftOver)) Directory.Move(leftOver, to);
+        else File.Move(leftOver, to);
+    }
+
+    static bool SameBytes(string a, string b)
+    {
+        var fa = new FileInfo(a);
+        var fb = new FileInfo(b);
+        if (fa.Length != fb.Length) return false;
+        byte[] x = File.ReadAllBytes(a), y = File.ReadAllBytes(b);
+        for (int i = 0; i < x.Length; i++)
+            if (x[i] != y[i]) return false;
+        return true;
     }
 
     // The setting lives in the Mac Build Support module's assembly, so it is set by name.

@@ -186,6 +186,7 @@ public partial class GameUI : MonoBehaviour
             if (Online.AskLink && !accountOpen && !updateQuestion) DrawLinkQuestion();
             else if (tutorialOffer && !accountOpen && !updateQuestion) DrawTutorialOffer();
             DrawTokenToast();
+            DrawDemoToast();
             DrawGameKeyboard();
             DrawFps(20f, 20f);
             return;
@@ -634,10 +635,16 @@ public partial class GameUI : MonoBehaviour
             bool otherMap = Edition.Demo && host.MapId != null && !MapCatalog.CanPlay(host.MapId);
             Fill(new Rect(x + 40f, y, w - 80f, 50f), otherMap ? new Color(0.85f, 0.25f, 0.2f, 0.14f) : new Color(1f, 1f, 1f, 0.06f));
             string state = host.InMatch ? "match running" : "in lobby";
-            Label(new Rect(x + 55f, y, w - 300f, 50f), $"{host.Name}   ({host.Players} players, {state})   {host.Address}", 20, Color.white);
+            if (otherMap)   // says why before JOIN is clicked
+                Label(new Rect(x + 55f, y, w - 300f, 50f), $"{host.Name}   ({MapCatalog.Find(host.MapId).Name}: not in the demo)", 20, new Color(1f, 0.72f, 0.66f));
+            else Label(new Rect(x + 55f, y, w - 300f, 50f), $"{host.Name}   ({host.Players} players, {state})   {host.Address}", 20, Color.white);
             if (Button(new Rect(x + w - 200f, y + 6f, 150f, 38f), "JOIN", false, true, 20))
             {
-                if (otherMap) gm.MenuNotice = $"This game is on {MapCatalog.Find(host.MapId)?.Name ?? host.MapId}. The demo has only Dune.";
+                if (otherMap)
+                {
+                    gm.Net.ClearStatus();   // an old "No answer from..." would hide why
+                    gm.MenuNotice = $"This game is on {MapCatalog.Find(host.MapId)?.Name ?? host.MapId}. The demo has only Dune.";
+                }
                 else gm.Net.Join(host.Address);
             }
             y += 58f;
@@ -1097,7 +1104,7 @@ public partial class GameUI : MonoBehaviour
     {
         if (Edition.Demo)   // no accounts in the demo: what they unlock (Extreme bots) is the whole game's
         {
-            gm.MenuNotice = "Not in the demo: get the full game";
+            DemoToast("Not in the demo: get the full game");
             return;
         }
         if (inventoryOpen) CloseInventory();
@@ -1114,7 +1121,7 @@ public partial class GameUI : MonoBehaviour
     {
         if (Edition.Demo)   // no accounts: what this is, and the way to the whole game
         {
-            Label(new Rect(x, y, 420f, 28f), "Low Strike demo: only Dune", 20, Gold);
+            FitLabel(new Rect(x, y, 260f, 28f), "Low Strike demo: only Dune", 20, Gold);   // no wider than its button (the classic menu's title is beside it)
             if (Button(new Rect(x, y + 32f, 260f, 38f), "GET THE FULL GAME", false, true, 18)) OpenFullGame();
             return;
         }
@@ -1734,7 +1741,8 @@ public partial class GameUI : MonoBehaviour
         else if (voice.Holding || voice.Talking)
         {
             VoiceRow(y, "You", MoneyGreen, voice.Level);
-            if (!voice.InSession) Label(new Rect(272f, y, 420f, 30f), "Voice chat works in LAN and online games", 16, Dim);
+            if (!voice.InSession)
+                Label(new Rect(272f, y, 420f, 30f), Edition.Demo ? "Voice chat works in LAN games" : "Voice chat works in LAN and online games", 16, Dim);
             y += 34f;
         }
         else if (openMic)

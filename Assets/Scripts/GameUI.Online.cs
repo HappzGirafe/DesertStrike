@@ -92,7 +92,7 @@ public partial class GameUI
     {
         if (Edition.Demo)
         {
-            gm.MenuNotice = "Not in the demo: get the full game";
+            DemoToast("Not in the demo: get the full game");
             return;
         }
         onlineOpen = true;
