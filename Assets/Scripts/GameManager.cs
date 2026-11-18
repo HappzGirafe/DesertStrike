@@ -185,6 +185,7 @@ public class GameManager : MonoBehaviour
     float testStepAt;
     string hideParts;       // -ds-hide <text>: map parts whose names contain it are not drawn (finding what costs time)
     bool poseGallery;       // -ds-pose-gallery: figures in every pose in a row above the map, seen from the side
+    bool stickerGallery;    // -ds-sticker-gallery: a gun with stickers in someone's hands and on the ground (tests)
     int sellTestStep = -1;  // -ds-sell-test: in round 1 the player buys, sells and opens the shop by itself (logged)
     List<(Vector3 Eye, Vector3 Target)> views;   // -ds-view "x,y,z,tx,ty,tz;...": the menu camera shows these spots
     int viewShot = -1;                           // (2 s each, without the menu), with a screenshot of each in -ds-capture
@@ -1001,6 +1002,7 @@ public class GameManager : MonoBehaviour
         combatant.IsMirror = mirror;
         combatant.NetId = netId != 0 ? netId : nextNetId++;
         combatant.SkinChoices = WeaponSkins.EquippedChoices();
+        combatant.StickerChoices = WeaponStickers.ChosenAll();
         combatant.Damaged += (attacker, amount) =>
         {
             DamageFlashTime = Time.time;
@@ -1036,6 +1038,7 @@ public class GameManager : MonoBehaviour
         combatant.IsHuman = true;
         combatant.NetId = nextNetId++;
         combatant.SkinChoices = peer.SkinChoices;
+        combatant.StickerChoices = peer.StickerChoices;
         combatant.Money = startMoney;
         var remote = go.AddComponent<RemotePlayerController>();
         remote.Setup(peer);
@@ -1120,6 +1123,8 @@ public class GameManager : MonoBehaviour
         c.StandInFor = null;
         c.DisplayName = peer.Name;
         c.SkinChoices = peer.SkinChoices ?? c.SkinChoices;
+        c.StickerChoices = peer.StickerChoices ?? c.StickerChoices;
+        WeaponStickers.Changed();   // their gun is built again with their own stickers, not the bot's
         peer.Team = c.Team;   // they play on where their player is
         var remote = c.gameObject.AddComponent<RemotePlayerController>();
         remote.Setup(peer);
@@ -1575,6 +1580,9 @@ public class GameManager : MonoBehaviour
                 case "-ds-pose-gallery":
                     poseGallery = true;
                     break;
+                case "-ds-sticker-gallery":
+                    stickerGallery = true;
+                    break;
                 case "-ds-sell-test":
                     sellTestStep = 0;
                     break;
@@ -1686,6 +1694,40 @@ public class GameManager : MonoBehaviour
         }
         Vector3 middle = start + Vector3.right * ((poses.Length - 1) * 2.5f / 2f) + Vector3.up * 0.9f;
         views = new List<(Vector3, Vector3)> { (middle + new Vector3(0f, 0.6f, -15f), middle) };
+    }
+
+    /// <summary>
+    /// -ds-sticker-gallery (with -ds-stickers, tests): a figure holding an AK-47 with this run's stickers in the sky over
+    /// the map, seen from its left (the stickers' side) from 1.5, 3, 10 and 25 m: do the stickers stay on the gun, without
+    /// flicker, far off? Before those, the same gun lying where a dropped one would at the Terrorists' spawn, seen from
+    /// above (stickers up). One -ds-view spot each, for -ds-capture.
+    /// </summary>
+    void ShowStickerGallery()
+    {
+        var weapon = WeaponData.Ak47;
+        string letters = WeaponStickers.Chosen(weapon);
+        var go = new GameObject("Sticker gallery") { layer = Ballistics.CharacterLayer };
+        go.transform.SetPositionAndRotation(new Vector3(0f, 40f, 0f), Quaternion.Euler(0f, -90f, 0f));   // facing -x: its left side to -z
+        var figure = go.AddComponent<Combatant>();
+        figure.Team = Team.Terrorists;
+        figure.DisplayName = "Sticker gallery";
+        figure.StickerChoices = WeaponStickers.ChosenAll();
+        var body = go.AddComponent<CharacterBody>();
+        body.Setup();
+        figure.Money = 10000;
+        figure.TryBuy(weapon);
+        body.ShowPose("stand", 0f);
+
+        views = new List<(Vector3, Vector3)>();
+        if (Map.TerroristSpawns.Count > 0)
+        {
+            var lying = WeaponDrops.ShowLying(weapon, WeaponSkins.Equipped(weapon)?.Id, letters, Map.TerroristSpawns[0], 90f);
+            views.Add((lying.position + new Vector3(0f, 1.1f, -0.45f), lying.position));
+        }
+        Vector3 gun = go.transform.position + Vector3.up * 1.3f;
+        foreach (float distance in new[] { 1.5f, 3f, 10f, 25f })
+            views.Add((gun + new Vector3(0f, 0.2f, -distance), gun));
+        Debug.Log($"[Stickers] Gallery: an AK-47 with '{letters}' on the ground and in a figure's hands, seen from 1.5, 3, 10 and 25 m");
     }
 
     /// <summary>-ds-cheats-test: the console's "/cheats on" and every switch, then 2 s flying up while firing (aimbot,
@@ -1859,6 +1901,8 @@ public class GameManager : MonoBehaviour
             int dropped = 0;
             foreach (var bot in bots)
                 if (Drops.Drop(bot.Self, WeaponSlot.Primary)) dropped++;
+            // With -ds-stickers the player drops theirs too (-ds-give buys another): stickers on the ground, then in a bot's hands.
+            if (WeaponStickers.RunOnly && Player != null && Drops.Drop(Player.Self, WeaponSlot.Primary)) dropped++;
             Debug.Log($"[DropTest] round {Round}: {dropped} bots dropped their main gun");
         }
         // Discovery test: join the first game found on the network.
@@ -1871,6 +1915,11 @@ public class GameManager : MonoBehaviour
         {
             poseGallery = false;
             ShowPoseGallery();
+        }
+        if (stickerGallery && Map != null)
+        {
+            stickerGallery = false;
+            ShowStickerGallery();
         }
         if (hideParts != null && Map?.Root != null)
         {

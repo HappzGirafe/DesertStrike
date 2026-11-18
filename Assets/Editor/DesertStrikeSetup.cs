@@ -240,6 +240,7 @@ public static class DesertStrikeSetup
         if (!File.Exists(ScenePath)) CreateScene();
         EnsureMaterials();
         SkinIndexBuilder.Build();
+        StickerPlacesBuilder.Build();   // where the stickers go on the game's own gun models (Resources/StickerPlaces.txt)
         var paths = LeftOut(demo, hiddenMaps);
         if (paths.Count > 0)
         {

@@ -23,7 +23,8 @@ using UnityEngine;
 /// player's place for a minute so they can come back.
 ///
 /// Skins travel too: every gun's skin is in the snapshot, and a game that does not have a skin someone shows gets it
-/// from the others' games (see NetSession.Skins.cs).
+/// from the others' games (see NetSession.Skins.cs). So do stickers, without a new protocol version: at the end of
+/// Hello, and in a message of their own that older games ignore (see NetSession.Stickers.cs).
 /// </summary>
 public partial class NetSession : MonoBehaviour
 {
@@ -47,7 +48,9 @@ public partial class NetSession : MonoBehaviour
     const int MaxPeers = 14;             // 5v5 and four watching
 
     // SkinWant and SkinChunk go both ways (a client asks the host for a skin; the host asks a client for one).
-    enum Msg : byte { Hello = 1, Input, Fire, Action, Bye, Voice, SkinWant, SkinChunk, Welcome = 101, Lobby, Snapshot, Events, Ended, VoiceRelay, Reject }
+    // Stickers (108, 1.23): every gun's stickers, from the host to the games whose Hello brought theirs; older games
+    // ignore a message they do not know.
+    enum Msg : byte { Hello = 1, Input, Fire, Action, Bye, Voice, SkinWant, SkinChunk, Welcome = 101, Lobby, Snapshot, Events, Ended, VoiceRelay, Reject, Stickers }
     enum Ev : byte { Fire = 1, Tracer, Impact, Blood, Rocket, HitMarker }
 
     public enum Mode { Off, Host, Client }
@@ -63,6 +66,10 @@ public partial class NetSession : MonoBehaviour
         public bool IsAdmin;            // may use Cheats: online, its ticket says so; LAN, its pass was checked online
         internal string LanPassChecked; // LAN: the pass its Hello brought, once asked about
         public Dictionary<string, string> SkinChoices;
+        public Dictionary<string, string> StickerChoices;   // weapon id -> stickers ("AB_C"), from its Hello (WeaponStickers)
+        internal string StickerTail;    // the sticker text its Hello brought, as it came (compared before decoding)
+        internal bool KnowsStickers;    // its Hello brought stickers: its game reads Msg.Stickers
+        internal bool StickersLogged;   // a change of its stickers in the lobby was logged once already
         public float LastHeard;
         public float AwaySince = -1f;   // online: when its connection dropped (its player waits for it)
         public RemotePlayerController Player;
@@ -368,6 +375,7 @@ public partial class NetSession : MonoBehaviour
         events.SetLength(0);
         eventCount = 0;
         StopSkinSharing();
+        StopStickerSharing();
         // An old "Connecting to..." or "No answer from..." would hide the reason for leaving (GameManager.MenuNotice);
         // whatever stops with a problem of its own (Fail, the joining timeout, StartHost) says it after this.
         Status = "";
@@ -639,6 +647,8 @@ public partial class NetSession : MonoBehaviour
         string skins = reader.ReadString();
         string ticketText = reader.ReadString();
         float sentAt = reader.ReadSingle();
+        // 1.23: the player's stickers, after everything older hosts read (null: a game before stickers).
+        string stickerTail = NoStickerNet ? null : ReadTrailingString(reader);
         var team = side == 1 ? Team.Swat : Team.Terrorists;
         bool spectator = side == 2;
 
@@ -678,6 +688,7 @@ public partial class NetSession : MonoBehaviour
                     peer.AwaySince = -1f;
                     peer.IsAdmin = admin;
                     if (gm.State == MatchState.Menu) SetSide(peer, spectator, team);
+                    TakeStickers(peer, stickerTail, comingBack: true);   // its game may have restarted with others
                     gm.HandBack(peer);
                 }
             }
@@ -697,16 +708,19 @@ public partial class NetSession : MonoBehaviour
                 {
                     EndPoint = from, Name = UniqueName(name), Team = team, Spectator = spectator, AccountId = accountId,
                     IsAdmin = admin, SkinChoices = WeaponSkins.DecodeChoices(skins),
+                    StickerTail = stickerTail, StickerChoices = WeaponStickers.Decode(stickerTail), KnowsStickers = stickerTail != null,
                 };
                 Peers.Add(peer);
                 Debug.Log($"[Net] {peer.Name} joined from {from} ({(spectator ? "watching" : TeamName(team))})");
+                NewStickerPeer(peer);
                 // Mid-match: their player again if a bot has been playing for them (they left before), else a new one.
                 if (gm.State != MatchState.Menu && !peer.Spectator && !gm.HandBack(peer)) gm.AddRemotePlayer(peer, midRound: true);
             }
         }
-        else if (gm.State == MatchState.Menu && (peer.Spectator != spectator || peer.Team != team))
+        else if (gm.State == MatchState.Menu)
         {
-            SetSide(peer, spectator, team);   // changed team in the lobby
+            if (peer.Spectator != spectator || peer.Team != team) SetSide(peer, spectator, team);   // changed team in the lobby
+            TakeStickers(peer, stickerTail, comingBack: false);   // (in a match the tail is not taken: see TakeStickers)
         }
         peer.LastHeard = Time.unscaledTime;
         peer.AwaySince = -1f;
@@ -851,6 +865,7 @@ public partial class NetSession : MonoBehaviour
         }
         FlushEvents();
         UpdateSkinSharing();
+        SendStickersIfDue();
     }
 
     void SendLobby()
@@ -1079,7 +1094,11 @@ public partial class NetSession : MonoBehaviour
                 break;
             case Msg.Lobby:
                 // Online: the game server went back to the room's lobby after the match; this player stays.
-                if (gm.IsClient) gm.EndClientMatch();
+                if (gm.IsClient)
+                {
+                    gm.EndClientMatch();
+                    ForgetStickerTable();
+                }
                 HostName = reader.ReadString();
                 LobbySettings = reader.ReadString();
                 if (gm.State != MatchState.Menu) reader.ReadString();
@@ -1109,6 +1128,9 @@ public partial class NetSession : MonoBehaviour
                 break;
             case Msg.SkinChunk:
                 ReceiveSkinChunk(reader, null);
+                break;
+            case Msg.Stickers:
+                if (!NoStickerNet) ReadStickers(reader);
                 break;
             case Msg.VoiceRelay:
                 {
@@ -1223,6 +1245,7 @@ public partial class NetSession : MonoBehaviour
         {
             // The host's difficulty may have changed just before it started: its Welcome (the answer) says the final one.
             if (!OnlineClient) SendHello();
+            ForgetStickerTable();   // NetIds start again
             gm.BeginClientMatch();
         }
         gm.ApplyNetMatch(match, resupply);
@@ -1367,6 +1390,8 @@ public partial class NetSession : MonoBehaviour
             if (string.IsNullOrEmpty(ticket)) lanPassSent = lanPass;
             w.Write(!string.IsNullOrEmpty(ticket) ? ticket : lanPass ?? "");
             w.Write(Time.unscaledTime);
+            // 1.23: this player's stickers, last (older hosts stop reading before them; see NetSession.Stickers.cs).
+            if (!NoStickerNet) w.Write(WeaponStickers.Encode(WeaponStickers.ChosenAll()));
         }), hostEndPoint);
     }
 

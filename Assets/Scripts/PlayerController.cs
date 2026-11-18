@@ -116,6 +116,12 @@ public class PlayerController : MonoBehaviour, ICombatantController
     {
         UseHeld = false;
         if (shownSkins != WeaponSkins.Version && Self.Current != null) BuildViewModel(false);   // a skin came from another game
+        else if (shownStickerVersion != WeaponStickers.Version && Self.Current != null)
+        {
+            // Stickers chosen, or the host's list of them came: built again only if this gun's letters changed.
+            shownStickerVersion = WeaponStickers.Version;
+            if (WeaponStickers.Of(Self, Self.Current) != shownStickers) BuildViewModel(false);
+        }
         if (!Self.IsAlive) return;
         var gm = GameManager.Instance;
         if (gm.IsPaused) return;
@@ -431,12 +437,15 @@ public class PlayerController : MonoBehaviour, ICombatantController
     }
 
     int shownSkins;
+    int shownStickerVersion;
+    string shownStickers = "";
 
     // The gun in the hands, with its own skin: a gun picked up from someone keeps theirs (on a network client the host
     // says which skin each gun has). `draw`: it has just come out (not only a skin that arrived), so it plays the draw.
     void BuildViewModel(bool draw)
     {
         shownSkins = WeaponSkins.Version;
+        shownStickerVersion = WeaponStickers.Version;
         // Only a skin that arrived: the hand's inspect plays on, unless the old model was playing its own (the new one
         // starts still).
         if (draw || viewTime < ownInspectUntil) inspect.Stop();
@@ -446,7 +455,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
         if (Self.Current == null) return;
         var data = Self.Current.Data;
         var skin = WeaponSkins.SkinOf(Self, Self.Current);
-        var root = WeaponModels.Build(data, viewModel, false, out var muzzle, skin);
+        shownStickers = WeaponStickers.Of(Self, Self.Current);
+        var root = WeaponModels.Build(data, viewModel, false, out var muzzle, skin, shownStickers);
         Self.Muzzle = muzzle;
         // The karambit spins on its finger ring in your hands (only here: the body and the menus keep it still).
         if (KarambitSpin.IsKarambit(data, skin)) root.gameObject.AddComponent<KarambitSpin>().Setup(root);

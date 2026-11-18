@@ -410,6 +410,36 @@ that carry it; it does not go into the inventory.
 
 Each gun keeps its own skin: a gun picked up from the ground looks the way it did in its owner's hands.
 
+### Stickers
+
+The **STICKERS** row under the inventory's 3D preview puts up to 4 stickers on a gun: the letters A to Z (lilac, with
+a rough dark edge), in 4 fixed places in a row along the gun's left side, the side you see in first person, so 4
+letters read as a word. Click a place (place 1, on the left, is the one nearest the muzzle) and pick a letter: the
+picker shows the gun close up and tries a letter on as you point at it; a letter put on an empty place moves it on
+to the next place if that one is empty too, so a word is spelled in one go, while changing a letter stays on that
+place and never overwrites the next one; REMOVE takes a letter off, DONE goes back. Pointing at the row turns the
+preview to the stickers' side and moves in on them. Stickers are free, for guests too, and stay on when you change
+the skin; knives have none (as in CS). They are saved on this computer like the guest's skins: the guest's, and each
+account's own (a new account starts with the guest's). A gun on the ground lies with its stickers up, and whoever
+picks it up gets it with its stickers.
+
+Other players see your stickers in LAN games. With a game from before stickers (1.22) everything plays as before;
+only the stickers do not show. Online rooms show other players' stickers once their game server runs this version;
+until then you see only your own.
+
+The pictures are `Assets/Resources/Stickers/A.png` to `Z.png` (256 x 256, see-through round the letter), made by
+`Tools/make_stickers.ps1`. On guns they are drawn a little darker than the pictures (`Shade` in `WeaponStickers.cs`,
+0.85; 1 draws them as they are), so the light lilac letters still stand out on light skins; the inventory's tiles
+show the pictures as they are. Where they go is worked out from each gun model's triangles (`StickerSearch.cs`): a row of
+4 of one size and height, evenly spaced, on the Main parts (receiver or slide) near the receiver's middle, as large
+as fits where the surface is flat or curves smoothly round the gun (a tube, a rounded receiver: the sticker bends with
+it): a sticker never lies across a step or a bevel, where it would fold (`MaxBend`, `MaxCurve`).
+Models where that goes wrong have their own rules in `StickerSearch.cs` (the RPGs: on the wooden heat shield, curving
+round it; the Halloween M4A1, whose receiver has bones across it: smaller, between the last bone and the stock). The game's own models have their places worked out
+before every build (`Assets/Resources/StickerPlaces.txt`, by `StickerPlacesBuilder`; also **Low Strike > Rebuild
+Sticker Places**); a new gun or skin model needs nothing extra: the game looks at it the first time a gun with
+stickers is built from it (its `model.fbx` keeps Read/Write on: the skin index turns it on).
+
 ### Blender models
 
 - Sources: `Art/Blender/*.blend`, with their textures in `Art/Textures`
@@ -559,6 +589,7 @@ All in `Assets/Scripts`:
 | `GameUI.cs` | Menus, HUD, buy menu, scoreboard (IMGUI) |
 | `Rocket.cs` | RPG rocket flight and explosion damage |
 | `WeaponSkins.cs`, `SkinPreview.cs` | Pistol skins, the equipped choice, and the inventory's 3D preview |
+| `WeaponStickers.cs`, `StickerSpots.cs`, `StickerSearch.cs`, `GameUI.Stickers.cs`, `NetSession.Stickers.cs` | Stickers: the letters chosen for each weapon (saved), putting them on guns, where they go on any gun model, the inventory's STICKERS row and letter picker, and stickers in network games |
 | `GameUI.Admin.cs` | The admin panel (admin accounts only; the server's side is `online-server/admin.py`) |
 | `Tutorial.cs`, `GameUI.Halloween.cs` | The tutorial's steps and training bot; its panel, the tutorial offer, buying skins with Tokens |
 | `Ballistics.cs`, `Effects.cs`, `SoundFX.cs`, `WeaponModels.cs` | Hitscan, visuals, generated sounds, gun models |
@@ -601,6 +632,17 @@ for everyone, and off again after that long. `-ds-tutorial-test` plays it throug
 walk from each spawn to each site ("no way" means the bots cannot get there), `-ds-navmesh-obj <file>` saves
 where bots can walk as an `.obj`, and `-ds-hide <text>` stops drawing the map parts whose names contain it (with
 `-ds-perf`, to find what costs frame time).
+Stickers: `-ds-stickers "all=ABCD;awp=Z_Z"` (or `none`) sets the stickers for one run without saving (a weapon id or
+name, or `all`; `_` an empty place; quote it), `-ds-sticker-picker <1-4> [letter]` (with `-ds-inventory <weapon>`)
+opens the letter picker on that place (and tries that letter on), `-ds-preview-yaw <degrees>` keeps the inventory's
+preview turned that way (270: the stickers' side) and `-ds-sticker-zoom` keeps it moved in on the stickers,
+`-ds-sticker-spots [folder]` logs where the stickers go on every gun model, how long finding it took and whether the
+stored places match (with a folder it also writes each model's triangles there), `-ds-sticker-gallery` shows an
+AK-47 with the run's stickers on the ground and in someone's hands from 1.5 to 25 m (with `-ds-capture`, on the
+first map: with `-ds-map` it is set up on the menu's map before that one loads, and some views are missed),
+`-ds-sticker-shade <0.3-1>` draws the stickers on guns that bright for one run (1: as bright as the pictures),
+and `-ds-no-sticker-net` makes a game act like one from before stickers on the network (tests of old and new games
+together; `-ds-drop-test` with `-ds-stickers` also drops the player's main gun).
 
 Profiling: **Low Strike > Build Windows Game** has a development twin, `DesertStrikeSetup.BuildWindowsProfiling`
 (→ `Builds/WindowsProfiling`). Start that build with `-ds-profile Logs/prof.raw` to record 600 frames of a round,

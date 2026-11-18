@@ -150,6 +150,12 @@ public class CharacterBody : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (shownSkins != WeaponSkins.Version && Self.Current != null) RefreshGun();   // a skin arrived from another game
+        else if (shownStickerVersion != WeaponStickers.Version && Self.Current != null)
+        {
+            // Stickers chosen, or the host's list of them came: built again only if this gun's letters changed.
+            shownStickerVersion = WeaponStickers.Version;
+            if (WeaponStickers.Of(Self, Self.Current) != shownStickers) RefreshGun();
+        }
         if (shownPose != null) return;
         if (diedAt >= 0f)
         {
@@ -346,18 +352,31 @@ public class CharacterBody : MonoBehaviour
     }
 
     int shownSkins;
+    int shownStickerVersion;
+    string shownStickers = "";
+    readonly Dictionary<string, string> loggedStickers = new Dictionary<string, string>();   // weapon id -> letters logged
 
     void RefreshGun()
     {
         renderersDirty = true;
         shownSkins = WeaponSkins.Version;
+        shownStickerVersion = WeaponStickers.Version;
+        shownStickers = "";
         for (int i = gunMount.childCount - 1; i >= 0; i--) Destroy(gunMount.GetChild(i).gameObject);
         if (Self.Current == null) return;
 
         // The gun's own skin (one picked up keeps its owner's), else the person's equipped one, or a bot's by its seed.
         var skin = WeaponSkins.SkinOf(Self, Self.Current);
+        // Its stickers: the ones it came with, else the person's (on a network client: as the host says).
+        shownStickers = WeaponStickers.Of(Self, Self.Current);
+        var weapon = Self.Current.Data;
+        if (shownStickers.Length > 0 && (!loggedStickers.TryGetValue(weapon.Id, out var logged) || logged != shownStickers))
+        {
+            loggedStickers[weapon.Id] = shownStickers;
+            Debug.Log($"[Stickers] {Self.DisplayName}'s {weapon.Name} shows {shownStickers}");
+        }
 
-        WeaponModels.Build(Self.Current.Data, gunMount, true, out var muzzle, skin);
+        WeaponModels.Build(weapon, gunMount, true, out var muzzle, skin, shownStickers);
         Self.Muzzle = muzzle;
     }
 }

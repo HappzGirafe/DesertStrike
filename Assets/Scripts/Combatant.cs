@@ -13,6 +13,9 @@ public class WeaponInstance
     // The skin it shows (a skin id; "" = the weapon's plain look). Null: whatever its owner chose. A gun picked up
     // from the ground keeps the skin it had, and a network client gets every gun's skin from the host.
     public string Skin;
+    // The stickers it shows ("" none; see WeaponStickers). Null: whatever its owner chose. A gun picked up from the
+    // ground keeps the stickers it had.
+    public string Stickers;
 
     /// <summary>A gun that has not fired for this many seconds fires its next shot exactly where it is aimed.</summary>
     public const float FirstShotRest = 3f;
@@ -59,6 +62,7 @@ public class Combatant : MonoBehaviour
     public int SpawnCount;         // goes up on every respawn, so network copies can tell
     public int SkinSeed;           // picks the skins bots carry
     public Dictionary<string, string> SkinChoices;   // weapon id -> skin id, for people
+    public Dictionary<string, string> StickerChoices;   // weapon id -> stickers ("AB_C"), for people (WeaponStickers)
     public int Health;
     public int Armor;
     public bool Helmet;

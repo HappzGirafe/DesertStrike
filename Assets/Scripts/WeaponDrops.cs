@@ -8,7 +8,8 @@ using UnityEngine;
 /// rifle lying near them when they have none.
 ///
 /// The host decides all of it; a network client only shows the guns (they come in every snapshot) and asks the host
-/// to swap. Everything on the ground goes at the start of each round.
+/// to swap. Everything on the ground goes at the start of each round. A gun keeps its skin and stickers on the ground
+/// (it lies on its right side, stickers up) and in the next hands.
 /// </summary>
 public class WeaponDrops : MonoBehaviour
 {
@@ -22,6 +23,7 @@ public class WeaponDrops : MonoBehaviour
         public WeaponData Data;
         public int Mag, Reserve;
         public string Skin;
+        public string Stickers;   // "" none (a network client: as the host's list of them says, WeaponStickers.HostDrop)
         public Vector3 Position;
         public float Yaw;
         public Transform Model;
@@ -50,6 +52,7 @@ public class WeaponDrops : MonoBehaviour
         var weapon = c.Get(slot);
         if (weapon == null) return false;
         string skin = WeaponSkins.IdOf(c, weapon);   // it keeps its skin on the ground, and in the next hands
+        string stickers = WeaponStickers.Of(c, weapon);   // and its stickers
         c.RemoveWeapon(slot);
         Vector3 spot = c.transform.position;
         if (thrown)
@@ -57,7 +60,7 @@ public class WeaponDrops : MonoBehaviour
             Vector3 ahead = spot + c.transform.forward * 1.3f;
             if (Ballistics.HasLineOfSight(c.ChestPosition, ahead + Vector3.up * 0.5f)) spot = ahead;
         }
-        Add(weapon.Data, weapon.Mag, weapon.Reserve, skin, Ground(spot), c.transform.eulerAngles.y + Random.Range(60f, 120f), c);
+        Add(weapon.Data, weapon.Mag, weapon.Reserve, skin, stickers, Ground(spot), c.transform.eulerAngles.y + Random.Range(60f, 120f), c);
         SoundFX.Play(SoundFX.DryFire, spot, 0.5f, 0.7f, true, 15f);
         return true;
     }
@@ -100,19 +103,19 @@ public class WeaponDrops : MonoBehaviour
     void Take(Combatant c, Dropped d)
     {
         // A gun from the ground sells for nothing: no money changes hands by dropping guns to each other. It keeps
-        // the skin it had, whoever picks it up.
-        c.GiveWeapon(new WeaponInstance(d.Data) { Mag = d.Mag, Reserve = d.Reserve, SellPrice = 0, Skin = d.Skin ?? "" });
+        // the skin and stickers it had, whoever picks it up.
+        c.GiveWeapon(new WeaponInstance(d.Data) { Mag = d.Mag, Reserve = d.Reserve, SellPrice = 0, Skin = d.Skin ?? "", Stickers = d.Stickers ?? "" });
         Remove(d);
         SoundFX.Play(SoundFX.DryFire, d.Position, 0.6f, 0.9f, !c.IsPlayer, 15f);
-        Debug.Log($"[DesertStrike] {c.DisplayName} picked up a {d.Data.Name} (skin '{d.Skin}', dropped by {d.DroppedBy?.DisplayName})");
+        Debug.Log($"[DesertStrike] {c.DisplayName} picked up a {d.Data.Name} (skin '{d.Skin}', stickers '{d.Stickers}', dropped by {d.DroppedBy?.DisplayName})");
     }
 
-    void Add(WeaponData data, int mag, int reserve, string skin, Vector3 position, float yaw, Combatant by)
+    void Add(WeaponData data, int mag, int reserve, string skin, string stickers, Vector3 position, float yaw, Combatant by)
     {
         if (Items.Count >= MaxOnGround) Remove(Items[0]);
         var d = new Dropped
         {
-            Id = nextId, Data = data, Mag = mag, Reserve = reserve, Skin = skin, Position = position, Yaw = yaw,
+            Id = nextId, Data = data, Mag = mag, Reserve = reserve, Skin = skin, Stickers = stickers, Position = position, Yaw = yaw,
             DroppedBy = by, NoPickupUntil = Time.time + 1.5f,
         };
         nextId = nextId >= 60000 ? 1 : nextId + 1;
@@ -126,12 +129,17 @@ public class WeaponDrops : MonoBehaviour
         Items.Remove(d);
     }
 
+    /// <summary>A gun lying as a dropped one would near <paramref name="near"/>, outside any match and not one of
+    /// <see cref="Items"/>: the sticker gallery's (tests).</summary>
+    public static Transform ShowLying(WeaponData data, string skin, string stickers, Vector3 near, float yaw) =>
+        BuildModel(new Dropped { Data = data, Skin = skin ?? "", Stickers = stickers ?? "", Position = Ground(near), Yaw = yaw });
+
     static Transform BuildModel(Dropped d)
     {
         var root = new GameObject("Dropped " + d.Data.Name).transform;
         root.position = d.Position + Vector3.up * 0.07f;
-        root.rotation = Quaternion.Euler(0f, d.Yaw, 90f);   // lying on its side
-        WeaponModels.Build(d.Data, root, true, out _, WeaponSkins.Shown(d.Data, d.Skin));
+        root.rotation = Quaternion.Euler(0f, d.Yaw, -90f);   // lying on its right side, so the stickers (left side) face up
+        WeaponModels.Build(d.Data, root, true, out _, WeaponSkins.Shown(d.Data, d.Skin), d.Stickers);
         return root;
     }
 
@@ -149,6 +157,23 @@ public class WeaponDrops : MonoBehaviour
 
     int shownSkins;
 
+    // A network client: the host's list of stickers changed: guns on the ground whose letters changed are built again.
+    void RefreshStickers()
+    {
+        shownStickers = WeaponStickers.Version;
+        if (!gm.IsClient) return;   // the host and single player: a gun's stickers are set when it is dropped
+        foreach (var d in Items)
+        {
+            string letters = WeaponStickers.HostDrop(d.Id);
+            if (letters == (d.Stickers ?? "")) continue;
+            d.Stickers = letters;
+            if (d.Model != null) Destroy(d.Model.gameObject);
+            d.Model = BuildModel(d);
+        }
+    }
+
+    int shownStickers;
+
     static Vector3 Ground(Vector3 position) =>
         Physics.Raycast(position + Vector3.up, Vector3.down, out var hit, 10f, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore)
             ? hit.point
@@ -159,6 +184,7 @@ public class WeaponDrops : MonoBehaviour
     void Update()
     {
         if (shownSkins != WeaponSkins.Version) RebuildModels();
+        if (shownStickers != WeaponStickers.Version) RefreshStickers();
         if (gm.IsClient || gm.State == MatchState.Menu || Items.Count == 0) return;
         // Walking over a gun picks it up when that slot is free.
         foreach (var c in gm.Combatants)
@@ -208,7 +234,7 @@ public class WeaponDrops : MonoBehaviour
             if (data == null) continue;
             seen.Add(id);
             if (Items.Exists(item => item.Id == id)) continue;
-            var d = new Dropped { Id = id, Data = data, Position = position, Yaw = yaw, Skin = skin };
+            var d = new Dropped { Id = id, Data = data, Position = position, Yaw = yaw, Skin = skin, Stickers = WeaponStickers.HostDrop(id) };
             d.Model = BuildModel(d);
             Items.Add(d);
         }

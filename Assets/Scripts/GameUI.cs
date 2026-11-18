@@ -132,6 +132,14 @@ public partial class GameUI : MonoBehaviour
                 inventoryWeapon = WeaponData.Find(args[index + 1]) ?? WeaponData.Glock;
             if (index + 2 < args.Length) previewSkin = WeaponSkins.For(inventoryWeapon).Find(s => s.Id == args[index + 2]);
         }
+        // -ds-sticker-picker <1-4> [letter]: with -ds-inventory, the sticker picker open on that place, and that letter
+        // tried on as if pointed at (screenshots).
+        int picker = Array.IndexOf(args, "-ds-sticker-picker");
+        if (picker >= 0 && picker + 1 < args.Length && int.TryParse(args[picker + 1], out int place) && place >= 1 && place <= WeaponStickers.Slots)
+        {
+            stickerSlot = place - 1;
+            if (picker + 2 < args.Length && args[picker + 2].Length == 1) stickerTryOn = WeaponStickers.At(WeaponStickers.Clean(args[picker + 2]), 0);
+        }
     }
 
     void OnGUI()
@@ -955,6 +963,12 @@ public partial class GameUI : MonoBehaviour
             DrawCases();
             return;
         }
+        if (stickerSlot >= 0)
+        {
+            DrawStickerPicker();   // over the inventory; its Escape closes only the picker
+            return;
+        }
+        HoldClicksWhileStickerScreenChanges();   // a double-click on the picker's DONE does not go on to press BACK
         if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
         {
             CloseInventory();
@@ -985,6 +999,7 @@ public partial class GameUI : MonoBehaviour
             {
                 inventoryWeapon = weapons[i];
                 previewSkin = null;
+                stickerSlot = -1;
             }
         }
         if (weapons.Length == 0)
@@ -1042,14 +1057,19 @@ public partial class GameUI : MonoBehaviour
         }
 
         var shown = previewSkin ?? hovered ?? equipped;
-        preview.Show(inventoryWeapon, shown);
+        // The weapon's stickers show on every skin (they stay when the skin changes).
+        preview.Show(inventoryWeapon, shown, WeaponStickers.Chosen(inventoryWeapon));
         GUI.DrawTexture(previewRect, preview.Texture);
         if (shown.Exclusive)
             TaggedName(new Rect(previewRect.x, previewRect.yMax + 10f, previewRect.width, 36f), $"{inventoryWeapon.Name}   |   ", shown, null, 26, Color.white);
         else Label(new Rect(previewRect.x, previewRect.yMax + 10f, previewRect.width, 36f), $"{inventoryWeapon.Name}   |   {shown.Name}", 26, Color.white, TextAnchor.MiddleCenter);
-        Label(new Rect(previewRect.x, previewRect.yMax + 50f, previewRect.width, 60f),
-              "Add your own: make a folder in Assets/Resources/Skins/<weapon>/<skin name>/\nwith main.png, grip.png, detail.png (and model.fbx or skin.json if you like)",
-              15, Dim, TextAnchor.UpperCenter);
+        bool stickers = WeaponStickers.Allowed(inventoryWeapon);   // not on knives
+        if (stickers) DrawStickerRow(previewRect);
+        else Label(new Rect(previewRect.x, previewRect.yMax + 52f, previewRect.width, 30f), "No stickers on knives.", 18, Dim, TextAnchor.MiddleCenter);
+        // Smaller when its longest line would not fit the column (in English too).
+        string addYourOwn = Loc.T("Add your own: make a folder in Assets/Resources/Skins/<weapon>/<skin name>/\nwith main.png, grip.png, detail.png (and model.fbx or skin.json if you like)");
+        Text(new Rect(previewRect.x, previewRect.yMax + (stickers ? 172f : 100f), previewRect.width, 60f), addYourOwn,
+             FitSize(addYourOwn, 15, previewRect.width - 8f), Dim, TextAnchor.UpperCenter);
 
         if (Button(new Rect(x + w / 2f - 150f, y + h - 80f, 300f, 56f), "BACK")) CloseInventory();
     }
@@ -1058,6 +1078,7 @@ public partial class GameUI : MonoBehaviour
     {
         inventoryOpen = false;
         previewSkin = null;
+        stickerSlot = -1;
         preview.Hide();
     }
 

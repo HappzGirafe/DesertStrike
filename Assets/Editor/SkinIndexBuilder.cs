@@ -7,7 +7,7 @@ using UnityEngine;
 /// Writes Assets/Resources/Skins/index.json from the skin folders (Skins/&lt;weapon name&gt;/&lt;skin name&gt;/) and the
 /// default model folders (Models/&lt;weapon name&gt;/model.fbx), so the game knows what exists, and packs each skin to
 /// send to games that do not have it (SkinPackBuilder). It runs by itself whenever something in those folders
-/// changes, and before every build.
+/// changes, and before every build. It also keeps the gun models readable for the stickers (KeepModelsReadable).
 /// </summary>
 public class SkinIndexBuilder : AssetPostprocessor
 {
@@ -18,6 +18,7 @@ public class SkinIndexBuilder : AssetPostprocessor
     [MenuItem("Low Strike/Rebuild Skin Index")]
     public static void Build()
     {
+        KeepModelsReadable();
         var index = MakeIndex();
         SkinPackBuilder.Build(index);
 
@@ -85,6 +86,27 @@ public class SkinIndexBuilder : AssetPostprocessor
             }
         }
         return index;
+    }
+
+    // Stickers (StickerSpots) read the guns' triangles while the game runs, in builds too, so the gun models (Models/
+    // and skins' own; not the knives', which have no stickers) keep Read/Write on. Only these few models reimport.
+    static void KeepModelsReadable()
+    {
+        foreach (string folder in new[] { ModelsFolder, SkinsFolder })
+        {
+            if (!Directory.Exists(folder)) continue;
+            foreach (string file in Directory.GetFiles(folder, "model.*", SearchOption.AllDirectories))
+            {
+                string path = file.Replace(Path.DirectorySeparatorChar, '/');
+                if (!path.EndsWith("/model.fbx") && !path.EndsWith("/model.obj")) continue;
+                var weapon = WeaponData.Find(path.Substring(folder.Length + 1).Split('/')[0]);   // Models/<weapon>/, Skins/<weapon>/
+                if (!WeaponStickers.Allowed(weapon)) continue;
+                if (!(AssetImporter.GetAtPath(path) is ModelImporter importer) || importer.isReadable) continue;
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+                Debug.Log($"[Stickers] Read/Write on for {path} (stickers read its triangles)");
+            }
+        }
     }
 
     static bool HasFile(string folder, string name, params string[] extensions) =>

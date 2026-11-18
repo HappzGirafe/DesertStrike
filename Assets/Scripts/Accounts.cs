@@ -196,6 +196,7 @@ public static class Accounts
             Data.accounts.Remove(account);
             return "Could not save the account on this computer";
         }
+        WeaponStickers.CopyGuestTo(account.id);   // and the guest's stickers (saved apart, see WeaponStickers)
         Begin(account);
         Debug.Log($"[Accounts] Account {name} created");
         return null;

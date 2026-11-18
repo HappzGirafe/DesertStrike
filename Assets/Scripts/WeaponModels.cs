@@ -22,8 +22,10 @@ public static class WeaponModels
     static readonly Color Wood = new Color(0.45f, 0.27f, 0.13f);
     static readonly Color Olive = new Color(0.27f, 0.33f, 0.22f);
 
-    /// <summary>Builds the gun pointing along +Z and returns its root; <paramref name="muzzle"/> marks the barrel end.</summary>
-    public static Transform Build(WeaponData weapon, Transform parent, bool castShadows, out Transform muzzle, WeaponSkin skin = null)
+    /// <summary>Builds the gun pointing along +Z and returns its root; <paramref name="muzzle"/> marks the barrel end.
+    /// <paramref name="stickers"/>: the letters on its side ("AB_C", see <see cref="WeaponStickers"/>), or none.</summary>
+    public static Transform Build(WeaponData weapon, Transform parent, bool castShadows, out Transform muzzle, WeaponSkin skin = null,
+                                  string stickers = null)
     {
         var root = new GameObject(weapon.Name).transform;
         root.SetParent(parent, false);
@@ -38,6 +40,10 @@ public static class WeaponModels
         muzzle = new GameObject("Muzzle").transform;
         muzzle.SetParent(root, false);
         muzzle.localPosition = muzzlePosition;
+        // Stickers on the fitted model. An extra: should they fail, the gun is still built (and its muzzle returned).
+        if (!string.IsNullOrEmpty(stickers))
+            try { StickerSpots.Add(root, weapon, skin, stickers); }
+            catch (System.Exception e) { Debug.LogWarning($"[Stickers] {weapon.Name}: none on this gun ({e.GetType().Name}: {e.Message})"); }
 
         if (!castShadows)
             foreach (var renderer in root.GetComponentsInChildren<Renderer>())
@@ -364,6 +370,7 @@ public static class WeaponModels
         public void Box(SkinPart part, Vector3 position, Vector3 scale, Color color, Vector3 euler = default)
         {
             var box = Effects.Shape(PrimitiveType.Cube, root, position, scale, color, false, euler);
+            if (part == SkinPart.Main) box.name = "Main";   // where stickers go (StickerSpots), as on the Blender models
             var material = WeaponSkins.MaterialFor(skin, part);
             if (material != null) box.GetComponent<Renderer>().sharedMaterial = material;
         }

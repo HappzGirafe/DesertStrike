@@ -44,7 +44,7 @@ public partial class GameUI
         var previewRect = new Rect(x + (w - 480f) / 2f, y + 80f, 480f, 300f);
         if (weapon != null)
         {
-            preview.Show(weapon, buying);
+            preview.Show(weapon, buying, WeaponStickers.Chosen(weapon));   // with the player's stickers, as it will be
             GUI.DrawTexture(previewRect, preview.Texture);
         }
         float ty = previewRect.yMax + 16f;
