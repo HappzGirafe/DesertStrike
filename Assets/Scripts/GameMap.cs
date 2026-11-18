@@ -25,6 +25,8 @@ public struct MapLighting
     public float Exposure, Contrast, Saturation, Vibrance;   // 1, 1, 1 and 0, with no bloom, tint or vignette, leave the picture as it is
     public Color HighlightTint, ShadowTint;                  // split toning: the hue pushed into the brights and darks; alpha: how much
     public float Vignette;               // how much darker the corners get (0..1)
+
+    public float Snow;                   // falling snow round the camera (Snowfall): 0 none, 1 normal
 }
 
 /// <summary>
@@ -129,17 +131,23 @@ public static class MapCatalog
         new Entry
         {
             // Made for December, not in the game yet (Hidden): Art/Blender/christmas_map.blend.
+            // On the day it comes out, on the online server (online-server/lowstrike_server.py) first: put "christmas" in
+            // MAPS (until then a room on it is refused and its bots' learned data cannot be fetched or sent), and copy
+            // the Village's bot_knowledge and player_tactics rows to "christmas" (the same layout in the same game
+            // coordinates), so its Normal and Hard bots start as strong as the Village's instead of with nothing.
             Id = "christmas", Name = "Christmas", Description = "a snowy village at Christmas, with a market and a big tree", Hidden = true,
             Lighting = new MapLighting
             {
-                // A winter evening: cold blue moonlight on the snow, a deep blue sky with stars, warm glow from the lights.
-                Sun = new Color(0.72f, 0.8f, 1f), SunIntensity = 0.62f, SunAngles = new Vector3(42f, 120f, 0f), ShadowStrength = 0.6f,
-                Sky = new Color(0.38f, 0.45f, 0.62f), Equator = new Color(0.33f, 0.36f, 0.46f), Ground = new Color(0.3f, 0.32f, 0.38f),
-                Fog = new Color(0.4f, 0.46f, 0.6f), FogStart = 30f, FogEnd = 200f,
-                Zenith = new Color(0.04f, 0.07f, 0.18f), Horizon = new Color(0.28f, 0.34f, 0.5f),
+                // A winter night: dim blue moonlight that keeps the snow under the bloom (it would wash the picture out),
+                // a deep blue sky with stars, the warm lights glowing, and snow falling (Tools/christmas/plan.json).
+                Sun = new Color(0.72f, 0.8f, 1f), SunIntensity = 0.45f, SunAngles = new Vector3(42f, 120f, 0f), ShadowStrength = 0.6f,
+                Sky = new Color(0.2f, 0.24f, 0.36f), Equator = new Color(0.17f, 0.19f, 0.26f), Ground = new Color(0.15f, 0.16f, 0.2f),
+                Fog = new Color(0.31f, 0.36f, 0.48f), FogStart = 30f, FogEnd = 200f,
+                Zenith = new Color(0.04f, 0.07f, 0.18f), Horizon = new Color(0.22f, 0.27f, 0.4f),
                 SunGlow = new Color(0.5f, 0.6f, 0.9f), SunDisc = 0.03f, Stars = 0.6f,
-                BloomThreshold = 0.6f, Bloom = 1f, Exposure = 1.05f, Contrast = 1.08f, Saturation = 1.1f, Vibrance = 0.25f,
-                HighlightTint = new Color(1f, 0.75f, 0.45f, 0.12f), ShadowTint = new Color(0.55f, 0.65f, 1f, 0.14f), Vignette = 0.25f,
+                BloomThreshold = 0.8f, Bloom = 1.25f, Exposure = 1.05f, Contrast = 1.08f, Saturation = 1.1f, Vibrance = 0.25f,
+                HighlightTint = new Color(1f, 1f, 1f, 0f), ShadowTint = new Color(0.55f, 0.65f, 1f, 0.14f), Vignette = 0.25f,
+                Snow = 1f,
             },
         },
     };

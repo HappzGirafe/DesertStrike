@@ -1,0 +1,2946 @@
+{
+ "map": "christmas",
+ "about": "The Village (Art/Blender/village_map.blend) as a snowy Christmas village at night. Everything here is in Blender metres in the village file's own frame: x 0..100 east, y -100..0 north, z up; the ground is flat (snow and grass z 0, paths 0.03, cobbles and site tiles 0.06, spawn tiles 0.05). An item's x, y is its middle on the ground and z the ground (or wall, roof) height it sits at; rot is the direction its front faces in degrees anticlockwise from +x (east). Footprints and climbable surfaces of each kind: Tools/christmas/footprints.py. Checked with Tools/christmas/check_plan.py (gaps, walks, perches).",
+ "versions": {
+  "map": "village_map.blend -> christmas_map.blend",
+  "closedA": "village_closedA.blend -> christmas_closedA.blend (site A shut by hand walls Cube.001 and Cube.005)",
+  "closedB": "village_closedB.blend -> christmas_closedB.blend (site B shut by hand wall Cube.001)"
+ },
+ "version_rules": "An item goes in every version unless it has skip_in (versions it stays out of) or only_in (the only versions it goes in). Removals and moves follow the same rule.",
+ "references": "Every village part this plan names (removals' parts, stall_dress items' parts, crate items' 'replaces', dark_windows) comes with 'at': its middle and heights [x, y, bottom, top] as geometry.pieces() finds it on the UNTOUCHED mesh. A part's number (Wood_Planks#20) is only the order pieces() happened to give it and shifts as soon as anything is removed or split off. So the dresser first finds every named part on the untouched meshes by position (middle within 0.15 m of x, y; bottom and top within 0.05 m), asserts each is found exactly once (the boundary wall's middle is also (50, -50), but its heights differ), records them all, and only then removes, splits or dresses anything.",
+ "fields": {
+  "id": "a unique name; use it in the object's custom properties so a run can be traced back",
+  "solid": "true: the game gives it a collider (bullets and people stop); its object names must not contain Leaves, Web, Glow, Ghost, Water, Trim, Shutter, Ridge or Chimney_Cap. false: only see-through names",
+  "group": "items in one group touch and make one block (the gap check skips them among themselves)",
+  "on_path_ok": "may stand on the path triangles (the market square is where the lanes cross under the cobbles)",
+  "points": "for strings, garlands and snow caps: [x, y, z] along them",
+  "colour": "lights: warm (warm white), multi (red, green, blue, gold bulbs in turn), gold, cold (icy white-blue)",
+  "sag": "how far a string droops in the middle of each span (lights_eave: each one-metre loop)",
+  "decorated": "small firs: with baubles and lights",
+  "eave, counter, sign_bottom, post_top, skirt, gift_height": "heights in metres that keep players off things (climbing)",
+  "replaces": "a crate item stands where this village part was (the part is in removals)",
+  "at": "a village part's middle and heights [x, y, bottom, top] on the untouched mesh (references)",
+  "accepted": "pieces of check_plan.py problem texts this item is allowed to have, with accepted_why"
+ },
+ "materials": {
+  "Ground_Grass": {
+   "becomes": "deep fresh snow",
+   "colour": "#CDD4DE",
+   "smoothness": 0.25,
+   "texture": "christmas_Snow.png: soft white snow with a faint blue tint, gentle wind ripples and a few sparkle flecks; tiles like the grass did; its average colour #CDD4DE (no channel above 0.87)",
+   "why": "the whole village floor under snow, kept at about 0.85 so moonlit snow stays under the bloom threshold"
+  },
+  "Ground_Dirt": {
+   "becomes": "trodden slush on the paths",
+   "colour": "#9A968F",
+   "smoothness": 0.3,
+   "texture": "christmas_Slush.png: packed grey-brown snow and slush with boot prints, two sled tracks and wet dark patches; average #9A968F",
+   "why": "the paths read as clearly darker, warmer lanes against the snow (about 0.6 against 0.83), in the game and on the radar"
+  },
+  "Ground_Cobble": {
+   "becomes": "swept snowy cobbles",
+   "colour": "#A9ADB4",
+   "smoothness": 0.3,
+   "texture": "christmas_Cobble_Snow.png: the village cobbles (60%) with snow lying in the joints and a light dusting",
+   "why": "the market square reads as a swept square round the tree"
+  },
+  "Site_Tiles": {
+   "becomes": "frosted site tiles",
+   "texture": "village_Site_Tiles blended 50% with christmas_Snow (never less than 30% of its own colour)",
+   "why": "a marking: the bombsites must still read on the ground and the radar"
+  },
+  "TSpawn_Tiles": {
+   "becomes": "frosted red spawn tiles",
+   "texture": "village_TSpawn_Tiles blended 40% with snow, still clearly red",
+   "why": "a marking"
+  },
+  "CTSpawn_Tiles": {
+   "becomes": "frosted blue spawn tiles",
+   "texture": "village_CTSpawn_Tiles blended 40% with snow, still clearly blue",
+   "why": "a marking"
+  },
+  "Decal_A, Decal_B, Decal_T, Decal_SWAT": {
+   "becomes": "kept as they are",
+   "why": "the painted letters the game reads"
+  },
+  "Roof_Red, Roof_Brown, Roof_Slate": {
+   "becomes": "frosted roofs",
+   "texture": "christmas_<roof>_Snow.png: the roof's own tiles with snow lying along each row of tiles, 40% snow over all (never more than 45%): the tile colour still shows between the snow lines and dominates from above",
+   "why": "snowy roofs that stay clearly red, brown and slate and darker than the snow round them, so each house reads as its own patch on the radar"
+  },
+  "Roof_Ridge": {
+   "becomes": "kept dark",
+   "why": "a thin dark line along every ridge"
+  },
+  "Chimney_Cap": {
+   "becomes": "stone with snow on top",
+   "texture": "village_Wall_Stone tinted 60% towards white"
+  },
+  "Tree_Leaves": {
+   "becomes": "snow-laden leaves",
+   "texture": "christmas_Tree_Leaves_Snow.png: the leaves darkened towards pine green, snow on the upper side (about a third covered)",
+   "why": "the 16 village trees stay where they are, wintry"
+  },
+  "Tree_Bark": {
+   "becomes": "dark damp bark",
+   "texture": "village_Tree_Bark tinted 0.75"
+  },
+  "Window": {
+   "becomes": "lit windows",
+   "emission": "#FFB45A",
+   "emissionTexture": "christmas_Window_glow.png: the panes bright warm yellow-orange, the frame and bars dark",
+   "dark_windows": "the windows listed in plan.json's dark_windows (found by position, see references) move to a new part Window_Dark with the plain window texture tinted blue-grey (rooms with the lights off)",
+   "why": "the warm glow of the village at night; Window parts stay solid as they were"
+  },
+  "Water": {
+   "becomes": "ice",
+   "colour": "#BFD9EA",
+   "smoothness": 0.55,
+   "why": "only where the well's basin stays (closedA)"
+  },
+  "Hay": {
+   "becomes": "snow-dusted hay",
+   "texture": "village_Hay with 30% white on its upper half"
+  },
+  "Market_Cloth": {
+   "becomes": "festive stall cloth",
+   "texture": "christmas_Stall_Cloth.png: deep red with small gold stars and a gold scalloped edge",
+   "why": "the three old market stalls join the Christmas market"
+  },
+  "Crate_Wood": {
+   "becomes": "kept, tinted 0.9 (damp)"
+  },
+  "House_Plaster, House_Plaster_Ochre, House_Timber, Barn_Red, Wall_Stone, Door, Wood_Planks, House_Trim, Shutter_Blue, Shutter_Green, Shutter_Red": {
+   "becomes": "kept as they are",
+   "why": "the village itself stays the same; snow lies on it as separate see-through parts (snow_cap) and lights hang on it"
+  }
+ },
+ "removals": [
+  {
+   "what": "the market well's stone basin and its water",
+   "parts": [
+    "Wall_Stone#1",
+    "Water#0"
+   ],
+   "at": {
+    "Wall_Stone#1": [
+     50.0,
+     -50.0,
+     0.0,
+     1.0
+    ],
+    "Water#0": [
+     50.0,
+     -50.0,
+     0.87,
+     0.93
+    ]
+   },
+   "skip_in": [
+    "closedA"
+   ],
+   "why": "the big tree stands in its place; in closedA the hand wall passes 1.7 m from the well, so its basin stays there (as in the Village's closedA), frozen, and the tree stands beyond the wall"
+  },
+  {
+   "what": "the market well's two posts, crossbar, gable boards and little roof",
+   "parts": [
+    "Wood_Planks#0",
+    "Wood_Planks#1",
+    "Wood_Planks#2",
+    "Wood_Planks#3",
+    "Wood_Planks#4",
+    "Roof_Red#0"
+   ],
+   "at": {
+    "Wood_Planks#0": [
+     48.7,
+     -50.0,
+     0.0,
+     2.6
+    ],
+    "Wood_Planks#1": [
+     51.3,
+     -50.0,
+     0.0,
+     2.6
+    ],
+    "Wood_Planks#2": [
+     50.0,
+     -50.0,
+     2.4,
+     2.58
+    ],
+    "Wood_Planks#3": [
+     48.7,
+     -50.0,
+     2.6,
+     3.48
+    ],
+    "Wood_Planks#4": [
+     51.3,
+     -50.0,
+     2.6,
+     3.48
+    ],
+    "Roof_Red#0": [
+     50.0,
+     -50.0,
+     2.23,
+     3.5
+    ]
+   },
+   "why": "in every version: the well's roof (2.2-3.5 m) is a step from the hay cart's shafts up to the stalls' cloth roofs, and from there to the tree and the huts (see climbing); in closedA the basin stays without it"
+  },
+  {
+   "what": "the two 1.2 m crates beside the north-east and north-west stalls",
+   "parts": [
+    "Crate_Wood#0",
+    "Crate_Wood#1"
+   ],
+   "at": {
+    "Crate_Wood#0": [
+     57.8,
+     -47.0,
+     0.0,
+     1.2
+    ],
+    "Crate_Wood#1": [
+     43.0,
+     -46.6,
+     0.0,
+     1.2
+    ]
+   },
+   "why": "each is replaced by a 0.8 m crate of Christmas goods in the same place (items crate_ne, crate_nw): from a 1.2 m crate a jump reaches the stall's cloth roof (2.48 m), from 0.8 m it does not"
+  }
+ ],
+ "moves": [
+  {
+   "what": "the market's hay cart (its bed, two shafts, two wheels and the hay on it)",
+   "parts": [
+    "Wood_Planks#20",
+    "Wood_Planks#21",
+    "Wood_Planks#22",
+    "Wood_Planks#23",
+    "Wood_Planks#24",
+    "Hay#0"
+   ],
+   "at": {
+    "Wood_Planks#20": [
+     44.5,
+     -56.0,
+     0.6,
+     1.3
+    ],
+    "Wood_Planks#21": [
+     46.18,
+     -54.53,
+     0.8,
+     0.9
+    ],
+    "Wood_Planks#22": [
+     45.55,
+     -54.03,
+     0.8,
+     0.9
+    ],
+    "Wood_Planks#23": [
+     43.83,
+     -55.47,
+     0.0,
+     1.2
+    ],
+    "Wood_Planks#24": [
+     45.17,
+     -56.53,
+     0.0,
+     1.2
+    ],
+    "Hay#0": [
+     44.5,
+     -56.0,
+     1.3,
+     1.8
+    ]
+   },
+   "turn": 60.0,
+   "about": [
+    44.5,
+    -56.0
+   ],
+   "skip_in": [
+    "closedA"
+   ],
+   "why": "turned in place about the middle of its bed (it stays on its spot on the cobbles, nothing shifts towards H9): its shafts pointed at the market's middle and ended 3.08 m from the tree's lower boughs, too tight for a comfortable 3 m lane between the SWAT side and the tree; turned, they point north-west along the square's edge, leaving 5 m+ to the tree, 2.96 m to H9's plinth (2.85 m in the Village) and the SWAT lane's mouth open. (The round-2 plan shifted the cart 1.5 m towards H9 instead, which left a 1.35 m slot.) In closedA the well's basin stays and nothing moves"
+  }
+ ],
+ "dark_windows": [
+  {
+   "part": "Window#0",
+   "at": [
+    10.5,
+    -11.95,
+    2.2,
+    4.4
+   ],
+   "out": 90.0,
+   "house": "H2"
+  },
+  {
+   "part": "Window#4",
+   "at": [
+    17.5,
+    -11.95,
+    2.2,
+    4.4
+   ],
+   "out": 90.0,
+   "house": "H2"
+  },
+  {
+   "part": "Window#8",
+   "at": [
+    84.0,
+    -93.06,
+    6.0,
+    7.4
+   ],
+   "out": 270.0,
+   "house": "H13"
+  },
+  {
+   "part": "Window#12",
+   "at": [
+    66.05,
+    -22.0,
+    1.2,
+    2.4
+   ],
+   "out": 0.0,
+   "house": "H3"
+  },
+  {
+   "part": "Window#16",
+   "at": [
+    64.0,
+    -25.05,
+    4.2,
+    5.4
+   ],
+   "out": 270.0,
+   "house": "H3"
+  },
+  {
+   "part": "Window#20",
+   "at": [
+    74.9,
+    -41.99,
+    1.2,
+    2.4
+   ],
+   "out": 295.8,
+   "house": "H5"
+  },
+  {
+   "part": "Window#24",
+   "at": [
+    89.66,
+    -37.48,
+    1.2,
+    2.4
+   ],
+   "out": 264.3,
+   "house": "H6"
+  },
+  {
+   "part": "Window#28",
+   "at": [
+    85.68,
+    -37.08,
+    4.2,
+    5.4
+   ],
+   "out": 264.3,
+   "house": "H6"
+  },
+  {
+   "part": "Window#32",
+   "at": [
+    92.03,
+    -34.4,
+    4.2,
+    5.4
+   ],
+   "out": 354.3,
+   "house": "H6"
+  },
+  {
+   "part": "Window#36",
+   "at": [
+    38.93,
+    -28.0,
+    1.2,
+    2.4
+   ],
+   "out": 34.4,
+   "house": "H4"
+  },
+  {
+   "part": "Window#40",
+   "at": [
+    43.45,
+    -61.88,
+    1.2,
+    2.4
+   ],
+   "out": 31.5,
+   "house": "H9"
+  },
+  {
+   "part": "Window#44",
+   "at": [
+    43.3,
+    -65.55,
+    4.2,
+    5.4
+   ],
+   "out": 301.5,
+   "house": "H9"
+  },
+  {
+   "part": "Window#48",
+   "at": [
+    30.19,
+    -56.75,
+    1.2,
+    2.4
+   ],
+   "out": 278.6,
+   "house": "H8"
+  },
+  {
+   "part": "Window#52",
+   "at": [
+    60.73,
+    -67.16,
+    1.2,
+    2.4
+   ],
+   "out": 252.8,
+   "house": "H10"
+  },
+  {
+   "part": "Window#56",
+   "at": [
+    47.88,
+    -85.05,
+    1.2,
+    2.4
+   ],
+   "out": 270.0,
+   "house": "H12"
+  },
+  {
+   "part": "Window#60",
+   "at": [
+    29.8,
+    -82.95,
+    1.2,
+    2.4
+   ],
+   "out": 235.7,
+   "house": "H11"
+  },
+  {
+   "part": "Window#64",
+   "at": [
+    22.8,
+    -62.25,
+    1.2,
+    2.4
+   ],
+   "out": 359.9,
+   "house": "H7"
+  },
+  {
+   "part": "Window#68",
+   "at": [
+    71.75,
+    -10.8,
+    1.2,
+    2.4
+   ],
+   "out": 270.0,
+   "house": "H1"
+  },
+  {
+   "part": "Window#72",
+   "at": [
+    53.98,
+    -12.2,
+    1.2,
+    2.4
+   ],
+   "out": 281.5,
+   "house": "H0"
+  }
+ ],
+ "kinds": {
+  "tree_big": {
+   "what": "the market's Christmas tree on a round stone plinth (0.35 m, snowy top). Its lowest boughs hang straight down from 2.6 m to the plinth as a skirt with VERTICAL sides (radius = the item's radius; no ledge, no slope below 2.6 m); above it 5 stacked cone tiers of dark green needles with snow on their upper sides, the lowest tier's rim at the skirt's top, no wider than the skirt by more than 0.2 m. Gift boxes on the plinth's ring round the skirt, none taller than gift_height (0.45 m); ~70 baubles; a spiral of warm lights; a gold star on top",
+   "size": "height in metres (to the tip, star above it); radius = the skirt's (body height); plinth = {radius, height}; skirt = where the boughs stop hanging straight; gifts_on_plinth = how many boxes",
+   "solid": "Xmas_Fir (skirt, tiers, trunk), Xmas_Plinth, Xmas_Gift (boxes)",
+   "see_through": "Xmas_Bauble_Glow, Xmas_Lights_Glow, Xmas_Star_Glow"
+  },
+  "tree_small": {
+   "what": "a little snowy fir, 1.9 m (3 cone tiers on a short trunk); decorated = a few baubles, warm lights and a little star. A player may hop up to its tip (no higher than a snowman's hat), which leads nowhere",
+   "size": "height in metres; footprint radius 0.32 x height",
+   "solid": "Xmas_Fir",
+   "see_through": "Xmas_Bauble_Glow, Xmas_Lights_Glow"
+  },
+  "stall": {
+   "what": "a closed Christmas market hut nobody can climb onto or get into. Plank walls (warm brown) on three sides up to the roof; a steep gable roof under snow whose ridge runs across the width (parallel to the front) over the middle of the walls at the item's ridge height; eave = the roof's OUTER, LOWEST edge (its underside) at 2.6 m all round: 0.5 m in front of the front wall, 0.2 m behind the back wall, 0.2 m past the side walls (front slope 56 degrees, back 62). The front: a solid counter 1.1 m high and 0.45 m deep across the whole width, its front face flush with the side walls; above it, across the whole width and flush with the counter's front, a solid lit sign board (Xmas_Hut_Sign: lettering and pictures of the goods, emission texture) from 2.2 m up to the roof's underside. The opening between counter and sign (1.1 m) is lower than a crouching player (1.2 m), so nobody gets onto the counter or into the hut; inside, seen through it, lit shelves of goods. Snow on the roof only in its texture or as a see-through layer under 3 cm (never solid lumps). A garland with lights and icicles along the front eave; goods on the counter",
+   "size": "[width along the front, depth front to back (walls; the overhangs are extra), ridge height]; eave, counter, sign_bottom in metres; rot = where the counter faces; goods = what it sells (sign and goods colours)",
+   "solid": "Xmas_Hut (walls, roof, counter), Xmas_Hut_Sign (the lit sign board)",
+   "see_through": "Xmas_Hut_Glow (lit shelves inside), Xmas_Garland_Leaves, Xmas_Lights_Glow, Xmas_Goods_Trim, Icicle_Trim"
+  },
+  "stall_dress": {
+   "what": "an old village market stall (counter, four posts, cloth roof) dressed for Christmas: a garland with lights along the cloth's four edges and goods on the counter; the stall itself is not changed",
+   "size": "-",
+   "solid": "nothing added",
+   "see_through": "Xmas_Garland_Leaves, Xmas_Lights_Glow, Xmas_Goods_Trim"
+  },
+  "crate": {
+   "what": "a wooden market crate 0.8 m high in place of a village crate (same footprint and turn, the village crate texture at its own scale, not squashed), filled with Christmas goods: apples, wrapped parcels, a little fir branch",
+   "size": "[width, depth, height]; rot = the old crate's turn",
+   "solid": "Crate_Wood (the crate)",
+   "see_through": "Xmas_Goods_Trim (the goods; nothing above 0.8 m is solid)"
+  },
+  "snowman": {
+   "what": "three snowballs (radius 0.33, 0.24, 0.17 x height), coal eyes and buttons, a carrot nose, a red knitted scarf, a black top hat, twig arms; 1.9 m in all",
+   "size": "height in metres; rot = where he looks",
+   "solid": "Snowman (balls, hat)",
+   "see_through": "Snowman_Trim (nose, eyes, buttons, scarf ends, arms)"
+  },
+  "presents": {
+   "what": "a pile of wrapped gift boxes (4-7 boxes of different sizes, red, green, gold and blue paper with ribbons and bows), the biggest at the bottom; low piles (0.5 m) lean on huts, big piles (1.1 m, a few big boxes) are cover a crouching player hides behind",
+   "size": "[width, depth, height] of the pile; rot = its front",
+   "solid": "Xmas_Gift",
+   "see_through": "Xmas_Ribbon_Trim (bows)"
+  },
+  "candy_cane": {
+   "what": "a candy cane post 2.2 m high: red and white spiral stripes, a hook at the top, stuck in the snow. Only the post up to post_top (1.4 m) is solid; the striped post above it and the hook have no collider",
+   "size": "height in metres; post_top; rot = where the hook points",
+   "solid": "Candy_Cane (the post up to 1.4 m)",
+   "see_through": "Candy_Cane_Trim (the post above 1.4 m and the hook)"
+  },
+  "sleigh": {
+   "what": "Santa's sleigh: a red lacquered body with gold trim and curled front, gold runners, a seat, a big brown sack of presents in the back; reindeer = that many simple reindeer in harness in front (brown bodies on thin legs, antlers, one red glowing nose)",
+   "size": "[width, length, height] of the sleigh; reindeer_reach = how far in front of the sleigh's middle the team reaches; rot = where it points",
+   "solid": "Sleigh (body, runners, sack), Reindeer (bodies)",
+   "see_through": "Reindeer_Trim (antlers, harness), Reindeer_Nose_Glow"
+  },
+  "lamp": {
+   "what": "a black iron street lamp 3.6 m high. Solid only up to post_top (2.6 m): a base and a post ending in a ball; everything above (the lantern's frame, cap and finial, 2.6-3.6 m) is Lamp_Trim and its glass Lamp_Glow (no collider, so no flat cap to stand on). A red bow and a bit of garland on the post",
+   "size": "height in metres (top of the lantern); post_top",
+   "solid": "Lamp_Post (base, post, ball)",
+   "see_through": "Lamp_Glow (the lantern's glass), Lamp_Trim (frame, cap, finial, bow, garland)"
+  },
+  "nativity": {
+   "what": "a nativity crib: a small open wooden stable with a steep snowy gable roof (eave = the roof's outer, lowest edge at 2.6 m, ridge along the width at the item's height), straw on the floor, simple figures filling it so nobody can stand inside (Mary, Joseph, the ox and the donkey at the back under the roof; the manger, a shepherd and two sheep at the front no taller than 0.7 m), two straw bales (0.5 m) at its sides inside its footprint, a lantern, and a glowing star on a pole above the ridge",
+   "size": "[width, depth, ridge height]; eave; rot = where its open front faces",
+   "solid": "Nativity (stable, figures, bales)",
+   "see_through": "Nativity_Glow (lantern, star), Nativity_Trim (straw)"
+  },
+  "wreath": {
+   "what": "an evergreen wreath with red berries and a red bow, flat on a wall or door",
+   "size": "diameter in metres; x, y, z = its centre; rot = the direction it faces out of the wall",
+   "solid": "-",
+   "see_through": "Wreath_Leaves, Wreath_Trim (bow)"
+  },
+  "lights_eave": {
+   "what": "a string of bulbs hanging along a roof's eave in shallow loops (one loop a metre), optionally with icicles (pale blue, 0.1 to 0.5 m) under it",
+   "size": "points = the eave's two ends (on the roof's underside edge); colour = warm | multi | gold | cold; sag = how deep each loop hangs",
+   "solid": "-",
+   "see_through": "Xmas_Lights_Glow (bulbs), Xmas_Wire_Trim, Icicle_Trim"
+  },
+  "lights_string": {
+   "what": "a string of bulbs on a wire between two (or more) points, sagging in one curve between each pair",
+   "size": "points; sag in metres (0 = taut along a roof edge); colour",
+   "solid": "-",
+   "see_through": "Xmas_Lights_Glow, Xmas_Wire_Trim"
+  },
+  "garland": {
+   "what": "an evergreen garland with warm lights along a fence's top rail",
+   "size": "points along the rail",
+   "solid": "-",
+   "see_through": "Xmas_Garland_Leaves, Xmas_Lights_Glow"
+  },
+  "star": {
+   "what": "a five-pointed gold star that glows, standing upright on the church spire",
+   "size": "diameter; x, y, z = its centre",
+   "solid": "-",
+   "see_through": "Xmas_Star_Glow"
+  },
+  "snow_drift": {
+   "what": "a soft low snow drift (a flattened, lumpy half-oval), no collider: people walk through it",
+   "size": "[length, width, height]; rot = along its length",
+   "solid": "-",
+   "see_through": "Snow_Drift_Trim"
+  },
+  "snow_cap": {
+   "what": "a rounded ridge of snow lying along the middle of a garden wall's top, narrower than the wall (its stone edges show from above)",
+   "size": "points along the wall's top (its middle line); width; thickness",
+   "solid": "-",
+   "see_through": "Snow_Cap_Trim"
+  }
+ },
+ "climbing": {
+  "model": "A jump lifts the feet 1.09 m (6.6 m/s against gravity 20) and the controller then steps up 0.45 m (stepOffset) onto an edge: from any place a player stands he gets onto an edge at most 1.54 m higher. Crouching does not add height (PlayerController.SetHeight keeps the feet). A running jump (6.2 m/s, the knife) carries him across a gap edge to edge of about 2.75 m onto an edge 1.54 m higher, 3.7 m at +1.3, 4.2 m at +1.0, 4.75 m at +0.5 and 5.2 m at the same height. slopeLimit (50 degrees) only stops WALKING up a slope: Unity's CharacterController does not slide off steeper ones (PhysX 'prevent climbing' mode), so a player who lands on a steep roof, a fir's tiers or a snowball stays there and may jump again. Steepness is therefore no barrier; height and distance are.",
+  "rules": [
+   "every roof, tier, lamp top and other solid edge of a decoration is either low (cover a player may stand on that leads nowhere higher) or out of reach: more than 1.54 m above everything a player can stand on within the reach above",
+   "huts and the crib: the roof's outer, lowest edge is 2.6 m (its top about 2.74 m), the hut front has no counter a player can stand on (sign board down to 2.2 m), nothing standable of 1.2 m or more within 2.75 m, the hay cart (1.8 m) 4.3 m or more away",
+   "the big tree: vertical lower boughs up to 2.6 m, gifts on its plinth at most 0.45 m: out of reach from the plinth (0.35 m), the stall counters (1.0 m), the 0.8 m crates and the turned hay cart (1.8 m, 5.2 m away)",
+   "lamps end their solid post in a ball at 2.6 m (the lantern has no collider), 3.5 m or more from the garden walls (1.2 m) and 5 m or more from the trunks of the village trees; candy canes are solid up to 1.4 m only",
+   "snowmen and little firs are 1.9 m (lower than PERCH) and stand 4.5 m or more from village tree trunks (2.3-3.3 m) and the houses' 2.6 m eaves",
+   "the ladders onto the old stalls' cloth roofs (2.48 m) go: the well's roof (all versions) and the 1.2 m crates beside the north-east and north-west stalls (0.8 m now). The cloths must stay out of reach (nothing standable of 0.95 m or more within reach of them): huts 1 and 5 stand within a running jump of them",
+   "the Village already has perches by this model (house H4's roof from the 1.2-2.8 m crate stack by site B, house H10's roof and the stall cloths from the well's roof): nothing new may stand within a jump of them either"
+  ],
+  "checked_by": "Tools/christmas/plan_reach.py (in check_plan.py): from the ground, every surface players can get onto, for the village as it is and with the decorations; a newly reachable place 2 m or higher is a problem. check_plan.py ... -- --perches also lists the perches the Village already has",
+  "game_test": "in the test build (-ds-map christmas) as a player: fly (Cheats.Fly) onto a hut's roof, turn flying off and see whether he stays on the 56-degree slope (the model above says he does); then, without flying, try to get onto a hut's roof, the big tree, a lamp and the crib's roof from everything round them. Report what works"
+ },
+ "game": {
+  "snow": "falling snow in the game (MapLighting.Snow, a camera-following particle system): light, slow flakes",
+  "lighting": {
+   "values": {
+    "Sun": [
+     0.72,
+     0.8,
+     1.0
+    ],
+    "SunIntensity": 0.45,
+    "SunAngles": [
+     42,
+     120,
+     0
+    ],
+    "ShadowStrength": 0.6,
+    "Sky": [
+     0.2,
+     0.24,
+     0.36
+    ],
+    "Equator": [
+     0.17,
+     0.19,
+     0.26
+    ],
+    "Ground": [
+     0.15,
+     0.16,
+     0.2
+    ],
+    "Fog": [
+     0.31,
+     0.36,
+     0.48
+    ],
+    "FogStart": 30,
+    "FogEnd": 200,
+    "Zenith": [
+     0.04,
+     0.07,
+     0.18
+    ],
+    "Horizon": [
+     0.22,
+     0.27,
+     0.4
+    ],
+    "SunGlow": [
+     0.5,
+     0.6,
+     0.9
+    ],
+    "SunDisc": 0.03,
+    "Stars": 0.6,
+    "BloomThreshold": 0.8,
+    "Bloom": 1.25,
+    "Exposure": 1.05,
+    "Contrast": 1.08,
+    "Saturation": 1.1,
+    "Vibrance": 0.25,
+    "HighlightTint": [
+     1.0,
+     1.0,
+     1.0,
+     0.0
+    ],
+    "ShadowTint": [
+     0.55,
+     0.65,
+     1.0,
+     0.14
+    ],
+    "Vignette": 0.25
+   },
+   "applies_to": "the christmas entry's Lighting in GameMap.cs (MapCatalog), replacing the draft (Sun 0.62, Sky 0.38/0.45/0.62, bloom 1.0 from 0.6, warm highlights), in the step that adds MapLighting.Snow (needs the Unity lock)",
+   "why": "the draft lit flat snow to about 0.99 (gamma space, LDR camera) and bloomed ~39% of the whole floor: the picture went washed-out blue-white and the warm lights hardly stood out"
+  }
+ },
+ "acceptance": [
+  "check_plan.py says PLAN OK on village_map.blend, village_closedA.blend (--version closedA) and village_closedB.blend (--version closedB), and again on the dressed christmas .blends",
+  "lighting: -ds-view screenshots (market, a lane, site A) at night: flat moonlit snow has its brightest channel at about 0.7 or below and does not bloom; bulbs, lit windows, lanterns, the hut signs and the star clip to 1.0 with halos round them",
+  "radar: -ds-radar-png on all three versions: each house reads as its own patch (its roof clearly darker or more coloured than the snow round it), the paths read as darker lanes and both sites' tiles show; side by side with the Village's radar",
+  "climbing: the game test in 'climbing'",
+  "bots: a 2v2 match on hard (-ds-players 2v2 -ds-difficulty hard) on the map and both closed versions: bots reach both sites and nobody gets stuck round the huts, the tree or the S lane's mouth"
+ ],
+ "items": [
+  {
+   "id": "market_tree",
+   "kind": "tree_big",
+   "x": 51.0,
+   "y": -50.2,
+   "z": 0.06,
+   "rot": 45.0,
+   "size": 11.0,
+   "solid": true,
+   "why": "the showpiece: an 11 m Christmas tree where the well was, in the middle of the cobbles; its lower boughs (radius 2.4) leave 5.2 m to the turned hay cart and 4 m or more to every stall and crate, and it cuts the long T-spawn-to-SWAT-spawn sightline",
+   "radius": 2.4,
+   "plinth": {
+    "radius": 2.9,
+    "height": 0.35
+   },
+   "skirt": 2.6,
+   "gifts_on_plinth": 8,
+   "gift_height": 0.45,
+   "on_path_ok": true,
+   "skip_in": [
+    "closedA"
+   ]
+  },
+  {
+   "id": "market_tree_closedA",
+   "kind": "tree_big",
+   "x": 56.5,
+   "y": -52.0,
+   "z": 0.06,
+   "rot": 45.0,
+   "size": 10.5,
+   "solid": true,
+   "why": "closedA only: the hand wall runs 1.7 m from the market's middle, so the tree stands just beyond it on the shut side (its top shows over the 5 m wall) and the well's basin stays",
+   "radius": 2.3,
+   "plinth": {
+    "radius": 2.8,
+    "height": 0.35
+   },
+   "skirt": 2.6,
+   "gifts_on_plinth": 6,
+   "gift_height": 0.45,
+   "on_path_ok": true,
+   "only_in": [
+    "closedA"
+   ]
+  },
+  {
+   "id": "hut_1",
+   "kind": "stall",
+   "x": 42.53,
+   "y": -38.04,
+   "z": 0.0,
+   "rot": 302.0,
+   "size": [
+    2.4,
+    2.2,
+    5.0
+   ],
+   "solid": true,
+   "why": "Christmas hut selling gingerbread hearts, in the grass between two lanes, counter facing the tree",
+   "goods": "gingerbread hearts",
+   "eave": 2.6,
+   "counter": 1.1,
+   "sign_bottom": 2.2,
+   "group": "hut_1"
+  },
+  {
+   "id": "hut_2",
+   "kind": "stall",
+   "x": 36.0,
+   "y": -49.76,
+   "z": 0.0,
+   "rot": 359.0,
+   "size": [
+    3.0,
+    2.2,
+    5.0
+   ],
+   "solid": true,
+   "why": "Christmas hut selling mulled wine, in the grass between two lanes, counter facing the tree",
+   "goods": "mulled wine",
+   "eave": 2.6,
+   "counter": 1.1,
+   "sign_bottom": 2.2,
+   "group": "huts_west",
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "hut_3",
+   "kind": "stall",
+   "x": 36.28,
+   "y": -52.79,
+   "z": 0.0,
+   "rot": 11.5,
+   "size": [
+    2.4,
+    2.2,
+    5.0
+   ],
+   "solid": true,
+   "why": "Christmas hut selling glass baubles, in the grass between two lanes, counter facing the tree",
+   "goods": "glass baubles",
+   "eave": 2.6,
+   "counter": 1.1,
+   "sign_bottom": 2.2,
+   "group": "huts_west",
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "hut_5",
+   "kind": "stall",
+   "x": 65.55,
+   "y": -45.83,
+   "z": 0.0,
+   "rot": 195.0,
+   "size": [
+    3.0,
+    2.2,
+    5.0
+   ],
+   "solid": true,
+   "why": "Christmas hut selling wooden toys, in the grass between two lanes, counter facing the tree",
+   "goods": "wooden toys",
+   "eave": 2.6,
+   "counter": 1.1,
+   "sign_bottom": 2.2,
+   "group": "hut_5"
+  },
+  {
+   "id": "old_stall_5",
+   "kind": "stall_dress",
+   "x": 44.0,
+   "y": -44.5,
+   "z": 0.06,
+   "rot": 137.5,
+   "size": 1.0,
+   "solid": false,
+   "why": "the village's stall Wood_Planks#5 under cloth Market_Cloth#0, dressed: garland and lights round the cloth, roasted chestnuts on the counter",
+   "parts": [
+    "Wood_Planks#5",
+    "Market_Cloth#0"
+   ],
+   "at": {
+    "Wood_Planks#5": [
+     44.0,
+     -44.5,
+     0.0,
+     1.0
+    ],
+    "Market_Cloth#0": [
+     44.0,
+     -44.5,
+     2.4,
+     2.48
+    ]
+   },
+   "goods": "roasted chestnuts"
+  },
+  {
+   "id": "old_stall_10",
+   "kind": "stall_dress",
+   "x": 56.5,
+   "y": -45.0,
+   "z": 0.06,
+   "rot": 37.6,
+   "size": 1.0,
+   "solid": false,
+   "why": "the village's stall Wood_Planks#10 under cloth Market_Cloth#1, dressed: garland and lights round the cloth, Christmas cookies on the counter",
+   "parts": [
+    "Wood_Planks#10",
+    "Market_Cloth#1"
+   ],
+   "at": {
+    "Wood_Planks#10": [
+     56.5,
+     -45.0,
+     0.0,
+     1.0
+    ],
+    "Market_Cloth#1": [
+     56.5,
+     -45.0,
+     2.4,
+     2.48
+    ]
+   },
+   "goods": "Christmas cookies",
+   "skip_in": [
+    "closedA"
+   ]
+  },
+  {
+   "id": "old_stall_15",
+   "kind": "stall_dress",
+   "x": 55.5,
+   "y": -56.5,
+   "z": 0.06,
+   "rot": 310.0,
+   "size": 1.0,
+   "solid": false,
+   "why": "the village's stall Wood_Planks#15 under cloth Market_Cloth#2, dressed: garland and lights round the cloth, toffee apples on the counter",
+   "parts": [
+    "Wood_Planks#15",
+    "Market_Cloth#2"
+   ],
+   "at": {
+    "Wood_Planks#15": [
+     55.5,
+     -56.5,
+     0.0,
+     1.0
+    ],
+    "Market_Cloth#2": [
+     55.5,
+     -56.5,
+     2.4,
+     2.48
+    ]
+   },
+   "goods": "toffee apples"
+  },
+  {
+   "id": "crate_ne",
+   "kind": "crate",
+   "x": 57.8,
+   "y": -47.0,
+   "z": 0.06,
+   "rot": 90.0,
+   "size": [
+    1.2,
+    1.2,
+    0.8
+   ],
+   "solid": true,
+   "why": "a 0.8 m crate of Christmas goods beside the north-east stall, where the village's 1.2 m crate Crate_Wood#0 stood: a 1.2 m crate was the step onto the stall's cloth roof (2.48 m), and from there onto the tree and the huts",
+   "replaces": "Crate_Wood#0",
+   "on_path_ok": true
+  },
+  {
+   "id": "crate_nw",
+   "kind": "crate",
+   "x": 43.0,
+   "y": -46.6,
+   "z": 0.06,
+   "rot": 112.91,
+   "size": [
+    1.2,
+    1.2,
+    0.8
+   ],
+   "solid": true,
+   "why": "a 0.8 m crate of Christmas goods beside the north-west stall, where the village's 1.2 m crate Crate_Wood#1 stood: a 1.2 m crate was the step onto the stall's cloth roof (2.48 m), and from there onto the tree and the huts",
+   "replaces": "Crate_Wood#1",
+   "on_path_ok": true
+  },
+  {
+   "id": "hut_1_gifts",
+   "kind": "presents",
+   "x": 44.05,
+   "y": -37.09,
+   "z": 0.0,
+   "rot": 302.0,
+   "size": [
+    1.0,
+    1.4,
+    0.5
+   ],
+   "solid": true,
+   "why": "a low pile of gift boxes (0.5 m) against hut 1's side",
+   "group": "hut_1"
+  },
+  {
+   "id": "market_lamp_1",
+   "kind": "lamp",
+   "x": 46.24,
+   "y": -38.08,
+   "z": 0.0,
+   "rot": 287.5,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp at the square's edge between hut 1 and the north lane",
+   "post_top": 2.6
+  },
+  {
+   "id": "market_lamp_2",
+   "kind": "lamp",
+   "x": 37.7,
+   "y": -54.24,
+   "z": 0.0,
+   "rot": 11.5,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp at the square's edge against hut 3's south side, out of the SWAT lane's mouth",
+   "post_top": 2.6,
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "market_lamp_3",
+   "kind": "lamp",
+   "x": 47.51,
+   "y": -61.23,
+   "z": 0.0,
+   "rot": 77.5,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp at the square's edge between H9 and the south lane",
+   "post_top": 2.6
+  },
+  {
+   "id": "market_lamp_4",
+   "kind": "lamp",
+   "x": 61.49,
+   "y": -50.5,
+   "z": 0.06,
+   "rot": 177.5,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp at the square's edge between hut 5 and the lane to site A",
+   "post_top": 2.6
+  },
+  {
+   "id": "market_snowman",
+   "kind": "snowman",
+   "x": 53.42,
+   "y": -35.19,
+   "z": 0.0,
+   "rot": 257.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "snowman in the grass between the north lane and the lane to T spawn, looking at the tree",
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "maypole_hut_1",
+   "kind": "lights_string",
+   "x": 46.61,
+   "y": -43.9,
+   "z": 0.0,
+   "points": [
+    [
+     50.69,
+     -49.75,
+     9.3
+    ],
+    [
+     42.53,
+     -38.04,
+     5.0
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.4,
+   "why": "lights from high on the tree down to hut 1, like a maypole's ribbons",
+   "skip_in": [
+    "closedA",
+    "closedB"
+   ]
+  },
+  {
+   "id": "maypole_hut_2",
+   "kind": "lights_string",
+   "x": 43.23,
+   "y": -49.97,
+   "z": 0.0,
+   "points": [
+    [
+     50.45,
+     -50.18,
+     9.3
+    ],
+    [
+     36.0,
+     -49.76,
+     5.0
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.4,
+   "why": "lights from high on the tree down to hut 2, like a maypole's ribbons",
+   "skip_in": [
+    "closedA",
+    "closedB"
+   ]
+  },
+  {
+   "id": "maypole_hut_3",
+   "kind": "lights_string",
+   "x": 43.37,
+   "y": -51.54,
+   "z": 0.0,
+   "points": [
+    [
+     50.46,
+     -50.3,
+     9.3
+    ],
+    [
+     36.28,
+     -52.79,
+     5.0
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.4,
+   "why": "lights from high on the tree down to hut 3, like a maypole's ribbons",
+   "skip_in": [
+    "closedA",
+    "closedB"
+   ]
+  },
+  {
+   "id": "maypole_hut_5",
+   "kind": "lights_string",
+   "x": 58.54,
+   "y": -47.94,
+   "z": 0.0,
+   "points": [
+    [
+     51.53,
+     -50.04,
+     9.3
+    ],
+    [
+     65.55,
+     -45.83,
+     5.0
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.4,
+   "why": "lights from high on the tree down to hut 5, like a maypole's ribbons",
+   "skip_in": [
+    "closedA"
+   ]
+  },
+  {
+   "id": "maypole_old_stall_15",
+   "kind": "lights_string",
+   "x": 54.16,
+   "y": -52.83,
+   "z": 0.0,
+   "points": [
+    [
+     51.42,
+     -50.55,
+     9.3
+    ],
+    [
+     56.9,
+     -55.1,
+     2.5
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.4,
+   "why": "lights from high on the tree down to old stall 15, like a maypole's ribbons",
+   "skip_in": [
+    "closedA"
+   ]
+  },
+  {
+   "id": "cane_t_exit_left",
+   "kind": "candy_cane",
+   "x": 82.72,
+   "y": -19.06,
+   "z": 0.0,
+   "rot": 221.54,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate where the lane leaves T spawn",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_t_exit_right",
+   "kind": "candy_cane",
+   "x": 77.28,
+   "y": -12.94,
+   "z": 0.0,
+   "rot": 221.54,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate where the lane leaves T spawn",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_ct_exit_left",
+   "kind": "candy_cane",
+   "x": 20.23,
+   "y": -89.28,
+   "z": 0.0,
+   "rot": 221.54,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate where the lane leaves the SWAT spawn",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_ct_exit_right",
+   "kind": "candy_cane",
+   "x": 14.79,
+   "y": -83.14,
+   "z": 0.0,
+   "rot": 221.54,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate where the lane leaves the SWAT spawn",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_north_end_left",
+   "kind": "candy_cane",
+   "x": 31.25,
+   "y": -11.73,
+   "z": 0.0,
+   "rot": 131.62,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate at the north lane's end by the church",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_north_end_right",
+   "kind": "candy_cane",
+   "x": 35.51,
+   "y": -7.95,
+   "z": 0.0,
+   "rot": 131.62,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate at the north lane's end by the church",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_south_end_left",
+   "kind": "candy_cane",
+   "x": 69.82,
+   "y": -87.96,
+   "z": 0.0,
+   "rot": 303.31,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate at the south lane's end by the barn",
+   "post_top": 1.4
+  },
+  {
+   "id": "cane_south_end_right",
+   "kind": "candy_cane",
+   "x": 65.06,
+   "y": -91.08,
+   "z": 0.0,
+   "rot": 303.31,
+   "size": 2.2,
+   "solid": true,
+   "why": "candy-cane gate at the south lane's end by the barn",
+   "post_top": 1.4
+  },
+  {
+   "id": "lane_lamp_1",
+   "kind": "lamp",
+   "x": 74.63,
+   "y": -27.21,
+   "z": 0.0,
+   "rot": 135.8,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the lane from T spawn to the market, south-east side",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_2",
+   "kind": "lamp",
+   "x": 60.23,
+   "y": -29.94,
+   "z": 0.0,
+   "rot": 317.64,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the lane from T spawn to the market, north-west side",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_3",
+   "kind": "lamp",
+   "x": 37.13,
+   "y": -72.94,
+   "z": 0.0,
+   "rot": 136.75,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the lane from the market to the SWAT spawn, south-east side",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_4",
+   "kind": "lamp",
+   "x": 19.76,
+   "y": -78.33,
+   "z": 0.0,
+   "rot": 313.25,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp where the lane reaches the SWAT spawn, north-west side",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_5",
+   "kind": "lamp",
+   "x": 64.43,
+   "y": -51.56,
+   "z": 0.0,
+   "rot": 246.33,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the lane from the market to site A, north side",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_6",
+   "kind": "lamp",
+   "x": 68.01,
+   "y": -53.36,
+   "z": 0.0,
+   "rot": 239.04,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the lane to site A before the site's fence, north side (3.2 m+ from the fence posts)",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_7",
+   "kind": "lamp",
+   "x": 38.42,
+   "y": -39.61,
+   "z": 0.0,
+   "rot": 238.29,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the lane from the market to site B, north side (3.5 m+ from the garden wall and 5 m+ from the tree by it: out of a jump's reach from both)",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_8",
+   "kind": "lamp",
+   "x": 49.5,
+   "y": -27.61,
+   "z": 0.0,
+   "rot": 207.2,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the north lane, east side (out of a jump's reach from the market snowman)",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_9",
+   "kind": "lamp",
+   "x": 35.55,
+   "y": -17.13,
+   "z": 0.0,
+   "rot": 36.73,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the north lane by the church, west side (out of a jump's reach from house H4's roof)",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_10",
+   "kind": "lamp",
+   "x": 56.33,
+   "y": -74.2,
+   "z": 0.0,
+   "rot": 21.36,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the south lane, west side",
+   "post_top": 2.6
+  },
+  {
+   "id": "lane_lamp_11",
+   "kind": "lamp",
+   "x": 61.29,
+   "y": -85.38,
+   "z": 0.0,
+   "rot": 27.0,
+   "size": 3.6,
+   "solid": true,
+   "why": "street lamp on the south lane near the barn, west side",
+   "post_top": 2.6
+  },
+  {
+   "id": "snowman_t_exit",
+   "kind": "snowman",
+   "x": 89.5,
+   "y": -18.5,
+   "z": 0.0,
+   "rot": 200.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "greets the Terrorists leaving their spawn, south-east of the lane"
+  },
+  {
+   "id": "snowman_ct_corner",
+   "kind": "snowman",
+   "x": 26.1,
+   "y": -93.0,
+   "z": 0.0,
+   "rot": 45.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "by the SWAT spawn, leaning on a little fir",
+   "group": "ct_corner"
+  },
+  {
+   "id": "fir_ct_corner",
+   "kind": "tree_small",
+   "x": 27.4,
+   "y": -94.2,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "little decorated fir by the SWAT spawn",
+   "group": "ct_corner",
+   "decorated": true
+  },
+  {
+   "id": "nativity",
+   "kind": "nativity",
+   "x": 13.0,
+   "y": -10.6,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": [
+    4.0,
+    2.4,
+    4.2
+   ],
+   "solid": true,
+   "why": "the nativity crib against the church's north wall, open towards the north lane; a quiet corner nobody fights over (no firs beside it: a fir's tip would be a step up to its roof)",
+   "eave": 2.6
+  },
+  {
+   "id": "snowman_church",
+   "kind": "snowman",
+   "x": 18.5,
+   "y": -4.3,
+   "z": 0.0,
+   "rot": 300.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "in the grass north-east of the church (4.5 m+ from the tree by the north wall and from the crib's roof)"
+  },
+  {
+   "id": "sleigh",
+   "kind": "sleigh",
+   "x": 5.0,
+   "y": -72.3,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": [
+    1.7,
+    3.4,
+    1.6
+   ],
+   "solid": true,
+   "why": "Santa's sleigh with two reindeer, north of the SWAT spawn by the west wall, pointing north; cover on the SWAT walk to site B, 3.5 m from the wall",
+   "reindeer": 2,
+   "reindeer_reach": 6.0
+  },
+  {
+   "id": "gifts_west",
+   "kind": "presents",
+   "x": 6.0,
+   "y": -55.0,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": [
+    1.6,
+    1.2,
+    1.1
+   ],
+   "solid": true,
+   "why": "a big pile of gifts in the open grass west of the houses, on the SWAT walk to B: cover (where a snowman was planned)"
+  },
+  {
+   "id": "snowman_east",
+   "kind": "snowman",
+   "x": 88.0,
+   "y": -44.0,
+   "z": 0.0,
+   "rot": 200.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "in the open grass south of house H6"
+  },
+  {
+   "id": "gifts_east",
+   "kind": "presents",
+   "x": 86.0,
+   "y": -52.0,
+   "z": 0.0,
+   "rot": 20.0,
+   "size": [
+    1.6,
+    1.2,
+    1.1
+   ],
+   "solid": true,
+   "why": "a big pile of gifts in the open grass north of site A: cover"
+  },
+  {
+   "id": "gifts_south",
+   "kind": "presents",
+   "x": 46.0,
+   "y": -95.0,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    1.6,
+    1.2,
+    1.1
+   ],
+   "solid": true,
+   "why": "a big pile of gifts in the grass by the south wall: cover (where a snowman was planned)"
+  },
+  {
+   "id": "fir_south",
+   "kind": "tree_small",
+   "x": 55.5,
+   "y": -94.5,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "little decorated fir by the south wall",
+   "decorated": true
+  },
+  {
+   "id": "gifts_north",
+   "kind": "presents",
+   "x": 45.5,
+   "y": -4.5,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    1.6,
+    1.2,
+    1.1
+   ],
+   "solid": true,
+   "why": "a big pile of gifts in the north grass on the T walk to B: cover"
+  },
+  {
+   "id": "fir_north",
+   "kind": "tree_small",
+   "x": 42.5,
+   "y": -9.5,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "little decorated fir in the north grass (4.5 m+ from house H0's eave and the tree by the wall)",
+   "decorated": true
+  },
+  {
+   "id": "snowman_north",
+   "kind": "snowman",
+   "x": 60.0,
+   "y": -6.5,
+   "z": 0.0,
+   "rot": 270.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "in the north grass between houses H0 and H1"
+  },
+  {
+   "id": "fir_h6",
+   "kind": "tree_small",
+   "x": 92.8,
+   "y": -36.15,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "little fir against house H6's east wall (the east lane stays 5.6 m wide)"
+  },
+  {
+   "id": "snowman_a",
+   "kind": "snowman",
+   "x": 73.0,
+   "y": -86.0,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": 1.9,
+   "solid": true,
+   "why": "west of the barn, beside site A but off its floor"
+  },
+  {
+   "id": "garland_a_north",
+   "kind": "garland",
+   "x": 76.0,
+   "y": -58.0,
+   "z": 0.0,
+   "points": [
+    [
+     70,
+     -58,
+     0.95
+    ],
+    [
+     82,
+     -58,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on site A's north fence"
+  },
+  {
+   "id": "garland_a_east",
+   "kind": "garland",
+   "x": 94.0,
+   "y": -69.0,
+   "z": 0.0,
+   "points": [
+    [
+     94,
+     -60,
+     0.95
+    ],
+    [
+     94,
+     -78,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on site A's east fence"
+  },
+  {
+   "id": "garland_a_corner",
+   "kind": "garland",
+   "x": 79.0,
+   "y": -48.0,
+   "z": 0.0,
+   "points": [
+    [
+     76,
+     -46,
+     0.95
+    ],
+    [
+     82,
+     -50,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on the fence between house H5 and site A"
+  },
+  {
+   "id": "garland_h10",
+   "kind": "garland",
+   "x": 66.0,
+   "y": -63.0,
+   "z": 0.0,
+   "points": [
+    [
+     66,
+     -60,
+     0.95
+    ],
+    [
+     66,
+     -66,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on the fence beside house H10"
+  },
+  {
+   "id": "garland_south_west",
+   "kind": "garland",
+   "x": 37.0,
+   "y": -90.0,
+   "z": 0.0,
+   "points": [
+    [
+     32,
+     -88,
+     0.95
+    ],
+    [
+     42,
+     -92,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on the south fence by house H11"
+  },
+  {
+   "id": "garland_south_mid",
+   "kind": "garland",
+   "x": 53.0,
+   "y": -89.0,
+   "z": 0.0,
+   "points": [
+    [
+     50,
+     -90,
+     0.95
+    ],
+    [
+     56,
+     -88,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on the south fence by house H12"
+  },
+  {
+   "id": "garland_s_lane",
+   "kind": "garland",
+   "x": 67.0,
+   "y": -81.0,
+   "z": 0.0,
+   "points": [
+    [
+     66,
+     -78,
+     0.95
+    ],
+    [
+     68,
+     -84,
+     0.95
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.08,
+   "why": "garland with lights on the fence along the south lane"
+  },
+  {
+   "id": "drift_1",
+   "kind": "snow_drift",
+   "x": 40,
+   "y": -1.8,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    7,
+    2.0,
+    0.35
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_2",
+   "kind": "snow_drift",
+   "x": 62,
+   "y": -1.7,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    6,
+    1.8,
+    0.3
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_3",
+   "kind": "snow_drift",
+   "x": 98.3,
+   "y": -40,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": [
+    6,
+    1.8,
+    0.3
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_4",
+   "kind": "snow_drift",
+   "x": 98.3,
+   "y": -88,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": [
+    7,
+    2.0,
+    0.35
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_5",
+   "kind": "snow_drift",
+   "x": 32,
+   "y": -98.3,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    7,
+    2.0,
+    0.35
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_6",
+   "kind": "snow_drift",
+   "x": 82,
+   "y": -98.3,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    6,
+    1.8,
+    0.3
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_7",
+   "kind": "snow_drift",
+   "x": 1.7,
+   "y": -62,
+   "z": 0.0,
+   "rot": 90.0,
+   "size": [
+    7,
+    2.0,
+    0.35
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_8",
+   "kind": "snow_drift",
+   "x": 2.6,
+   "y": -2.6,
+   "z": 0.0,
+   "rot": 135.0,
+   "size": [
+    5,
+    2.0,
+    0.4
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "drift_9",
+   "kind": "snow_drift",
+   "x": 46,
+   "y": -78.2,
+   "z": 0.0,
+   "rot": 0.0,
+   "size": [
+    6.5,
+    1.4,
+    0.3
+   ],
+   "solid": false,
+   "why": "snow drift against the wall (no collider)"
+  },
+  {
+   "id": "snowcap_Wall_Stone4",
+   "kind": "snow_cap",
+   "x": 10.0,
+   "y": -43.0,
+   "z": 0.0,
+   "points": [
+    [
+     3.7,
+     -41.95,
+     1.2
+    ],
+    [
+     16.3,
+     -44.05,
+     1.2
+    ]
+   ],
+   "solid": false,
+   "colour": "white",
+   "sag": 0.0,
+   "why": "snow on the garden wall Wall_Stone#4",
+   "width": 0.36,
+   "thickness": 0.12
+  },
+  {
+   "id": "snowcap_Wall_Stone5",
+   "kind": "snow_cap",
+   "x": 30.0,
+   "y": -42.0,
+   "z": 0.0,
+   "points": [
+    [
+     25.73,
+     -44.13,
+     1.2
+    ],
+    [
+     34.27,
+     -39.87,
+     1.2
+    ]
+   ],
+   "solid": false,
+   "colour": "white",
+   "sag": 0.0,
+   "why": "snow on the garden wall Wall_Stone#5",
+   "width": 0.36,
+   "thickness": 0.12
+  },
+  {
+   "id": "snowcap_Wall_Stone6",
+   "kind": "snow_cap",
+   "x": 34.0,
+   "y": -26.0,
+   "z": 0.0,
+   "points": [
+    [
+     34.0,
+     -30.3,
+     1.2
+    ],
+    [
+     34.0,
+     -21.7,
+     1.2
+    ]
+   ],
+   "solid": false,
+   "colour": "white",
+   "sag": 0.0,
+   "why": "snow on the garden wall Wall_Stone#6",
+   "width": 0.36,
+   "thickness": 0.12
+  },
+  {
+   "id": "spire_star",
+   "kind": "star",
+   "x": 5.0,
+   "y": -16.0,
+   "z": 19.75,
+   "rot": 0.0,
+   "size": 1.3,
+   "solid": false,
+   "why": "a gold star on the church spire's tip: a landmark over site B seen from all over the map"
+  },
+  {
+   "id": "spire_lights_northwest",
+   "kind": "lights_string",
+   "x": 3.91,
+   "y": -14.91,
+   "z": 0.0,
+   "points": [
+    [
+     5.0,
+     -16.0,
+     19.0
+    ],
+    [
+     2.81,
+     -13.81,
+     13.0
+    ]
+   ],
+   "solid": false,
+   "colour": "gold",
+   "sag": 0.0,
+   "why": "gold lights down the spire's north-west edge"
+  },
+  {
+   "id": "spire_lights_northeast",
+   "kind": "lights_string",
+   "x": 6.1,
+   "y": -14.91,
+   "z": 0.0,
+   "points": [
+    [
+     5.0,
+     -16.0,
+     19.0
+    ],
+    [
+     7.19,
+     -13.81,
+     13.0
+    ]
+   ],
+   "solid": false,
+   "colour": "gold",
+   "sag": 0.0,
+   "why": "gold lights down the spire's north-east edge"
+  },
+  {
+   "id": "spire_lights_southeast",
+   "kind": "lights_string",
+   "x": 6.1,
+   "y": -17.09,
+   "z": 0.0,
+   "points": [
+    [
+     5.0,
+     -16.0,
+     19.0
+    ],
+    [
+     7.19,
+     -18.19,
+     13.0
+    ]
+   ],
+   "solid": false,
+   "colour": "gold",
+   "sag": 0.0,
+   "why": "gold lights down the spire's south-east edge"
+  },
+  {
+   "id": "spire_lights_southwest",
+   "kind": "lights_string",
+   "x": 3.91,
+   "y": -17.09,
+   "z": 0.0,
+   "points": [
+    [
+     5.0,
+     -16.0,
+     19.0
+    ],
+    [
+     2.81,
+     -18.19,
+     13.0
+    ]
+   ],
+   "solid": false,
+   "colour": "gold",
+   "sag": 0.0,
+   "why": "gold lights down the spire's south-west edge"
+  },
+  {
+   "id": "eave_H0_north",
+   "kind": "lights_eave",
+   "x": 51.4,
+   "y": -7.06,
+   "z": 0.0,
+   "points": [
+    [
+     54.83,
+     -6.36,
+     2.55
+    ],
+    [
+     47.97,
+     -7.76,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H0's north eave (House_Plaster#5)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H0_south",
+   "kind": "lights_eave",
+   "x": 52.6,
+   "y": -12.94,
+   "z": 0.0,
+   "points": [
+    [
+     56.03,
+     -12.24,
+     2.55
+    ],
+    [
+     49.17,
+     -13.64,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H0's south eave (House_Plaster#5)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H1_north",
+   "kind": "lights_eave",
+   "x": 70.0,
+   "y": -4.75,
+   "z": 0.0,
+   "points": [
+    [
+     74.0,
+     -4.75,
+     2.55
+    ],
+    [
+     66.0,
+     -4.75,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H1's north eave (House_Plaster_Ochre#2)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H1_south",
+   "kind": "lights_eave",
+   "x": 70.0,
+   "y": -11.25,
+   "z": 0.0,
+   "points": [
+    [
+     74.0,
+     -11.25,
+     2.55
+    ],
+    [
+     66.0,
+     -11.25,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H1's south eave (House_Plaster_Ochre#2)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H2_north",
+   "kind": "lights_eave",
+   "x": 14.0,
+   "y": -11.5,
+   "z": 0.0,
+   "points": [
+    [
+     21.5,
+     -11.5,
+     5.52
+    ],
+    [
+     6.5,
+     -11.5,
+     5.52
+    ]
+   ],
+   "solid": false,
+   "colour": "gold",
+   "sag": 0.12,
+   "why": "gold lights along the church's north eave (Wall_Stone#2)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H2_south",
+   "kind": "lights_eave",
+   "x": 14.0,
+   "y": -20.5,
+   "z": 0.0,
+   "points": [
+    [
+     21.5,
+     -20.5,
+     5.52
+    ],
+    [
+     6.5,
+     -20.5,
+     5.52
+    ]
+   ],
+   "solid": false,
+   "colour": "gold",
+   "sag": 0.12,
+   "why": "gold lights along the church's south eave (Wall_Stone#2)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H3_north",
+   "kind": "lights_eave",
+   "x": 62.0,
+   "y": -18.5,
+   "z": 0.0,
+   "points": [
+    [
+     66.5,
+     -18.5,
+     5.55
+    ],
+    [
+     57.5,
+     -18.5,
+     5.55
+    ]
+   ],
+   "solid": false,
+   "colour": "cold",
+   "sag": 0.12,
+   "why": "cold lights along house H3's north eave (House_Timber#0)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H3_south",
+   "kind": "lights_eave",
+   "x": 62.0,
+   "y": -25.5,
+   "z": 0.0,
+   "points": [
+    [
+     66.5,
+     -25.5,
+     5.55
+    ],
+    [
+     57.5,
+     -25.5,
+     5.55
+    ]
+   ],
+   "solid": false,
+   "colour": "cold",
+   "sag": 0.12,
+   "why": "cold lights along house H3's south eave (House_Timber#0)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H4_northwest",
+   "kind": "lights_eave",
+   "x": 34.16,
+   "y": -27.32,
+   "z": 0.0,
+   "points": [
+    [
+     37.47,
+     -25.06,
+     2.55
+    ],
+    [
+     30.86,
+     -29.58,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H4's north-west eave (House_Plaster#1)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H4_southeast",
+   "kind": "lights_eave",
+   "x": 37.84,
+   "y": -32.68,
+   "z": 0.0,
+   "points": [
+    [
+     41.14,
+     -30.42,
+     2.55
+    ],
+    [
+     34.53,
+     -34.94,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H4's south-east eave (House_Plaster#1)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H5_northwest",
+   "kind": "lights_eave",
+   "x": 70.48,
+   "y": -36.85,
+   "z": 0.0,
+   "points": [
+    [
+     74.08,
+     -35.11,
+     2.55
+    ],
+    [
+     66.88,
+     -38.59,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H5's north-west eave (House_Plaster#0)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H5_southeast",
+   "kind": "lights_eave",
+   "x": 73.52,
+   "y": -43.15,
+   "z": 0.0,
+   "points": [
+    [
+     77.12,
+     -41.41,
+     2.55
+    ],
+    [
+     69.92,
+     -44.89,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H5's south-east eave (House_Plaster#0)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H6_north",
+   "kind": "lights_eave",
+   "x": 88.37,
+   "y": -30.27,
+   "z": 0.0,
+   "points": [
+    [
+     92.85,
+     -30.72,
+     5.55
+    ],
+    [
+     83.9,
+     -29.82,
+     5.55
+    ]
+   ],
+   "solid": false,
+   "colour": "cold",
+   "sag": 0.12,
+   "why": "cold lights along house H6's north eave (House_Plaster_Ochre#0)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H6_south",
+   "kind": "lights_eave",
+   "x": 87.63,
+   "y": -37.73,
+   "z": 0.0,
+   "points": [
+    [
+     92.1,
+     -38.18,
+     5.55
+    ],
+    [
+     83.15,
+     -37.28,
+     5.55
+    ]
+   ],
+   "solid": false,
+   "colour": "cold",
+   "sag": 0.12,
+   "why": "cold lights along house H6's south eave (House_Plaster_Ochre#0)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H7_west",
+   "kind": "lights_eave",
+   "x": 16.75,
+   "y": -64.0,
+   "z": 0.0,
+   "points": [
+    [
+     16.75,
+     -60.0,
+     2.55
+    ],
+    [
+     16.75,
+     -68.0,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H7's west eave (House_Plaster#4)",
+   "icicles": true,
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "eave_H7_east",
+   "kind": "lights_eave",
+   "x": 23.25,
+   "y": -64.0,
+   "z": 0.0,
+   "points": [
+    [
+     23.25,
+     -60.0,
+     2.55
+    ],
+    [
+     23.25,
+     -68.0,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H7's east eave (House_Plaster#4)",
+   "icicles": true,
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "eave_H8_north",
+   "kind": "lights_eave",
+   "x": 27.48,
+   "y": -50.54,
+   "z": 0.0,
+   "points": [
+    [
+     31.43,
+     -49.94,
+     2.55
+    ],
+    [
+     23.52,
+     -51.14,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H8's north eave (House_Plaster_Ochre#1)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H8_south",
+   "kind": "lights_eave",
+   "x": 28.52,
+   "y": -57.46,
+   "z": 0.0,
+   "points": [
+    [
+     32.48,
+     -56.86,
+     2.55
+    ],
+    [
+     24.57,
+     -58.06,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H8's south eave (House_Plaster_Ochre#1)",
+   "icicles": true,
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "eave_H9_northwest",
+   "kind": "lights_eave",
+   "x": 38.17,
+   "y": -61.02,
+   "z": 0.0,
+   "points": [
+    [
+     42.01,
+     -58.66,
+     5.55
+    ],
+    [
+     34.33,
+     -63.37,
+     5.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H9's north-west eave (House_Timber#1)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H9_southeast",
+   "kind": "lights_eave",
+   "x": 41.83,
+   "y": -66.98,
+   "z": 0.0,
+   "points": [
+    [
+     45.67,
+     -64.63,
+     5.55
+    ],
+    [
+     37.99,
+     -69.34,
+     5.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H9's south-east eave (House_Timber#1)",
+   "icicles": false
+  },
+  {
+   "id": "eave_H10_north",
+   "kind": "lights_eave",
+   "x": 60.96,
+   "y": -60.9,
+   "z": 0.0,
+   "points": [
+    [
+     64.54,
+     -62.0,
+     2.55
+    ],
+    [
+     57.38,
+     -59.79,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H10's north eave (House_Plaster#2)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H10_south",
+   "kind": "lights_eave",
+   "x": 59.04,
+   "y": -67.1,
+   "z": 0.0,
+   "points": [
+    [
+     62.62,
+     -68.21,
+     2.55
+    ],
+    [
+     55.46,
+     -66.0,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along house H10's south eave (House_Plaster#2)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H11_northeast",
+   "kind": "lights_eave",
+   "x": 31.69,
+   "y": -77.52,
+   "z": 0.0,
+   "points": [
+    [
+     34.58,
+     -79.5,
+     2.55
+    ],
+    [
+     28.81,
+     -75.55,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H11's north-east eave (House_Plaster#3)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H11_southwest",
+   "kind": "lights_eave",
+   "x": 28.31,
+   "y": -82.48,
+   "z": 0.0,
+   "points": [
+    [
+     31.19,
+     -84.45,
+     2.55
+    ],
+    [
+     25.42,
+     -80.5,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H11's south-west eave (House_Plaster#3)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H12_north",
+   "kind": "lights_eave",
+   "x": 46.0,
+   "y": -78.5,
+   "z": 0.0,
+   "points": [
+    [
+     50.25,
+     -78.5,
+     2.55
+    ],
+    [
+     41.75,
+     -78.5,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H12's north eave (House_Timber#2)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H12_south",
+   "kind": "lights_eave",
+   "x": 46.0,
+   "y": -85.5,
+   "z": 0.0,
+   "points": [
+    [
+     50.25,
+     -85.5,
+     2.55
+    ],
+    [
+     41.75,
+     -85.5,
+     2.55
+    ]
+   ],
+   "solid": false,
+   "colour": "warm",
+   "sag": 0.12,
+   "why": "warm lights along house H12's south eave (House_Timber#2)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H13_north",
+   "kind": "lights_eave",
+   "x": 84.0,
+   "y": -82.5,
+   "z": 0.0,
+   "points": [
+    [
+     91.5,
+     -82.5,
+     4.57
+    ],
+    [
+     76.5,
+     -82.5,
+     4.57
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along the barn's north eave (Barn_Red#0)",
+   "icicles": true
+  },
+  {
+   "id": "eave_H13_south",
+   "kind": "lights_eave",
+   "x": 84.0,
+   "y": -93.5,
+   "z": 0.0,
+   "points": [
+    [
+     91.5,
+     -93.5,
+     4.57
+    ],
+    [
+     76.5,
+     -93.5,
+     4.57
+    ]
+   ],
+   "solid": false,
+   "colour": "multi",
+   "sag": 0.12,
+   "why": "multi lights along the barn's south eave (Barn_Red#0)",
+   "icicles": true
+  },
+  {
+   "id": "wreath_Door13",
+   "kind": "wreath",
+   "x": 51.05,
+   "y": -12.89,
+   "z": 1.9,
+   "rot": 281.43,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H0's door Door#13"
+  },
+  {
+   "id": "wreath_Door12",
+   "kind": "wreath",
+   "x": 68.25,
+   "y": -10.89,
+   "z": 1.9,
+   "rot": 270.0,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H1's door Door#12"
+  },
+  {
+   "id": "wreath_Door0",
+   "kind": "wreath",
+   "x": 21.14,
+   "y": -16.0,
+   "z": 2.4,
+   "rot": 0.0,
+   "size": 0.8,
+   "solid": false,
+   "why": "on the church's door Door#0"
+  },
+  {
+   "id": "wreath_Door1",
+   "kind": "wreath",
+   "x": 2.86,
+   "y": -16.0,
+   "z": 2.0,
+   "rot": 180.0,
+   "size": 0.6,
+   "solid": false,
+   "why": "on the church's door Door#1"
+  },
+  {
+   "id": "wreath_Door2",
+   "kind": "wreath",
+   "x": 60.0,
+   "y": -25.14,
+   "z": 1.9,
+   "rot": 270.0,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H3's door Door#2",
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "wreath_Door5",
+   "kind": "wreath",
+   "x": 32.92,
+   "y": -28.6,
+   "z": 1.9,
+   "rot": 124.37,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H4's door Door#5"
+  },
+  {
+   "id": "wreath_Door3",
+   "kind": "wreath",
+   "x": 71.79,
+   "y": -43.59,
+   "z": 1.9,
+   "rot": 295.82,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H5's door Door#3"
+  },
+  {
+   "id": "wreath_Door4",
+   "kind": "wreath",
+   "x": 85.67,
+   "y": -37.17,
+   "z": 1.9,
+   "rot": 264.29,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H6's door Door#4"
+  },
+  {
+   "id": "wreath_Door11",
+   "kind": "wreath",
+   "x": 17.11,
+   "y": -65.75,
+   "z": 1.9,
+   "rot": 179.95,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H7's door Door#11"
+  },
+  {
+   "id": "wreath_Door7",
+   "kind": "wreath",
+   "x": 26.74,
+   "y": -57.37,
+   "z": 1.9,
+   "rot": 278.6,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H8's door Door#7",
+   "skip_in": [
+    "closedB"
+   ]
+  },
+  {
+   "id": "wreath_Door6",
+   "kind": "wreath",
+   "x": 39.94,
+   "y": -67.72,
+   "z": 1.9,
+   "rot": 301.51,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H9's door Door#6"
+  },
+  {
+   "id": "wreath_Door8",
+   "kind": "wreath",
+   "x": 59.3,
+   "y": -60.76,
+   "z": 1.9,
+   "rot": 72.82,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H10's door Door#8"
+  },
+  {
+   "id": "wreath_Door10",
+   "kind": "wreath",
+   "x": 27.27,
+   "y": -81.33,
+   "z": 1.9,
+   "rot": 235.63,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H11's door Door#10"
+  },
+  {
+   "id": "wreath_Door9",
+   "kind": "wreath",
+   "x": 44.12,
+   "y": -85.14,
+   "z": 1.9,
+   "rot": 270.0,
+   "size": 0.55,
+   "solid": false,
+   "why": "on house H12's door Door#9"
+  },
+  {
+   "id": "wreath_barn_north",
+   "kind": "wreath",
+   "x": 84.0,
+   "y": -82.93,
+   "z": 3.3,
+   "rot": 90.0,
+   "size": 1.4,
+   "solid": false,
+   "why": "big wreath on the barn's north wall, facing site A"
+  },
+  {
+   "id": "wreath_barn_door",
+   "kind": "wreath",
+   "x": 84.0,
+   "y": -93.2,
+   "z": 3.6,
+   "rot": 270.0,
+   "size": 1.0,
+   "solid": false,
+   "why": "on the barn's big plank door (south)"
+  }
+ ]
+}

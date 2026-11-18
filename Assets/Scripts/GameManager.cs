@@ -576,6 +576,7 @@ public class GameManager : MonoBehaviour
         MainCamera.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
         MainCamera.backgroundColor = lighting.Fog;
         if (MainCamera.TryGetComponent(out PostEffects post)) post.SetLook(lighting);
+        Snowfall.Apply(lighting.Snow, MainCamera);   // falling snow on a snowy map, none on the others
     }
 
     /// <summary>A LAN game ended (the host quit, or the connection was lost).</summary>

@@ -20,7 +20,11 @@ $maps = @(
     @("dune", "", "dunenorm.blend", "dune"),
     @("dune", "closedA", "dune_closedA.blend", "dune_closed"),
     @("dune", "closedB", "dune_closedB.blend", "dune_closed"),
-    @("bone", "", "bone_map.blend", "bone")
+    @("bone", "", "bone_map.blend", "bone"),
+    # Made by Tools/christmas_dress.py from the Village (hidden in the game until December, MapCatalog).
+    @("christmas", "", "christmas_map.blend", ""),
+    @("christmas", "closedA", "christmas_closedA.blend", ""),
+    @("christmas", "closedB", "christmas_closedB.blend", "")
 )
 foreach ($map in $maps) {
     $id, $version, $blend, $markers = $map
