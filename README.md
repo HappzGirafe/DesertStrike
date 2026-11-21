@@ -70,8 +70,8 @@ keeps both sites open (bigger teams always have the whole map).
 
 At every start the game asks you to **log in or sign up** (or to play as a guest). An account is a nickname that no
 other account on the computer has (3 to 16 letters, digits, `_` or `-`; bots' names are taken) and a password
-(at least 4 characters). With an account you can play the **Halloween** map, use the **RPG's Web skin** and play
-against **Extreme** bots; as a guest these show a padlock. The skins you equip are kept with your account, and a new
+(at least 4 characters). With an account you can play the **Halloween** map and play against **Extreme** bots; as a
+guest these show a padlock. The skins you equip are kept with your account, and a new
 account starts with the skins you had as a guest.
 
 Accounts are saved on the computer in `accounts.json` in the game's data folder, which updates do not touch
@@ -104,13 +104,9 @@ since 1.22.5 (the server checks that the match could have happened). They buy th
 
 | Skin | Price |
 | --- | --- |
-| AK-47 Halloween | 150 |
-| M4A1 Halloween | 150 |
-| Knife: Classic Halloween | 500 |
 | Knife: karambit | 400 |
 | Knife: nogektestskin | 1000 |
 | Desert Eagle: digle | 750 |
-| RPG: Web | 400 |
 | AWP: AWPOLD | 750 |
 | Knife: Balisong (the butterfly knife; flips open when drawn, tricks on F) | 750 |
 | Knife: Gold Karambit, Gold Balisong | 1000 each |
@@ -125,12 +121,16 @@ since 1.22.5 (the server checks that the match could have happened). They buy th
 | Neon case | 85 | any neon wrap (all 56) |
 | Old case | 120 | AWPOLD, karambit, nogektestskin, digle, and every Gold and Pink Scribble skin |
 
-The Halloween skins (AK-47 and M4A1 Halloween, Knife: Classic Halloween, RPG: Web) are no longer in a case (the
-Halloween case went in 1.22.5) but are still sold; the inventory marks them EXCLUSIVE (skin.json `"exclusive": true`).
+The Halloween skins (AK-47 and M4A1 Halloween 150, Knife: Classic Halloween 500, RPG: Web 400) are **not sold any
+more** since 1.22.6 (the Halloween case went in 1.22.5). Whoever bought one keeps it, and an admin can still give them;
+the inventory shows them to everyone else with a padlock and "No longer sold" instead of a price (skin.json
+`"retired": true`, with `"exclusive": true`: EXCLUSIVE), and the server refuses to sell them (`NOT_SOLD` in
+`online-server/tokens.py`; older games still show their price, and buying fails with "That skin is not for sale").
 
 A skin bought is yours for good, on every computer and phone you log in on. Until then it shows its price and a
 padlock. A skin is sold for tokens when its `skin.json` has `"tokens": <price>` (the price shown until the server's is
-known); what it really costs is set by `SHOP` in `online-server/tokens.py`, which must list it too.
+known); what it really costs is set by `SHOP` in `online-server/tokens.py`, which must list it too. To stop selling a
+skin (its owners keep it), give it `"retired": true` in its `skin.json` and add it to `NOT_SOLD` in `tokens.py`.
 
 ### Admin panel
 

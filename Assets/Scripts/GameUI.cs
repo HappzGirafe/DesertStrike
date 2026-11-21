@@ -1025,11 +1025,18 @@ public partial class GameUI : MonoBehaviour
             if (row.Contains(Event.current.mousePosition)) hovered = skin;
             bool isEquipped = skin == equipped;
             bool locked = !WeaponSkins.CanUse(skin);
-            bool forTokens = locked && skin.TokenPrice > 0;   // sold for Tokens, not bought yet
+            bool gone = locked && skin.TokenPrice > 0 && skin.Retired;   // not sold any more, not (known to be) theirs
+            bool forTokens = locked && skin.TokenPrice > 0 && !gone;      // sold for Tokens, not bought yet
             if (locked && Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition))
             {
                 Event.current.Use();
-                if (forTokens && Accounts.IsOnline)
+                // One not sold any more has nothing to buy. Who bought it before has it only once logged in online
+                // (until then this game cannot know it is theirs), so a player who is not is offered the log-in.
+                if (gone)
+                {
+                    if (!Accounts.IsOnline) OpenAccount("No longer sold. If you bought it, log in online to use it.", online: true);
+                }
+                else if (forTokens && Accounts.IsOnline)
                 {
                     buying = skin;
                     buyProblem = null;
@@ -1038,7 +1045,9 @@ public partial class GameUI : MonoBehaviour
                 else OpenAccount($"Log in or sign up to use the {skin.Name} skin");
                 return;
             }
-            string under = isEquipped ? "EQUIPPED" : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens" : null;
+            // Logged in online but the account's skins not known yet: no "No longer sold" on what may be theirs.
+            string under = isEquipped ? "EQUIPPED" : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens"
+                         : gone && !(Accounts.IsOnline && Online.Tokens < 0) ? "No longer sold" : null;
             string text = under != null ? $"{skin.Name}\n{under}" : skin.Name;
             bool pressed = Button(row, skin.Exclusive ? "" : text, isEquipped, !locked, textSize);
             if (skin.Exclusive)
@@ -1050,7 +1059,7 @@ public partial class GameUI : MonoBehaviour
                 SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.6f, 1f, false);
             }
             float middle = row.y + rowHeight / 2f;
-            if (locked) DrawLock(row.xMax - 32f, middle - 10f, forTokens ? Pumpkin : LockColor);
+            if (locked) DrawLock(row.xMax - 32f, middle - 10f, forTokens ? Pumpkin : gone ? GoneLockColor : LockColor);
             DrawSwatch(new Rect(row.x + 10f, middle - 13f, 26f, 26f), WeaponSkins.MaterialFor(skin, SkinPart.Main));
             DrawSwatch(new Rect(row.x + 40f, middle - 13f, 26f, 26f), WeaponSkins.MaterialFor(skin, SkinPart.Grip));
             rowY += step;
@@ -1120,6 +1129,7 @@ public partial class GameUI : MonoBehaviour
     // ----------------------------------------------------------------- account
 
     static readonly Color LockColor = new Color(1f, 0.82f, 0.4f, 0.95f);
+    static readonly Color GoneLockColor = new Color(0.62f, 0.62f, 0.66f, 0.9f);   // a skin not sold any more: grey
 
     void OpenAccount(string message = null, bool? online = null)
     {
@@ -1281,8 +1291,8 @@ public partial class GameUI : MonoBehaviour
         }
         cy += 66f;
         Label(new Rect(x + 30f, cy, w - 60f, 80f), accountOnline
-              ? "An online account works on every computer and phone: online rooms, friends over the internet,\nand your skins and settings kept on the server. Plus the Halloween map, the Web skin and Extreme bots."
-              : "With an account: the Halloween map, the RPG's Web skin and Extreme bots,\nand the skins you equip are kept with your account on this computer.",
+              ? "An online account works on every computer and phone: online rooms, friends over the internet,\nand your skins and settings kept on the server. Plus the Halloween map and Extreme bots."
+              : "With an account: the Halloween map and Extreme bots,\nand the skins you equip are kept with your account on this computer.",
               17, Dim, TextAnchor.UpperCenter);
     }
 

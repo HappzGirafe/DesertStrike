@@ -32,6 +32,11 @@ public partial class GameUI
     /// <summary>Inventory: buy the skin for Tokens? (The server checks the price and the balance.)</summary>
     void DrawBuySkin()
     {
+        if (buying.Retired)   // not sold any more (the inventory never offers it; the server would refuse it too)
+        {
+            buying = null;
+            return;
+        }
         var online = Online;
         var weapon = WeaponData.Find(buying.WeaponId);
         int price = online.PriceOf(buying.WeaponId, buying.Id, buying.TokenPrice);

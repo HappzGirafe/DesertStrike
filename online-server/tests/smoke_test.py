@@ -448,8 +448,8 @@ def run(join_secret):
     check("Easy matches (nothing to pay) do not use up the 12 reports an hour", easy == [200] * 12
           and call("POST", "/tokens/match", match, a)[0] == 200, easy)
     check("a skin that is not for sale", call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Arctic"}, a)[0] == 404)
-    check("137 tokens are not enough for the Halloween AK-47 (150)",
-          call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Halloween"}, a)[0] == 409)
+    check("137 tokens are not enough for the karambit (400)",
+          call("POST", "/tokens/buy", {"weapon": "knife", "skin": "karambit"}, a)[0] == 409)
 
 
     print("passwords, logout, deletion, limits")
@@ -514,9 +514,15 @@ def run_admin():
 
     print("buying skins")
     call("POST", "/admin/tokens", {"nick": "carol", "amount": 1000}, a)
-    status, bought = call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Halloween"}, c)
-    check("carol buys the Halloween AK-47 for 150", status == 200 and bought["tokens"] == 850 and bought["owned"] == ["ak47/Halloween"], bought)
-    check("buying it again costs nothing", call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Halloween"}, c)[1]["tokens"] == 850)
+    status, bought = call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Gold"}, c)
+    check("carol buys the Gold AK-47 for 75", status == 200 and bought["tokens"] == 925 and bought["owned"] == ["ak47/Gold"], bought)
+    check("buying it again costs nothing", call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Gold"}, c)[1]["tokens"] == 925)
+    for weapon, skin in (("ak47", "Halloween"), ("m4a1", "Halloween"), ("knife", "Classic Halloween"), ("rpg", "Web")):
+        check(f"the Halloween skins are not sold any more (1.22.6): {weapon}/{skin}",
+              call("POST", "/tokens/buy", {"weapon": weapon, "skin": skin}, c)[0] == 404)
+    status, bought = call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Pink Scribble"}, c)
+    check("and they cost nothing: the Pink Scribble AK-47 for 75 leaves 850", status == 200 and bought["tokens"] == 850
+          and bought["owned"] == ["ak47/Gold", "ak47/Pink Scribble"], bought)
     status, bought = call("POST", "/tokens/buy", {"weapon": "deagle", "skin": "digle"}, c)
     check("and the digle Desert Eagle for 750", status == 200 and bought["tokens"] == 100, bought)
     check("100 are not enough for nogektestskin (1000)", call("POST", "/tokens/buy", {"weapon": "knife", "skin": "nogektestskin"}, c)[0] == 409)
@@ -532,7 +538,7 @@ def run_admin():
     print("cases")
     new_game = {"X-Game-Version": "1.22.5"}   # the Old case needs 1.22.5 (Gold and Pink Scribble are free in older games)
     cases = {k["id"]: k for k in call("GET", "/tokens", token=c, headers=new_game)[1]["cases"]}
-    check("two cases (the Halloween one is gone, its skins are still sold): neon 85, old 120",
+    check("two cases (the Halloween one is gone): neon 85, old 120",
           {k: (v["price"], len(v["items"])) for k, v in cases.items()} == {"neon": (85, 56), "old": (120, 32)}, cases)
     check("a game before 1.22.5 is not offered the old case", [k["id"] for k in bought["cases"]] == ["neon"], bought["cases"])
     check("the Halloween case cannot be opened any more", call("POST", "/tokens/open", {"case": "halloween"}, c)[0] == 404)

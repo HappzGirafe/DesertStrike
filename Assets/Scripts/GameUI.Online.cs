@@ -75,11 +75,12 @@ public partial class GameUI
         }
         else if (testScreen == "inventory" || testScreen == "buy")
         {
-            // The AK-47 page of the inventory; "buy": asking to buy its Halloween skin (once the tokens are known).
+            // The AK-47 page of the inventory; "buy": asking to buy its Gold skin (once the tokens are known; the
+            // Halloween one is not sold any more).
             if (Online.Tokens < 0) return;
             inventoryOpen = true;
             inventoryWeapon = WeaponData.Find("ak47");
-            if (testScreen == "buy") buying = WeaponSkins.Find(inventoryWeapon, "Halloween");
+            if (testScreen == "buy") buying = WeaponSkins.Find(inventoryWeapon, "Gold");
         }
         testScreen = "";
     }

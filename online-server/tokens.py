@@ -6,7 +6,7 @@
                           difficulty}; pays PER_KILL a kill and PER_WIN for a win, times the bots' difficulty (Easy x0,
                           Normal x1, Hard x1.5, Extreme x2); no daily limit since 1.22.5 (they count in the day's total,
                           "today"; the reports an hour and the checks that a match could have happened still apply)
-    POST /tokens/buy      {weapon, skin}: buys a skin of the shop, once
+    POST /tokens/buy      {weapon, skin}: buys a skin of the shop, once (not one of NOT_SOLD)
     POST /tokens/open     {case}: opens a case: one of its skins the player has not got yet, at random (the dearer a skin,
                           the rarer); the answer names it in "won"
 An online room's match is reported by its game host (the heartbeat at the end, with each player's kills): the same pay,
@@ -60,8 +60,12 @@ SHOP.update({(weapon, f"Neon {colour}"): 100 if weapon == "knife" else 90 for we
 # Gold and Pink Scribble (free until 1.22.5): 75 Tokens on every weapon, the knife's 100. Both are in the Old case too.
 OLD_LOOKS = ("Gold", "Pink Scribble")
 SHOP.update({(weapon, look): 100 if weapon == "knife" else 75 for weapon in NEON_WEAPONS for look in OLD_LOOKS})
+# Skins of the shop that are not sold any more (1.22.6, 21 November 2026): the Halloween ones, the four of the Halloween
+# case. They stay in SHOP: who bought them keeps them, an admin can still give or take them, and games show their price
+# list; only buying them is refused. (The game marks them too: skin.json "retired", "No longer sold".)
+NOT_SOLD = {("ak47", "Halloween"), ("m4a1", "Halloween"), ("knife", "Classic Halloween"), ("rpg", "Web")}
 # Cases (1.22.2): each gives one of its skins the player has not got yet; the dearer the skin, the rarer. The Halloween
-# case went in 1.22.5; its skins are still sold (EXCLUSIVE in the game).
+# case went in 1.22.5 (its skins were sold on until 1.22.6: NOT_SOLD).
 CASES = {
     "neon": ("Neon case", 85, [(weapon, f"Neon {colour}") for weapon in NEON_WEAPONS for colour in NEON_COLOURS]),
     "old": ("Old case", 120, [("awp", "AWPOLD"), ("knife", "karambit"), ("knife", "nogektestskin"), ("deagle", "digle")]
@@ -157,7 +161,7 @@ def install(app, s):
     @app.post("/tokens/buy")
     def buy(body: BuyBody, request: Request, user=Depends(s.current_user)):
         price = SHOP.get((body.weapon, body.skin))
-        if price is None:
+        if price is None or (body.weapon, body.skin) in NOT_SOLD:
             raise HTTPException(404, "That skin is not for sale.")
         s.limit(request, "tokens-buy", 30, 3600, key=user["id"])
         with s.Transaction() as con:

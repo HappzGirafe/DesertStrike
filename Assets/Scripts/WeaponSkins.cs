@@ -22,6 +22,8 @@ public class SkinInfo
     public bool locked;               // true: only a logged-in player can use it (see Accounts)
     public bool exclusive;            // true: a small violet EXCLUSIVE before its name in the inventory
     public int tokens;                // its price in Tokens (online-server/tokens.py has the real one); 0: free
+    public bool retired;              // true: not sold any more (a past event's skin; online-server/tokens.py NOT_SOLD):
+                                      // who bought it keeps it, nobody else can get it (an admin still can give it)
 }
 
 /// <summary>One skin folder, as listed in Skins/index.json (written by the editor, see SkinIndexBuilder).</summary>
@@ -119,7 +121,8 @@ public class WeaponSkin
     public bool Locked;                                    // only with an account (skin.json "locked": true)
     public bool Exclusive;                                 // marked EXCLUSIVE in the inventory (skin.json "exclusive")
     public int TokenPrice;                                 // bought with Tokens (skin.json "tokens"); 0: free
-    public string Folder;                                  // Resources path of the skin folder ("Skins/AK-47/Jungle")
+    public bool Retired;                                   // not sold any more (skin.json "retired"); owners keep it
+    public string Folder;                                 // Resources path of the skin folder ("Skins/AK-47/Jungle")
 
     // A skin another player's game sent (see SkinPack): its pictures and models, made at runtime. It only shows on
     // their guns; it is not in this game's skin menu.
@@ -482,6 +485,7 @@ public static class WeaponSkins
             skin.Locked = info.locked;
             skin.Exclusive = info.exclusive;
             skin.TokenPrice = info.tokens;
+            skin.Retired = info.retired;
             if (entry.hasProjectile) skin.Projectile = entry.folder + "/projectile";
             if (info.projectileRotation != null && info.projectileRotation.Length == 3)
                 skin.ProjectileRotation = new Vector3(info.projectileRotation[0], info.projectileRotation[1], info.projectileRotation[2]);
