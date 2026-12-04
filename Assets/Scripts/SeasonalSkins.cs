@@ -79,13 +79,19 @@ public static class SeasonalSkins
             if (groups < 1 || groups > 4) throw new InvalidDataException("Invalid material groups");
             shotgun = new GameObject("Candy Cane Shotgun Model") { hideFlags = HideFlags.HideAndDontSave };
             shotgun.SetActive(false);
-            Object.DontDestroyOnLoad(shotgun);
+            // Only a running game may keep it across scenes; the editor builds it too (the sticker places worked out
+            // before every build), where HideAndDontSave is enough.
+            if (Application.isPlaying) Object.DontDestroyOnLoad(shotgun);
             for (int i = 0; i < groups; i++) ReadPart(reader);
             if (stream.Position != stream.Length) throw new InvalidDataException("Unexpected shotgun data");
         }
         catch (System.Exception error) when (error is IOException || error is InvalidDataException)
         {
-            if (shotgun != null) Object.Destroy(shotgun);
+            if (shotgun != null)
+            {
+                if (Application.isPlaying) Object.Destroy(shotgun);
+                else Object.DestroyImmediate(shotgun);
+            }
             shotgun = null;
             Debug.LogWarning("[Advent] Could not load the shotgun model: " + error.Message);
         }

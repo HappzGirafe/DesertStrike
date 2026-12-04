@@ -25,7 +25,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -53,7 +54,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -81,7 +83,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -109,7 +112,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -137,7 +141,8 @@
                 "locked": false,
                 "exclusive": true,
                 "tokens": 150,
-                "retired": true
+                "retired": true,
+                "fromCase": ""
             }
         },
         {
@@ -165,7 +170,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -193,7 +199,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -221,7 +228,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -249,7 +257,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -277,7 +286,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -305,7 +315,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -333,7 +344,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -361,7 +373,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -389,7 +402,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -417,7 +431,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -445,7 +460,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 750,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -473,7 +489,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -501,7 +518,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -529,7 +547,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -557,7 +576,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -585,7 +605,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -613,7 +634,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -641,7 +663,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -669,7 +692,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -697,7 +721,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -725,7 +750,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -753,7 +779,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -781,7 +808,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -809,7 +837,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 750,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -837,7 +866,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -865,7 +895,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -893,7 +924,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -921,7 +953,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -949,7 +982,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -977,7 +1011,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1005,7 +1040,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1033,7 +1069,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1061,7 +1098,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1089,7 +1127,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1117,7 +1156,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1145,7 +1185,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1173,7 +1214,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1201,7 +1243,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1229,7 +1272,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1257,7 +1301,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1285,7 +1330,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1313,7 +1359,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1341,7 +1388,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1369,7 +1417,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1397,7 +1446,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1425,7 +1475,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 750,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1453,7 +1504,8 @@
                 "locked": false,
                 "exclusive": true,
                 "tokens": 500,
-                "retired": true
+                "retired": true,
+                "fromCase": ""
             }
         },
         {
@@ -1481,7 +1533,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1509,7 +1562,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1537,7 +1591,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 1000,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1573,7 +1628,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 1000,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1601,7 +1657,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1637,7 +1694,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 400,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1665,7 +1723,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1693,7 +1752,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1721,7 +1781,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1749,7 +1810,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1777,7 +1839,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 1000,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1805,7 +1868,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 100,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1833,7 +1897,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1861,7 +1926,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1889,7 +1955,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1917,7 +1984,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1945,7 +2013,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -1973,7 +2042,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2001,7 +2071,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2029,7 +2100,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2057,7 +2129,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2085,7 +2158,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2113,7 +2187,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2141,7 +2216,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2169,7 +2245,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2197,7 +2274,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2225,7 +2303,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2253,7 +2332,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2281,7 +2361,37 @@
                 "locked": false,
                 "exclusive": true,
                 "tokens": 150,
-                "retired": true
+                "retired": true,
+                "fromCase": ""
+            }
+        },
+        {
+            "weapon": "m4a1",
+            "id": "Ice",
+            "folder": "Skins/M4A1/Ice",
+            "hasModel": true,
+            "hasMain": false,
+            "hasGrip": false,
+            "hasDetail": false,
+            "hasProjectile": false,
+            "info": {
+                "name": "Ice",
+                "main": "",
+                "grip": "",
+                "detail": "",
+                "mainGlow": "",
+                "gripGlow": "",
+                "detailGlow": "",
+                "smoothness": 0.20000000298023225,
+                "metallic": 0.0,
+                "rotation": [],
+                "offset": [],
+                "projectileRotation": [],
+                "locked": false,
+                "exclusive": true,
+                "tokens": 0,
+                "retired": false,
+                "fromCase": "ice"
             }
         },
         {
@@ -2309,7 +2419,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2337,7 +2448,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2365,7 +2477,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2393,7 +2506,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2421,7 +2535,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2449,7 +2564,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2477,7 +2593,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2505,7 +2622,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2533,7 +2651,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2561,7 +2680,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2589,7 +2709,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2617,7 +2738,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2645,7 +2767,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2673,7 +2796,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2701,7 +2825,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2729,7 +2854,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2757,7 +2883,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2785,7 +2912,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2813,7 +2941,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2841,7 +2970,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2869,7 +2999,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2897,7 +3028,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2925,7 +3057,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2953,7 +3086,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -2981,7 +3115,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3009,7 +3144,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3037,7 +3173,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3065,7 +3202,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3093,7 +3231,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3121,7 +3260,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3149,7 +3289,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3177,7 +3318,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3205,7 +3347,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3233,7 +3376,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3261,7 +3405,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3289,7 +3434,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3317,7 +3463,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3345,7 +3492,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3373,7 +3521,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3401,7 +3550,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3433,7 +3583,8 @@
                 "locked": true,
                 "exclusive": true,
                 "tokens": 400,
-                "retired": true
+                "retired": true,
+                "fromCase": ""
             }
         },
         {
@@ -3461,7 +3612,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3489,7 +3641,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3517,7 +3670,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3545,7 +3699,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3573,7 +3728,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3601,7 +3757,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3629,7 +3786,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3657,7 +3815,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3685,7 +3844,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3713,7 +3873,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3741,7 +3902,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3769,7 +3931,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3797,7 +3960,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3825,7 +3989,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3853,7 +4018,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3881,7 +4047,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3909,7 +4076,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3937,7 +4105,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3965,7 +4134,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -3993,7 +4163,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4021,7 +4192,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4049,7 +4221,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4077,7 +4250,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4105,7 +4279,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4133,7 +4308,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4161,7 +4337,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4189,7 +4366,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4217,7 +4395,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4245,7 +4424,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4273,7 +4453,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4301,7 +4482,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4329,7 +4511,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4357,7 +4540,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4385,7 +4569,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4413,7 +4598,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4441,7 +4627,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4469,7 +4656,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4497,7 +4685,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4525,7 +4714,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4553,7 +4743,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4581,7 +4772,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4609,7 +4801,8 @@
                 "locked": true,
                 "exclusive": false,
                 "tokens": 90,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4637,7 +4830,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 75,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         },
         {
@@ -4665,7 +4859,8 @@
                 "locked": false,
                 "exclusive": false,
                 "tokens": 0,
-                "retired": false
+                "retired": false,
+                "fromCase": ""
             }
         }
     ],
