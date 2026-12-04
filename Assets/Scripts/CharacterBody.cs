@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 /// <summary>
@@ -14,6 +15,7 @@ public class CharacterBody : MonoBehaviour
     public static readonly List<CharacterBody> All = new List<CharacterBody>();
 
     static readonly Dictionary<Team, Mesh> BodyMeshes = new Dictionary<Team, Mesh>();
+    static readonly Dictionary<(Team, string), Mesh> CharacterMeshes = new Dictionary<(Team, string), Mesh>();
 
     const float LegLength = 0.42f;                 // thigh and shin each
     const float HipHeight = 2f * LegLength;        // standing
@@ -36,6 +38,7 @@ public class CharacterBody : MonoBehaviour
     public Combatant Self { get; private set; }
 
     CapsuleCollider capsule;
+    SkinnedMeshRenderer bodyRenderer;
     Transform visual;                              // the whole figure: turns to fall over when dying
     Transform hips, spine, thighL, shinL, thighR, shinR, arms;
     Transform gunMount;
@@ -258,13 +261,11 @@ public class CharacterBody : MonoBehaviour
         // The whole body is one skinned mesh (one draw call), shared by everyone on the team.
         var model = new GameObject("Model");
         model.transform.SetParent(visual, false);
-        var skin = model.AddComponent<SkinnedMeshRenderer>();
-        skin.sharedMesh = BodyMesh(Self.Team);
-        skin.sharedMaterial = Effects.PaletteMaterial;
-        skin.bones = new[] { hips, spine, thighL, shinL, thighR, shinR, arms };
-        skin.rootBone = hips;
-        skin.quality = SkinQuality.Bone1;   // every part moves with one joint
-        skin.localBounds = new Bounds(Vector3.zero, new Vector3(2.8f, 2.8f, 2.8f));   // any pose, lying included
+        bodyRenderer = model.AddComponent<SkinnedMeshRenderer>();
+        SetCharacterSkin(Self.CharacterSkin);
+        bodyRenderer.bones = new[] { hips, spine, thighL, shinL, thighR, shinR, arms };
+        bodyRenderer.rootBone = hips;
+        bodyRenderer.quality = SkinQuality.Bone1;   // every part moves with one joint
 
         gunMount = new GameObject("Gun").transform;
         gunMount.SetParent(arms, false);
@@ -274,6 +275,75 @@ public class CharacterBody : MonoBehaviour
         bombOnBack.localPosition = new Vector3(0f, 1.08f - HipHeight, -0.2f);
         bombOnBack.localRotation = Quaternion.Euler(-90f, 0f, 0f);
         bombOnBack.gameObject.SetActive(false);
+    }
+
+    public void SetCharacterSkin(string name)
+    {
+        if (bodyRenderer == null) return;
+        bodyRenderer.sharedMesh = PreviewMesh(Self.Team, name);
+        bodyRenderer.sharedMaterial = PreviewMaterial(name);
+        bodyRenderer.localBounds = new Bounds(Vector3.zero, new Vector3(2.8f, 2.8f, 2.8f));
+    }
+
+    public static Material PreviewMaterial(string name) => Effects.PaletteMaterial;
+
+    public static Mesh PreviewMesh(Team team, string name)
+    {
+        if (string.IsNullOrEmpty(name) || name == CharacterSkins.DefaultId || !CharacterSkins.IsKnown(name))
+            return BodyMesh(team);
+        if (CharacterMeshes.TryGetValue((team, name), out var mesh) && mesh != null) return mesh;
+        string asset = name.Replace(" ", "");
+        var imported = Resources.Load<TextAsset>("Characters/" + asset);
+        using Stream stream = imported != null ? new MemoryStream(imported.bytes, false)
+            : typeof(CharacterBody).Assembly.GetManifestResourceStream("LowStrike.Characters." + asset + ".bytes");
+        try
+        {
+            if (stream == null) throw new FileNotFoundException(asset);
+            using var reader = new BinaryReader(stream);
+            mesh = ReadCharacter(reader, team, name);
+        }
+        catch (System.Exception error) when (error is IOException || error is InvalidDataException)
+        {
+            Debug.LogWarning($"[People] Failed to load {name}: {error.Message}");
+            mesh = BodyMesh(team);
+        }
+        CharacterMeshes[(team, name)] = mesh;
+        return mesh;
+    }
+
+    // Tools/export_characters.py packs each vertex with a signed normal, palette index and rigid joint.
+    static Mesh ReadCharacter(BinaryReader reader, Team team, string name)
+    {
+        int colors = reader.ReadInt32(), count = reader.ReadInt32(), indices = reader.ReadInt32();
+        if (colors < 1 || colors > 255 || count < 3 || count > 65535 || indices < 3 || indices % 3 != 0 ||
+            reader.BaseStream.Length != 12 + colors * 12L + count * 17L + indices * 2L)
+            throw new InvalidDataException("Invalid character mesh header");
+        var palette = new Vector2[colors + 1];
+        for (int i = 0; i < colors; i++)
+            palette[i] = Effects.PaletteUV(new Color(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()).gamma);
+        palette[colors] = Effects.PaletteUV(team == Team.Terrorists ? new Color(1f, .4f, .04f) : new Color(.08f, .52f, 1f));
+        var vertices = new Vector3[count];
+        var normals = new Vector3[count];
+        var uv = new Vector2[count];
+        var weights = new BoneWeight[count];
+        for (int i = 0; i < count; i++)
+        {
+            vertices[i] = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            normals[i] = new Vector3(reader.ReadSByte(), reader.ReadSByte(), reader.ReadSByte()).normalized;
+            int color = reader.ReadByte(), bone = reader.ReadByte();
+            if (color > colors || bone >= RestPositions.Length) throw new InvalidDataException("Invalid character vertex");
+            uv[i] = palette[color];
+            weights[i] = new BoneWeight { boneIndex0 = bone, weight0 = 1f };
+        }
+        var triangles = new int[indices];
+        for (int i = 0; i < indices; i++)
+        {
+            triangles[i] = reader.ReadUInt16();
+            if (triangles[i] >= count) throw new InvalidDataException("Invalid character triangle");
+        }
+        var mesh = new Mesh { name = name, vertices = vertices, normals = normals, uv = uv, triangles = triangles };
+        BindBody(mesh, weights);
+        return mesh;
     }
 
     static Transform Joint(string name, Transform parent, Vector3 localPosition)
@@ -339,16 +409,21 @@ public class CharacterBody : MonoBehaviour
         }
         mesh = new Mesh { name = terrorist ? "Terrorist body" : "SWAT body" };
         mesh.CombineMeshes(combine, true, true);
-        mesh.boneWeights = weights.ToArray();
+        BindBody(mesh, weights.ToArray());
+        foreach (var (part, _) in parts) DestroyImmediate(part);
+        Destroy(root.gameObject);
+        BodyMeshes[team] = mesh;
+        return mesh;
+    }
+
+    static void BindBody(Mesh mesh, BoneWeight[] weights)
+    {
+        mesh.boneWeights = weights;
         var bindposes = new Matrix4x4[RestPositions.Length];
         for (int i = 0; i < bindposes.Length; i++) bindposes[i] = Matrix4x4.Translate(-RestPositions[i]);
         mesh.bindposes = bindposes;
         mesh.RecalculateBounds();
         mesh.UploadMeshData(true);
-        foreach (var (part, _) in parts) DestroyImmediate(part);
-        Destroy(root.gameObject);
-        BodyMeshes[team] = mesh;
-        return mesh;
     }
 
     int shownSkins;

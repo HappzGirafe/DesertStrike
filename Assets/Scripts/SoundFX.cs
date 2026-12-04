@@ -9,7 +9,7 @@ public static class SoundFX
     const float TwoPi = Mathf.PI * 2f;
 
     public static AudioClip Shot, KnifeSwing, Reload, Step, HitMarker, Headshot, Hurt, Buy, RoundStart, DryFire,
-                            RocketLaunch, Explosion, Beep;
+                            RocketLaunch, Explosion, Beep, PlantStart, PlantDone, DefuseStart, DefuseDone;
 
     static readonly System.Random noise = new System.Random(7);
 
@@ -36,6 +36,10 @@ public static class SoundFX
         Explosion = Make("Explosion", 1.4f, 0.08f, t => Noise() * Mathf.Exp(-t * 3.5f) * 1.6f
                                                         + Mathf.Sin(t * TwoPi * 40f) * Mathf.Exp(-t * 4f) * 0.8f);
         Beep = Make("Beep", 0.09f, 1f, t => Mathf.Sin(t * TwoPi * 2100f) * Mathf.Min(1f, (0.09f - t) * 60f) * 0.35f);
+        PlantStart = Make("Plant Start", 0.46f, 0.8f, t => Pulse(t, 0f, 650f) + Pulse(t, 0.16f, 860f) + Pulse(t, 0.32f, 1120f));
+        PlantDone = Make("Plant Done", 0.47f, 0.8f, t => Pulse(t, 0f, 900f) + Pulse(t, 0.18f, 1450f));
+        DefuseStart = Make("Defuse Start", 0.54f, 0.55f, t => Pulse(t, 0f, 430f) + Pulse(t, 0.27f, 380f) + Noise() * Click(t, 0.12f) * 0.32f);
+        DefuseDone = Make("Defuse Done", 0.51f, 0.8f, t => Pulse(t, 0f, 1100f) + Pulse(t, 0.15f, 810f) + Pulse(t, 0.3f, 540f));
     }
 
     public static void PlayShot(WeaponData weapon, Vector3 position, bool own)
@@ -79,6 +83,12 @@ public static class SoundFX
     static float Noise() => (float)(noise.NextDouble() * 2.0 - 1.0);
 
     static float Click(float t, float at) => t >= at ? Mathf.Exp(-(t - at) * 350f) : 0f;
+
+    static float Pulse(float t, float at, float frequency)
+    {
+        float elapsed = t - at;
+        return elapsed < 0f ? 0f : 0.32f * Mathf.Sin(elapsed * TwoPi * frequency) * Mathf.Exp(-elapsed * 25f);
+    }
 
     static AudioClip Make(string name, float seconds, float lowpass, Func<float, float> wave)
     {

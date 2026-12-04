@@ -157,11 +157,12 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
     float LeastSpread()
     {
         var weapon = Self.Current;
-        if (weapon == null || weapon.Data.IsMelee || weapon.FirstShotReady) return 0f;
+        if (weapon == null || weapon.Data.IsMelee || (weapon.FirstShotReady && measuredSpeed <= 0.1f)) return 0f;
         float spread = weapon.Spread + weapon.Data.MoveSpread * Mathf.InverseLerp(2.5f, 6f, measuredSpeed) * 0.8f;
-        if (Self.Height < Combatant.StandHeight - 0.2f) spread *= 0.7f;
+        bool crouching = Self.Height < Combatant.StandHeight - 0.2f;
+        if (crouching) spread *= 0.7f;
         if (weapon.Data.ZoomFov > 0f && !Self.Scoped) spread += 1.5f;
-        return spread;
+        return spread * weapon.Data.MovingSpreadMultiplier(measuredSpeed, crouching, Self.Scoped);
     }
 
     public void HandleAction(NetAction action, int argument)

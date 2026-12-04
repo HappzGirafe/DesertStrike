@@ -43,6 +43,9 @@ public class Balisong : MonoBehaviour, IViewModelMoves
     // pack with the plain knife's model, which this turn does not suit.
     static readonly Vector3 HeldTurn = new Vector3(-15f, -15f, 0f), HeldShift = new Vector3(-0.01f, -0.03f, -0.05f);
 
+    internal Vector3 GripPosition(Transform viewModel) =>
+        viewModel.InverseTransformPoint(safe.TransformPoint(new Vector3(0f, 0f, -0.065f)));
+
     static Mesh bladeMesh, pinsMesh, safeMesh, biteMesh, latchMesh;
     static readonly Material[] plain = new Material[3];   // per SkinPart, where the skin leaves the part alone
 

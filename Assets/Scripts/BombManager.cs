@@ -82,7 +82,7 @@ public class BombManager : MonoBehaviour
         {
             User = user;
             UseProgress = 0f;
-            if (defusing) SoundFX.Play(SoundFX.Reload, Position, 0.5f, 0.8f, true, 20f);
+            PlayUseStart(user, defusing, Position);
         }
         usedThisFrame = user;
         float duration = planting ? PlantTime : user.HasDefuseKit ? KitDefuseTime : DefuseTime;
@@ -130,7 +130,7 @@ public class BombManager : MonoBehaviour
         explodeAt = Time.time + FuseTime;
         nextBeep = 0f;
         planter.Money = Mathf.Min(GameManager.MaxMoney, planter.Money + PlantReward);
-        SoundFX.Play(SoundFX.RoundStart, Position, 0.8f, 0.7f, true, 80f);
+        SoundFX.Play(SoundFX.PlantDone, Position, 0.85f, 1f, true, 80f);
         gm.OnBombPlanted(planter, Site);
     }
 
@@ -138,7 +138,7 @@ public class BombManager : MonoBehaviour
     {
         State = BombState.Defused;
         defuser.Money = Mathf.Min(GameManager.MaxMoney, defuser.Money + DefuseReward);
-        SoundFX.Play(SoundFX.Buy, Position, 0.8f, 0.8f, true, 60f);
+        SoundFX.Play(SoundFX.DefuseDone, Position, 0.85f, 1f, true, 60f);
         gm.OnBombDefused(defuser);
     }
 
@@ -239,14 +239,23 @@ public class BombManager : MonoBehaviour
     // ----------------------------------------------------------------- network client copy
 
     /// <summary>Client: take over the host's bomb state (and play what changed).</summary>
+    static void PlayUseStart(Combatant user, bool defusing, Vector3 bombPosition)
+    {
+        Vector3 position = defusing ? bombPosition : user.transform.position;
+        SoundFX.Play(defusing ? SoundFX.DefuseStart : SoundFX.PlantStart, position, 0.7f, 1f, true, 25f);
+    }
+
     public void ApplyNet(BombState state, Combatant carrier, Vector3 position, float timeLeft, Combatant user, float progress, string site)
     {
         if (state != State)
         {
-            if (state == BombState.Planted) SoundFX.Play(SoundFX.RoundStart, position, 0.8f, 0.7f, true, 80f);
+            if (state == BombState.Planted) SoundFX.Play(SoundFX.PlantDone, position, 0.85f, 1f, true, 80f);
             if (state == BombState.Exploded) ExplosionEffects(position);
-            if (state == BombState.Defused) SoundFX.Play(SoundFX.Buy, position, 0.8f, 0.8f, true, 60f);
+            if (state == BombState.Defused) SoundFX.Play(SoundFX.DefuseDone, position, 0.85f, 1f, true, 60f);
         }
+        if (user != null && (user != User || progress + 0.1f < UseProgress)
+            && (state == BombState.Carried || state == BombState.Planted))
+            PlayUseStart(user, state == BombState.Planted, position);
         State = state;
         Carrier = carrier;
         Position = position;

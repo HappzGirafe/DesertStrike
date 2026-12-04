@@ -71,7 +71,7 @@ SLOT_LOST_SECONDS = 45        # a room whose host has been silent this long is c
 INVITE_SECONDS = 30 * 60
 PLAYED_GAP = 20               # seconds between two presence asks that still count as time in the game
 TICKET_SECONDS = 120
-MAPS = ("dune", "village", "halloween", "industrial", "bone")
+MAPS = ("dune", "village", "industrial", "bone")
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Extreme")
 ROUNDS = (3, 5, 8, 16)
 TEAMS = ("t", "swat", "spectator")
@@ -325,6 +325,7 @@ MIGRATIONS = [
     admin.SCHEMA,           # 9: what admins did (the admin panel)
     recovery.SCHEMA,        # 10: each account's email, and the codes that confirm it or reset a forgotten password
     tactics.SCHEMA,         # 11: how each player plays each map, for the bots that copy real players
+    tokens.ADVENT_SCHEMA,  # 12: Advent claims, one per account and calendar day
 ]
 
 

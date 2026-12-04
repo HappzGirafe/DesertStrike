@@ -18,6 +18,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
     const float CrouchHeight = Combatant.CrouchHeight;
     const float NormalFov = 75f;
     static readonly Vector3 ViewModelOffset = new Vector3(0.2f, -0.2f, 0.52f);
+    static readonly Vector3 RightSleeveEnd = new Vector3(0.32f, -0.40f, 0.13f);
+    static readonly Vector3 LeftSleeveEnd = new Vector3(-0.28f, -0.39f, 0.16f);
 
     public Combatant Self { get; private set; }
     public bool IsScoped { get; private set; }
@@ -28,6 +30,11 @@ public class PlayerController : MonoBehaviour, ICombatantController
     CharacterController controller;
     Transform head;
     Transform viewModel;
+    Transform heldModel;
+    FirstPersonHands hands;
+    KarambitSpin karambit;
+    Balisong balisong;
+    Vector3 rightGrip, supportGrip;
     Camera cam;
     Vector3 velocity;
     float yaw, pitch, recoil, sprayHeat, kick;
@@ -42,6 +49,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     float viewTime;                           // the view model's clock: it stops while paused, as the models' own moves do
                                               // (a network game runs on behind the pause menu)
     float ownInspectUntil, ownDrawUntil;      // when the model's own inspect / draw is over (viewTime)
+    float knifeSwingAt = -1f;
     bool testInspectDue;                      // -ds-inspect: inspect this gun as soon as it is in hand
 
     public void Setup(Camera camera)
@@ -79,6 +87,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         controller.enabled = true;
         yaw = facingYaw;
         pitch = recoil = sprayHeat = kick = 0f;
+        knifeSwingAt = -1f;
         velocity = Vector3.zero;
         IsScoped = false;
         rescopeAt = -1f;
@@ -112,10 +121,31 @@ public class PlayerController : MonoBehaviour, ICombatantController
     /// <summary>Joined a LAN game during a round: spectate until the next one.</summary>
     public void ForceDead() => OnDied(null);
 
+    /// <summary>Freecam (FreeCam): where the player's eyes are, the middle of its leash in LAN and online games.</summary>
+    public Vector3 EyePosition => head.position;
+
+    /// <summary>Freecam is on: the camera out of the head (a new round puts it back in), the gun out of sight, no scope
+    /// and no inspect.</summary>
+    public void LeaveView()
+    {
+        if (cam.transform.parent == null) return;
+        cam.transform.SetParent(null, true);
+        IsScoped = false;
+        StopInspect(true);
+        viewModel.gameObject.SetActive(false);
+    }
+
+    /// <summary>Freecam is off: back in the head if the player is alive (else the spectator camera takes over).</summary>
+    public void ResumeView()
+    {
+        if (Self.IsAlive) AttachCamera();
+    }
+
     void Update()
     {
         UseHeld = false;
-        if (shownSkins != WeaponSkins.Version && Self.Current != null) BuildViewModel(false);   // a skin came from another game
+        if ((shownSkins != WeaponSkins.Version || shownGloves != GloveSkins.Version) && Self.Current != null)
+            BuildViewModel(false);
         else if (shownStickerVersion != WeaponStickers.Version && Self.Current != null)
         {
             // Stickers chosen, or the host's list of them came: built again only if this gun's letters changed.
@@ -132,7 +162,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         }
 
         bool inRound = gm.State == MatchState.Freeze || gm.State == MatchState.Live || gm.State == MatchState.RoundEnd;
-        bool hasControl = inRound && !gm.BuyMenuOpen && !gm.ConsoleOpen;
+        bool hasControl = inRound && !gm.BuyMenuOpen && !gm.ConsoleOpen && !FreeCam.On;   // flying: the keys move the camera
         bool canAct = hasControl && gm.State != MatchState.Freeze;
 
         if (hasControl) Look();
@@ -361,6 +391,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
                 recoil += data.Recoil;
                 sprayHeat = Mathf.Min(sprayHeat + data.Recoil * 0.5f, 4f);
                 kick = 1f;
+                if (data.IsMelee) knifeSwingAt = viewTime;
                 if (IsScoped)
                 {
                     // Bolt-action: drop out of the scope after each shot and come back once it is chambered.
@@ -378,14 +409,14 @@ public class PlayerController : MonoBehaviour, ICombatantController
     {
         var data = weapon.Data;
         if (data.IsMelee) return 0f;
-        if (weapon.FirstShotReady) return 0f;   // not fired for 3 s: dead on (the crosshair closes up to show it)
         float speed = new Vector2(velocity.x, velocity.z).magnitude;
+        if (weapon.FirstShotReady && controller.isGrounded && speed <= 0.1f) return 0f;
         float spread = weapon.Spread + data.MoveSpread * Mathf.InverseLerp(1.8f, 5.5f, speed) + sprayHeat;
         if (!controller.isGrounded) spread += 6f;
         if (crouching) spread *= 0.7f;
         // No-scope shots are allowed: a little less accurate than scoped, but standing still they hit.
         if (data.ZoomFov > 0f && !IsScoped) spread += 1.5f;
-        return spread;
+        return spread * (controller.isGrounded ? data.MovingSpreadMultiplier(speed, crouching, IsScoped) : 1f);
     }
 
     void Recover()
@@ -432,11 +463,13 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void RefreshViewModel()
     {
         IsScoped = false;
+        knifeSwingAt = -1f;
         rescopeAt = -1f;   // a new gun in hand (Q, the wheel, a pickup) does not scope back in for the old one
         BuildViewModel(true);
     }
 
     int shownSkins;
+    int shownGloves;
     int shownStickerVersion;
     string shownStickers = "";
 
@@ -445,11 +478,16 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void BuildViewModel(bool draw)
     {
         shownSkins = WeaponSkins.Version;
+        shownGloves = GloveSkins.Version;
         shownStickerVersion = WeaponStickers.Version;
         // Only a skin that arrived: the hand's inspect plays on, unless the old model was playing its own (the new one
         // starts still).
         if (draw || viewTime < ownInspectUntil) inspect.Stop();
         moves = null;
+        heldModel = null;
+        hands = null;
+        karambit = null;
+        balisong = null;
         ownInspectUntil = ownDrawUntil = 0f;
         for (int i = viewModel.childCount - 1; i >= 0; i--) Destroy(viewModel.GetChild(i).gameObject);
         if (Self.Current == null) return;
@@ -457,18 +495,29 @@ public class PlayerController : MonoBehaviour, ICombatantController
         var skin = WeaponSkins.SkinOf(Self, Self.Current);
         shownStickers = WeaponStickers.Of(Self, Self.Current);
         var root = WeaponModels.Build(data, viewModel, false, out var muzzle, skin, shownStickers);
+        heldModel = root;
         Self.Muzzle = muzzle;
         // The karambit spins on its finger ring in your hands (only here: the body and the menus keep it still).
-        if (KarambitSpin.IsKarambit(data, skin)) root.gameObject.AddComponent<KarambitSpin>().Setup(root);
+        if (KarambitSpin.IsKarambit(data, skin))
+        {
+            karambit = root.gameObject.AddComponent<KarambitSpin>();
+            karambit.Setup(root);
+        }
         // A model that moves itself (the karambit, the balisong) plays its own draw and inspect: looked for once, here.
         moves = root.GetComponentInChildren<IViewModelMoves>(true);
+        balisong = moves as Balisong;
         handPivot = ViewModelInspect.HandPivot(data, root);
+        hands = FirstPersonHands.Create(viewModel, Self.Team);
+        SetGripPositions(data, muzzle.localPosition.z);
         testInspectDue = ViewModelInspect.HoldInspectAt >= 0f;
-        if (!draw) return;
-        inspect.StartDraw();
-        if (moves != null) ownDrawUntil = viewTime + moves.Draw();
-        // In the draw's first pose at once: the gun may come out after this frame's UpdateViewModel (a network message).
+        if (draw)
+        {
+            inspect.StartDraw();
+            if (moves != null) ownDrawUntil = viewTime + moves.Draw();
+        }
+        // A change can arrive from the network after UpdateViewModel has already run this frame.
         PlaceViewModel(0f);
+        PoseHands();
     }
 
     // F (again: from the start): the inspect of the gun in hand, the model's own when it has one (the karambit's spin).
@@ -502,7 +551,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         // Reloading or scoping ends the inspect at once (firing does in HandleWeapons).
         if ((Self.IsReloading || IsScoped) && (inspect.Inspecting || viewTime < ownInspectUntil)) StopInspect(true);
         PlaceViewModel(Time.deltaTime);
-        viewModel.gameObject.SetActive(!IsScoped);
+        viewModel.gameObject.SetActive(!IsScoped && !FreeCam.On);
     }
 
     // The gun in the hands: bob, kick and the reload's dip, with the draw and the inspect (moved `deltaTime` on) on top.
@@ -516,13 +565,95 @@ public class PlayerController : MonoBehaviour, ICombatantController
         Vector3 position = ViewModelOffset + bob + new Vector3(0f, 0f, -0.06f * kick);
         float reloadDip = Self.IsReloading ? Mathf.Sin(Self.ReloadProgress * Mathf.PI) * 35f : 0f;
         Quaternion rotation = Quaternion.Euler(-4f * kick + reloadDip, 0f, 0f);
+        if (Self.Current?.Data.IsMelee == true && knifeSwingAt >= 0f)
+        {
+            float slash = Mathf.Sin(Mathf.Clamp01((viewTime - knifeSwingAt) / 0.23f) * Mathf.PI);
+            position += new Vector3(-0.17f, 0.04f, 0.09f) * slash;
+            rotation *= Quaternion.Euler(-8f * slash, -37f * slash, -19f * slash);
+        }
         // Moved in the view, and turned about the hand, so the gun turns in the hand.
         if (inspect.Pose(deltaTime, out Vector3 move, out Quaternion turn))
         {
             position += rotation * (handPivot - turn * handPivot) + move;
             rotation *= turn;
         }
-        viewModel.localPosition = position;
-        viewModel.localRotation = rotation;
+        viewModel.SetLocalPositionAndRotation(position, rotation);
+        if (heldModel != null)
+        {
+            Quaternion toss = inspect.TossRotation;
+            Vector3 raised = Quaternion.Inverse(rotation) * inspect.TossOffset;
+            heldModel.SetLocalPositionAndRotation(handPivot - toss * handPivot + raised, toss);
+        }
+    }
+
+    void SetGripPositions(WeaponData data, float muzzleZ)
+    {
+        rightGrip = handPivot;
+        if (data.IsMelee) return;
+
+        if (data.Slot == WeaponSlot.Secondary)
+        {
+            supportGrip = rightGrip + new Vector3(-0.035f, -0.033f, 0.025f);
+            return;
+        }
+
+        // Primary models have different stock and barrel lengths. Keep the support hand near the fore-end.
+        rightGrip = data.Id switch
+        {
+            "uzi" => new Vector3(0f, -0.08f, 0.04f),
+            "mp5" => new Vector3(0f, -0.07f, -0.02f),
+            "awp" => new Vector3(0f, -0.09f, 0.025f),
+            "rpg" => new Vector3(0f, -0.09f, 0.05f),
+            _ => rightGrip,
+        };
+        supportGrip = new Vector3(-0.015f, -0.041f, Mathf.Clamp(muzzleZ * 0.43f, 0.135f, 0.33f));
+        if (data.Id == "rpg") supportGrip.y -= 0.024f;
+    }
+
+    // Read the butterfly and karambit poses after their own Update so the glove stays with the moving grip.
+    void LateUpdate()
+    {
+        if (hands != null && viewModel.gameObject.activeInHierarchy && !GameManager.Instance.IsPaused) PoseHands();
+    }
+
+    void PoseHands()
+    {
+        var data = Self.Current.Data;
+        Vector3 right = rightGrip;
+        float release = inspect.ReleasedGrip;
+        if (balisong != null) right = balisong.GripPosition(viewModel);
+        if (karambit != null)
+        {
+            // Move along the handle toward the ring, leaving the ring clear in the held pose.
+            Vector3 heldGrip = Vector3.Lerp(right, karambit.RingAtRest, 0.35f);
+            Vector3 ringGrip = karambit.FingerPosition + new Vector3(0.012f, -0.022f, -0.036f);
+            right = Vector3.Lerp(heldGrip, ringGrip, karambit.FingerLift);
+            release = Mathf.Max(release, karambit.FingerLift * 0.48f);
+        }
+
+        Vector3 rightEnd = viewModel.InverseTransformPoint(head.TransformPoint(RightSleeveEnd));
+        Vector3 leftEnd = viewModel.InverseTransformPoint(head.TransformPoint(LeftSleeveEnd));
+        hands.SetRight(right, Quaternion.Euler(0f, 0f, data.IsMelee ? 14f : 0f), rightEnd, release);
+
+        if (data.IsMelee)
+        {
+            // The free hand stays low and steadies the player as the right arm moves.
+            Vector3 ready = new Vector3(-0.17f, -0.30f - 0.018f * kick, 0.44f);
+            Vector3 left = viewModel.InverseTransformPoint(head.TransformPoint(ready));
+            Quaternion guard = Quaternion.Inverse(viewModel.localRotation) * Quaternion.Euler(-14f, 23f, 36f);
+            hands.SetLeft(left, guard, leftEnd, 0.3f);
+            return;
+        }
+
+        float reload = Self.ReloadProgress;
+        float reach = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.04f, 0.28f, reload))
+                    * Mathf.SmoothStep(1f, 0f, Mathf.InverseLerp(0.74f, 1f, reload));
+        float down = Mathf.Sin(Mathf.PI * Mathf.InverseLerp(0.21f, 0.64f, reload));
+        float magazineZ = data.Slot == WeaponSlot.Secondary ? right.z + 0.015f : 0.11f;
+        Vector3 reloadGrip = new Vector3(-0.052f, right.y - 0.085f - 0.075f * down, magazineZ);
+        Vector3 support = Vector3.Lerp(supportGrip, reloadGrip, reach);
+        Quaternion hold = Quaternion.Euler(-8f, 8f, data.Slot == WeaponSlot.Secondary ? 38f : 65f);
+        Quaternion feed = Quaternion.Euler(30f * down, -15f, 35f);
+        hands.SetLeft(support, Quaternion.Slerp(hold, feed, reach), leftEnd, reach * (0.22f + 0.38f * down));
     }
 }

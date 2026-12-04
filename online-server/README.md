@@ -144,6 +144,25 @@ Easy x0, Normal x1, Hard x1.5, Extreme x2). Матчі онлайн-кімнат
 купує скін (ціни в `SHOP` у `tokens.py`: AK-47 Halloween 150, M4A1 Halloween 150, ніж Classic Halloween 500, karambit 400, Balisong 750, Gold Karambit і Gold Balisong по 1000, AWP_1skin 100, nogektestskin 1000, digle 750, RPG Web 400, AWP AWPOLD 750; неонові Neon Cyan / Pink / Green / Yellow на кожну зброю по 90, ніж 100; Gold і Pink Scribble на кожну зброю по 75, ніж 100). З 1.22.6 скіни Halloween (AK-47 і M4A1 Halloween, ніж Classic Halloween, RPG Web) більше не продаються (`NOT_SOLD` у `tokens.py`): `POST /tokens/buy` відповідає 404, хто купив — лишає їх собі, а адмін і далі може їх дати чи забрати. `POST /tokens/open` відкриває кейс (`CASES`: Neon case 85, Old case 120; кейса Halloween з 1.22.5 немає) і дає скін, якого в гравця ще немає (що дорожчий, то рідший). `Tools/check_skin_prices.py` звіряє `"tokens"` у кожному `skin.json` з `SHOP`. Перевірка:
 `tests/smoke_test.py`.
 
+**Ice case (з 1.22.7)** — кейс за 700 Tokens (`ODDS_CASES` у `tokens.py`). Кожне відкриття дає рівно один приз:
+Ice Mummy (новий персонаж) — 1%; один із Grinch / Santa Claus / Christmas Elf — 10% разом (по 10/3 % кожен, ніколи двох
+одразу); M4A1 Ice — 20%; рукавиці Ice — 15%; Tokens — 54% разом (100 Tokens — 30%, 250 — 15%, 500 — 7%, 1000 — 2%).
+Кидок робить `random.SystemRandom()`. Персонажів, M4A1 Ice і рукавиці Ice тепер можна отримати лише з кейса: вони в
+`NOT_SOLD` (`POST /tokens/buy` відповідає 404; хто вже купив персонажа за 3000, лишає його собі), а в `SHOP` мають
+номінальні ціни (Ice Mummy 10000, M4A1 Ice 1500, рукавиці Ice 1000, три різдвяні персонажі, як і раніше, по 3000), щоб
+адмін міг їх дати чи забрати. Якщо випала річ, яка в гравця вже є, він отримує Tokens: сервер кидає ще раз лише серед
+чотирьох призів Tokens (30:15:7:2), тож кейс можна відкрити завжди. Призи Tokens нараховуються одразу (не в денний
+підсумок `today`) і ніколи не записуються в `owned_skins`; річ записується з ціною 700. Усе відкриття — одна
+транзакція, з тим самим лімітом, що й в інших кейсів. Відповідь `POST /tokens/open` — звичайна, плюс `won`
+(`character/Grinch`, `m4a1/Ice`, `glove/ice` або `tokens/250`), `duplicate` (річ, яка вже була й стала Tokens, інакше
+`""`) і `prize` (скільки Tokens дано, інакше 0); якщо Tokens менше 700 — 409 «Not enough Tokens.». `GET /tokens`
+показує Ice case лише грі 1.22.7 і новішій (за заголовком `X-Game-Version`, `ICE_CASE_FROM`), з полем `odds`: шанси у
+відсотках у тому ж порядку, що й `items`. Старіша гра (або запит без версії) його не бачить і не може відкрити (426
+«Update Low Strike to open the Ice case.»); усі інші відповіді для неї такі самі, як були. `Tools/check_skin_prices.py`
+перевіряє й речі, які дає лише кейс: вони є в `SHOP` і в `NOT_SOLD`, кейс їх містить, а `skin.json` скіна має
+`"fromCase": "ice"`. Шанси перевіряє `tests/test_ice_case.py` (200 000 кидків із фіксованим зерном генератора, без
+мережі): `.venv\Scripts\python.exe tests\test_ice_case.py`.
+
 ## Адмін-панель (з 1.20)
 
 `admin.py`. Адміни — акаунти з `ADMIN_NICKS` у `.env` (через кому; за замовчуванням `001,pups183,pups183mobile`). У грі

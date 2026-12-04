@@ -176,6 +176,8 @@ public class GameManager : MonoBehaviour
     string exportClosed;    // -ds-export-closed <folder>: writes the map and its closing walls for Blender, and quits (see MapExport)
     bool startTutorial;     // -ds-tutorial
     bool cheatsTest;        // -ds-cheats-test (logged in as an admin): every cheat on, flies up firing, logs what each did
+    bool freecamTest;       // -ds-freecam-test: "/freecam", a short flight with pretend controls, "/freecam" again (logged)
+    float freecamTestAt = -1f;
     bool pauseMenuTest;     // -ds-pause-menu: opens the pause menu once the match is on (screenshots of it)
     bool cheatsShopTested;
     float cheatsEveryoneFor = -1f, cheatsEveryoneAt = -1f;   // -ds-cheats-everyone [seconds]: an admin host turns it on (and off)
@@ -785,7 +787,12 @@ public class GameManager : MonoBehaviour
 
     void LateUpdate()
     {
-        if (State == MatchState.Menu) OrbitMenuCamera();
+        if (State == MatchState.Menu)
+        {
+            FreeCam.TurnOff(this);
+            OrbitMenuCamera();
+        }
+        else if (FreeCam.On) FreeCam.Fly(this);   // "/freecam": the camera flies, alive or watching
         else if (SpectatingNow) FollowSpectated();
     }
 
@@ -1002,6 +1009,7 @@ public class GameManager : MonoBehaviour
         combatant.IsMirror = mirror;
         combatant.NetId = netId != 0 ? netId : nextNetId++;
         combatant.SkinChoices = WeaponSkins.EquippedChoices();
+        combatant.ChooseCharacterSkin(CharacterSkins.Equipped(team));
         combatant.StickerChoices = WeaponStickers.ChosenAll();
         combatant.Damaged += (attacker, amount) =>
         {
@@ -1020,6 +1028,7 @@ public class GameManager : MonoBehaviour
         var combatant = go.AddComponent<Combatant>();
         combatant.DisplayName = botName;
         combatant.Team = team;
+        if (!Net.IsHost) combatant.ChooseCharacterSkin(CharacterSkins.Equipped(team));
         combatant.NetId = nextNetId++;
         var bot = go.AddComponent<BotController>();
         bot.Setup(Difficulty);
@@ -1038,6 +1047,7 @@ public class GameManager : MonoBehaviour
         combatant.IsHuman = true;
         combatant.NetId = nextNetId++;
         combatant.SkinChoices = peer.SkinChoices;
+        combatant.ChooseCharacterSkin(peer.CharacterSkinFor(combatant.Team));
         combatant.StickerChoices = peer.StickerChoices;
         combatant.Money = startMoney;
         var remote = go.AddComponent<RemotePlayerController>();
@@ -1123,6 +1133,7 @@ public class GameManager : MonoBehaviour
         c.StandInFor = null;
         c.DisplayName = peer.Name;
         c.SkinChoices = peer.SkinChoices ?? c.SkinChoices;
+        c.ChooseCharacterSkin(peer.CharacterSkinFor(c.Team));
         c.StickerChoices = peer.StickerChoices ?? c.StickerChoices;
         WeaponStickers.Changed();   // their gun is built again with their own stickers, not the bot's
         peer.Team = c.Team;   // they play on where their player is
@@ -1216,6 +1227,7 @@ public class GameManager : MonoBehaviour
         }
 
         c.DisplayName = s.Name;
+        if (!created && !me) c.ChooseCharacterSkin(s.CharacterSkin);
         c.Armor = s.Armor;
         c.Helmet = s.Helmet;
         c.HasDefuseKit = s.HasKit;
@@ -1254,6 +1266,7 @@ public class GameManager : MonoBehaviour
         combatant.IsHuman = s.IsHuman;
         combatant.IsMirror = true;
         combatant.NetId = s.NetId;
+        combatant.ChooseCharacterSkin(s.CharacterSkin);
         combatant.Health = s.Health;
         go.AddComponent<PuppetController>().Setup();
         Combatants.Add(combatant);
@@ -1490,6 +1503,9 @@ public class GameManager : MonoBehaviour
                     break;
                 case "-ds-cheats-test":
                     cheatsTest = true;
+                    break;
+                case "-ds-freecam-test":
+                    freecamTest = true;
                     break;
                 case "-ds-pause-menu":
                     pauseMenuTest = true;
@@ -1730,6 +1746,39 @@ public class GameManager : MonoBehaviour
         Debug.Log($"[Stickers] Gallery: an AK-47 with '{letters}' on the ground and in a figure's hands, seen from 1.5, 3, 10 and 25 m");
     }
 
+    /// <summary>-ds-freecam-test: once a round is under way, "/freecam", then pretend controls fly forward for 3 s (24 m),
+    /// up for 2 s (12 m) and turn round; in a LAN game or online room the leash must stop it 10 m from the player's eyes.
+    /// Logs where the camera is every second, then "/freecam" again and whether the view is back in the head.</summary>
+    void RunFreecamTest()
+    {
+        if ((State != MatchState.Live && State != MatchState.Freeze) || !Player.Self.IsAlive) return;
+        var fake = GameInput.Fake ??= new GameInput.Pretend();
+        fake.Move = fake.Look = Vector2.zero;
+        fake.Jump = fake.Crouch = false;
+        if (freecamTestAt < 0f)
+        {
+            freecamTestAt = Time.unscaledTime;
+            Debug.Log($"[FreeCamTest] /freecam: {Cheats.Command(this, "/freecam")}");
+            return;
+        }
+        float t = Time.unscaledTime - freecamTestAt;
+        if (t < 3f) fake.Move = new Vector2(0f, 1f);
+        else if (t < 5f) fake.Jump = true;
+        else if (t < 6f) fake.Look = new Vector2(3f, 0f);
+        if (FreeCam.On && Mathf.Repeat(t, 1f) < Time.unscaledDeltaTime)
+        {
+            Vector3 off = MainCamera.transform.position - Player.EyePosition;
+            Debug.Log($"[FreeCamTest] {t:0.0} s: {new Vector2(off.x, off.z).magnitude:0.0} m sideways, {off.y:0.0} m up, leashed {FreeCam.Leashed(this)}");
+        }
+        if (t > 7f)
+        {
+            Debug.Log($"[FreeCamTest] /freecam: {Cheats.Command(this, "/freecam")}");
+            Debug.Log($"[FreeCamTest] back in the head: {MainCamera.transform.parent != null}");
+            freecamTest = false;
+            GameInput.Fake = null;
+        }
+    }
+
     /// <summary>-ds-cheats-test: the console's "/cheats on" and every switch, then 2 s flying up while firing (aimbot,
     /// infinite ammo) until two kills or 40 s, with screenshots (-ds-capture); on the way three guns from the mouse wheel
     /// (all weapons), a dive through the floor and back and a flight out of the spawn (no clip), and a buy there after the
@@ -1957,6 +2006,7 @@ public class GameManager : MonoBehaviour
         if (sellTestStep >= 0 && Player != null && Round == 1) RunSellTest();
         if (tutorialTest && Tutorial != null && Player != null) RunTutorialTest();
         if (cheatsTest && Player != null) RunCheatsTest();
+        if (freecamTest && Player != null) RunFreecamTest();
         if (pauseMenuTest && State == MatchState.Live && !Warmup && Time.time - roundStartedAt > 3f)
         {
             pauseMenuTest = false;

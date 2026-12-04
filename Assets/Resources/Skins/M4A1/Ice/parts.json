@@ -1,0 +1,136 @@
+{
+  "parts": [
+    {
+      "name": "Main",
+      "texture": "Frost_BlueIce",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main.001",
+      "texture": "Frost_BlueIce",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail",
+      "texture": "Frost_BlueIce",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#A0EAFF",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.002",
+      "texture": "",
+      "color": "#193F68",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "",
+      "color": "#193F68",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.003",
+      "texture": "",
+      "color": "#193F68",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip.001",
+      "texture": "Frost_BlueIce",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.004",
+      "texture": "",
+      "color": "#65C7F5",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.005",
+      "texture": "",
+      "color": "#193F68",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.006",
+      "texture": "",
+      "color": "#499DD8",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.007",
+      "texture": "",
+      "color": "#193F68",
+      "metallic": 0.0,
+      "smoothness": 0.44,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

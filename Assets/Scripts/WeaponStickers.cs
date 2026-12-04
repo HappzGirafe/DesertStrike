@@ -3,10 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Stickers on guns: up to 4 letters (the pictures Resources/Stickers/A.png ... Z.png) in 4 fixed places along a gun's
-/// left side, the side the player sees in first person. They are free, chosen per weapon in the inventory (not for
-/// knives, as in CS), and stay on when the skin changes. A gun's stickers are a short text, one character per place
-/// from the front (nearest the muzzle) back: "AB_C" ('_' an empty place, trailing empty places left off, "" none).
+/// Stickers on guns: up to 4 letters chosen per weapon in the inventory, with optional surface placement and size.
+/// Legacy letters are the prefix ("AB_C"). Older games still show those letters in their original slots.
 ///
 /// Saved on this computer like the guest's skins (PlayerPrefs, not accounts.json, which an older game rewrites
 /// without them): the guest's, and each account's own. Other players see them in LAN games: a client's Hello ends with
@@ -16,9 +14,18 @@ using UnityEngine;
 public static class WeaponStickers
 {
     public const int Slots = 4;
+    public const int Price = 10;
+    public const int MaxText = 1024;
+    const int PlacementBytes = 8;
     public const char Empty = '_';
     const string PrefsPrefix = "DesertStrike.stickers.";
-    const int MaxText = 512;   // a longer text is not stickers (every gun with 4 is about 130 characters)
+
+    public struct Placement
+    {
+        public Vector3 Anchor, Normal;  // normalized gun bounds and outward direction
+        public bool OnSurface;
+        public float Size;
+    }
 
     /// <summary>Goes up whenever what a gun shows may have changed (a choice, a log-in, the host's table), so the guns
     /// already built look again.</summary>
@@ -70,7 +77,8 @@ public static class WeaponStickers
             chars[i] = c >= 'A' && c <= 'Z' ? c : Empty;
             if (chars[i] != Empty) length = i + 1;
         }
-        return new string(chars, 0, length);
+        string clean = new string(chars, 0, length);
+        return letters.Length > Slots && letters[Slots] == '~' ? Pack(clean, Unpack(letters)) : clean;
     }
 
     /// <summary>The letter in a place ('A'..'Z'), or '\0' when the place is empty.</summary>
@@ -80,9 +88,64 @@ public static class WeaponStickers
     /// <summary>The letters with one place set to <paramref name="letter"/> ('\0' or '_' empties it).</summary>
     public static string With(string letters, int slot, char letter)
     {
-        var chars = Clean(letters).PadRight(Slots, Empty).ToCharArray();
+        string clean = Clean(letters);
+        var chars = clean.Substring(0, Math.Min(Slots, clean.Length)).PadRight(Slots, Empty).ToCharArray();
         if (slot >= 0 && slot < Slots) chars[slot] = letter == '\0' ? Empty : letter;
-        return Clean(new string(chars));
+        return Pack(Clean(new string(chars)), Unpack(clean));
+    }
+
+    public static Placement AtPlacement(string letters, int slot) =>
+        slot >= 0 && slot < Slots ? Unpack(letters)[slot] : default;
+
+    public static string WithPlacement(string letters, int slot, Placement placement)
+    {
+        if (At(letters, slot) == '\0' || slot >= Slots) return letters;
+        var placements = Unpack(letters);
+        placements[slot] = placement;
+        return Pack(letters.Substring(0, Math.Min(Slots, letters.Length)).TrimEnd(Empty), placements);
+    }
+
+    static Placement[] Unpack(string text)
+    {
+        var placements = new Placement[Slots];
+        if (text == null || text.Length <= Slots || text[Slots] != '~' || text.Length > 49) return placements;
+        byte[] bytes;
+        try { bytes = Convert.FromBase64String(text.Substring(Slots + 1)); }
+        catch (FormatException) { return placements; }
+        if (bytes.Length % PlacementBytes != 0 || bytes.Length > PlacementBytes * Slots) return placements;
+        for (int i = 0; i < bytes.Length; i += PlacementBytes)
+        {
+            int slot = bytes[i] & 3;
+            var n = new Vector3(bytes[i + 4] / 127.5f - 1f, bytes[i + 5] / 127.5f - 1f, bytes[i + 6] / 127.5f - 1f);
+            placements[slot] = new Placement
+            {
+                Anchor = new Vector3(bytes[i + 1], bytes[i + 2], bytes[i + 3]) / 255f,
+                Normal = n.normalized,
+                OnSurface = (bytes[i] & 4) != 0 && n.sqrMagnitude > 0.5f,
+                Size = Mathf.Clamp(bytes[i + 7] / 100f, 0.5f, 2f),
+            };
+        }
+        return placements;
+    }
+
+    static byte UnitByte(float value) => (byte)Mathf.RoundToInt(Mathf.Clamp01(value) * 255f);
+
+    static string Pack(string letters, Placement[] placements)
+    {
+        var bytes = new List<byte>();
+        for (int slot = 0; slot < Slots; slot++)
+        {
+            var p = placements[slot];
+            float size = p.Size > 0f ? p.Size : 1f;
+            if (At(letters, slot) == '\0' || (!p.OnSurface && Mathf.Approximately(size, 1f))) continue;
+            bytes.Add((byte)(slot | (p.OnSurface ? 4 : 0)));
+            bytes.Add(UnitByte(p.Anchor.x)); bytes.Add(UnitByte(p.Anchor.y)); bytes.Add(UnitByte(p.Anchor.z));
+            bytes.Add(UnitByte(p.Normal.x * 0.5f + 0.5f));
+            bytes.Add(UnitByte(p.Normal.y * 0.5f + 0.5f));
+            bytes.Add(UnitByte(p.Normal.z * 0.5f + 0.5f));
+            bytes.Add((byte)Mathf.RoundToInt(Mathf.Clamp(size, 0.5f, 2f) * 100f));
+        }
+        return bytes.Count == 0 ? letters : letters.PadRight(Slots, Empty) + "~" + Convert.ToBase64String(bytes.ToArray());
     }
 
     /// <summary>How many places have a sticker.</summary>

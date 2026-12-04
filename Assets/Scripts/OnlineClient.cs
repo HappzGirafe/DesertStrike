@@ -49,8 +49,27 @@ public class RoomInfo
 [Serializable] public class InviteInfo { public string id, room_id, room_name, map, from, status; }
 [Serializable] public class PlayerInfo { public string id, nick; public bool friend, request_sent, request_received; }
 [Serializable] public class ShopItem { public string weapon, skin; public int price; }
-/// <summary>A case of skins bought with Tokens (online-server/tokens.py): its skins as "weapon/skin".</summary>
-[Serializable] public class CaseInfo { public string id, name; public int price; public List<string> items = new List<string>(); }
+/// <summary>
+/// A case bought with Tokens (online-server/tokens.py): its items as "weapon/skin". A case with odds (the Ice case,
+/// 1.22.7) also has "character/Grinch", "glove/ice" and Token prizes ("tokens/250"), and each item's chance in percent
+/// in <see cref="odds"/>, in the same order; a skin case's odds are empty (the dearer a skin, the rarer).
+/// </summary>
+[Serializable]
+public class CaseInfo
+{
+    public string id, name;
+    public int price;
+    public List<string> items = new List<string>();
+    public List<float> odds = new List<float>();
+}
+
+/// <summary>What opening a case gave (see <see cref="OnlineClient.OpenCase"/>).</summary>
+public class CaseWin
+{
+    public string Item;        // the prize: "ak47/Neon Cyan", "character/Grinch", "glove/ice" or "tokens/250"
+    public string Duplicate;   // what the case rolled when the account had it already (its prize is Tokens), else ""
+    public int Prize;          // the Tokens it gave, else 0
+}
 
 /// <summary>The admin panel's view of a player's account (online-server/admin.py).</summary>
 [Serializable]
@@ -126,13 +145,17 @@ public class OnlineClient : MonoBehaviour
     class TokensAnswer
     {
         public int tokens, today, day_limit, earned;
-        public string won;
+        public AdventInfo advent;
+        public int advent_reward;
+        public string won, duplicate;   // POST /tokens/open: the prize, and (a case with odds) the item it replaced
+        public int prize;               // the Tokens a case with odds gave
         public List<string> owned = new List<string>();
         public List<ShopItem> shop = new List<ShopItem>();
         public List<CaseInfo> cases = new List<CaseInfo>();
     }
     [Serializable] class MatchBody { public int kills, rounds; public bool won; public float seconds; public string difficulty; }
     [Serializable] class CaseBody { public string @case; }
+    [Serializable] class AdventBody { public int season, day; }
     [Serializable] class BuyBody { public string weapon, skin; }
     [Serializable] class AdminTokensBody { public string nick; public int amount; }
     [Serializable] class AdminSkinBody { public string nick, weapon, skin; public bool owned; }
@@ -195,11 +218,14 @@ public class OnlineClient : MonoBehaviour
     readonly Dictionary<string, int> skinPrices = new Dictionary<string, int>();
     /// <summary>The cases on sale (the server's list; empty until the Tokens are known).</summary>
     public List<CaseInfo> Cases { get; private set; } = new List<CaseInfo>();
+    public AdventInfo Advent { get; private set; }
     int tokensBeforeRoomMatch = -1;
     float roomMatchTokensAt = -1f;
     bool wasInRoomMatch;
+    int tokenRevision;
 
-    /// <summary>Whether the account has bought this skin with Tokens.</summary>
+    /// <summary>Whether the account has this skin (or character, "character", or gloves, "glove"): bought with Tokens,
+    /// won from a case, or given by an Advent door or an admin.</summary>
     public bool Owns(string weapon, string skin) => ownedSkins.Contains(weapon + "/" + skin);
 
     /// <summary>A skin's price in Tokens (the server's, else <paramref name="fallback"/>, skin.json's).</summary>
@@ -210,11 +236,15 @@ public class OnlineClient : MonoBehaviour
         var answer = JsonUtility.FromJson<TokensAnswer>(text);
         Tokens = answer.tokens;
         TokensToday = answer.today;
+        bool ownedChanged = !ownedSkins.SetEquals(answer.owned);
         ownedSkins.Clear();
         foreach (var owned in answer.owned) ownedSkins.Add(owned);
+        // The Ice gloves may have come (a case, an admin) or become known (just logged in): the hands are built again.
+        if (ownedChanged) GloveSkins.OwnershipChanged();
         skinPrices.Clear();
         foreach (var item in answer.shop) skinPrices[item.weapon + "/" + item.skin] = item.price;
         if (answer.cases != null) Cases = answer.cases;
+        Advent = answer.advent;
     }
 
     void Earned(int amount, string note = null)
@@ -230,7 +260,34 @@ public class OnlineClient : MonoBehaviour
 
     public void RefreshTokens()
     {
-        if (LoggedIn) Ask("tokens", "GET", "/tokens", null, UseTokens);
+        if (!LoggedIn || Busy) return;
+        int revision = tokenRevision;
+        string account = User.id;
+        Ask("tokens", "GET", "/tokens", null, text =>
+        {
+            if (revision == tokenRevision && User?.id == account) UseTokens(text);
+        });
+    }
+
+    public void ClaimAdvent(int day, Action<int, string> done)
+    {
+        if (!LoggedIn || Advent == null || Busy) return;
+        string account = User.id;
+        tokenRevision++;
+        busy++;
+        Ask(null, "POST", "/tokens/advent", new AdventBody { season = Advent.season, day = day }, text =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            UseTokens(text);
+            done?.Invoke(JsonUtility.FromJson<TokensAnswer>(text).advent_reward, null);
+        }, (code, message) =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            done?.Invoke(0, message);
+            RefreshTokens();
+        });
     }
 
     /// <summary>A match this game ran (against bots, or a LAN game) is over: the API pays for it (capped a day).</summary>
@@ -248,21 +305,32 @@ public class OnlineClient : MonoBehaviour
 
     /// <summary>
     /// Opens a case for Tokens: the server picks one of its skins the account has not got (the dearer, the rarer) and
-    /// keeps it as bought. <paramref name="done"/> gets the skin ("weapon/skin") and null, or null and what went wrong.
+    /// keeps it as bought; a case with odds rolls by them, and a prize the account has already becomes Tokens.
+    /// <paramref name="done"/> gets what it gave and null, or null and what went wrong.
     /// </summary>
-    public void OpenCase(string id, Action<string, string> done)
+    public void OpenCase(string id, Action<CaseWin, string> done)
     {
+        string account = User?.id;
+        tokenRevision++;   // a balance asked for before this must not hide what the case gave (EQUIP needs it)
         busy++;
         Ask(null, "POST", "/tokens/open", new CaseBody { @case = id }, text =>
         {
             busy--;
+            if (User?.id != account)
+            {
+                done?.Invoke(null, null);
+                return;
+            }
             UseTokens(text);
-            string won = JsonUtility.FromJson<TokensAnswer>(text).won;
-            Debug.Log($"[Online] Opened the {id} case: {won}");
-            done?.Invoke(won, null);
+            var answer = JsonUtility.FromJson<TokensAnswer>(text);
+            var win = new CaseWin { Item = answer.won, Duplicate = answer.duplicate ?? "", Prize = answer.prize };
+            Debug.Log($"[Online] Opened the {id} case: {win.Item}{(win.Duplicate.Length > 0 ? $" (had {win.Duplicate} already)" : "")}");
+            done?.Invoke(win, null);
         }, (code, message) =>
         {
             busy--;
+            // The balance asked for before was dropped (tokenRevision): ask again, so it is right after a refusal too.
+            if (User?.id == account) RefreshTokens();
             done?.Invoke(null, message);
         });
     }
@@ -270,10 +338,13 @@ public class OnlineClient : MonoBehaviour
     /// <summary>Buys a skin with Tokens; <paramref name="done"/> gets what went wrong, or null.</summary>
     public void BuySkin(string weapon, string skin, Action<string> done)
     {
+        string account = User?.id;
+        tokenRevision++;
         busy++;
         Ask(null, "POST", "/tokens/buy", new BuyBody { weapon = weapon, skin = skin }, text =>
         {
             busy--;
+            if (User?.id != account) return;
             UseTokens(text);
             done?.Invoke(null);
         }, (code, message) =>
@@ -726,6 +797,8 @@ public class OnlineClient : MonoBehaviour
         Rooms.Clear();
         RequestCount = InviteCount = 0;
         Tokens = -1;
+        Advent = null;
+        if (ownedSkins.Count > 0) GloveSkins.OwnershipChanged();   // the Ice gloves come off with the account
         ownedSkins.Clear();
         AskLink = false;
         if (Accounts.IsOnline) Accounts.LogOut();

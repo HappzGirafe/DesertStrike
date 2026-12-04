@@ -1,11 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// Stickers in the inventory (<see cref="WeaponStickers"/>): the STICKERS row under the 3D preview, 4 places on the
-/// gun's side (slot 1 on the left is the one nearest the muzzle: while stickers are chosen the preview shows the gun
-/// with its muzzle to the left), and the picker of the 26 letters, which shows the gun close up with the 4 places, tries
-/// a letter on as the pointer rests on it, and after a letter put on an empty place moves on to the next place if that
-/// one is empty too, so a word is spelled in one go. Free, for guests too.
+/// The four sticker slots, letter shop and surface editor for the weapon shown in Inventory.
 /// </summary>
 public partial class GameUI
 {
@@ -19,6 +15,10 @@ public partial class GameUI
     float stickerScreenAt = -10f;     // when the picker last opened or closed (unscaled time)
     Vector2 stickerPointerAt;         // where the pointer was when the picker opened or a letter was picked
     bool stickerPointerMoved;         // it has moved since then: only now does pointing at a letter try it on
+    float stickerYaw = 270f, stickerPitch;
+    bool stickerDragging;
+    string stickerDragChoice;
+    string stickerError;
 
     // -ds-sticker-spots [folder]: every gun model's places, found and logged once at the start (tests).
     void Start()
@@ -49,6 +49,11 @@ public partial class GameUI
     void OpenStickerPicker(int slot)
     {
         stickerSlot = slot;
+        stickerYaw = 270f;
+        stickerPitch = 0f;
+        stickerError = null;
+        stickerDragging = false;
+        stickerDragChoice = null;
         stickerScreenAt = Time.unscaledTime;
         PointerSettles();
     }
@@ -106,7 +111,7 @@ public partial class GameUI
         HoldClicksWhileStickerScreenChanges();
         if (!stickerPointerMoved && (Event.current.mousePosition - stickerPointerAt).sqrMagnitude > StickerStill * StickerStill)
             stickerPointerMoved = true;
-        string letters = WeaponStickers.Chosen(weapon);
+        string letters = stickerDragChoice ?? WeaponStickers.Chosen(weapon);
         char current = WeaponStickers.At(letters, stickerSlot);
 
         Fill(new Rect(0f, 0f, width, RefHeight), new Color(0f, 0f, 0f, 0.6f));
@@ -114,7 +119,7 @@ public partial class GameUI
         Panel(new Rect(x, y, w, h));
         Label(new Rect(x, y + 18f, w, 44f), "CHOOSE A STICKER", 34, Gold, TextAnchor.MiddleCenter);
         Label(new Rect(x + 20f, y + 66f, w - 40f, 28f),
-              $"{weapon.Name}  ·  Sticker {stickerSlot + 1} of {WeaponStickers.Slots}  ·  Pick a letter for the gold place", 20, Dim, TextAnchor.MiddleCenter);
+              $"{weapon.Name}  ·  Sticker {stickerSlot + 1} of {WeaponStickers.Slots}  ·  Drag on the weapon to place it", 20, Dim, TextAnchor.MiddleCenter);
 
         // The gun close up, with its 4 places beside it (the row reads like the stickers on the gun: slot 1 the front).
         var previewRect = new Rect(x + 40f, y + 104f, 480f, 300f);
@@ -122,8 +127,32 @@ public partial class GameUI
         float rowLeft = previewRect.xMax + (x + w - 40f - previewRect.xMax - rowWidth) / 2f;
         for (int slot = 0; slot < WeaponStickers.Slots; slot++)
         {
-            var rect = new Rect(rowLeft + slot * (StickerCell + StickerGap), previewRect.center.y - StickerCell / 2f, StickerCell, StickerCell);
-            if (StickerPlace(rect, letters, slot, slot == stickerSlot)) stickerSlot = slot;
+            var rect = new Rect(rowLeft + slot * (StickerCell + StickerGap), previewRect.y + 10f, StickerCell, StickerCell);
+            if (StickerPlace(rect, letters, slot, slot == stickerSlot))
+            {
+                stickerSlot = slot;
+                stickerError = null;
+                return;
+            }
+        }
+
+        var placement = WeaponStickers.AtPlacement(letters, stickerSlot);
+        float size = placement.Size > 0f ? placement.Size : 1f;
+        stickerYaw = StickerSlider(rowLeft, previewRect.y + 132f, rowWidth, "TURN", stickerYaw, 0f, 360f, true);
+        stickerPitch = StickerSlider(rowLeft, previewRect.y + 174f, rowWidth, "TILT", stickerPitch, -90f, 90f, true);
+        float newSize = StickerSlider(rowLeft, previewRect.y + 216f, rowWidth, $"SIZE  {size:0.00}×", size, 0.5f, 2f, current != '\0');
+        newSize = Mathf.Round(newSize * 20f) / 20f;
+        if (current != '\0' && !Mathf.Approximately(newSize, size))
+        {
+            placement.Size = newSize;
+            letters = WeaponStickers.WithPlacement(letters, stickerSlot, placement);
+            WeaponStickers.Choose(weapon, letters);
+        }
+        if (Button(new Rect(rowLeft, previewRect.y + 256f, rowWidth, 36f), "RESET PLACEMENT", false,
+                   current != '\0' && (placement.OnSurface || !Mathf.Approximately(size, 1f)), 16))
+        {
+            letters = WeaponStickers.WithPlacement(letters, stickerSlot, default);
+            WeaponStickers.Choose(weapon, letters);
         }
 
         char pointed = stickerTryOn;
@@ -140,44 +169,110 @@ public partial class GameUI
             Round(rect, Color.Lerp(new Color(0.13f, 0.13f, 0.15f, 0.95f), new Color(0.24f, 0.26f, 0.3f, 0.95f), hover), 10f);
             // The letter on that place now: outlined in white (gold marks only the place being picked).
             Outline(rect, letter == current ? new Color(1f, 1f, 1f, 0.85f) : new Color(1f, 1f, 1f, 0.07f + 0.2f * hover), 10f);
-            DrawStickerPicture(new Rect(rect.x + 6f, rect.y + 6f, rect.width - 12f, rect.height - 12f), letter);
-            if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) PutSticker(weapon, letters, letter);
+            bool unlocked = letter == current || Online.Owns("sticker", letter.ToString()) || WeaponStickers.RunOnly;
+            DrawStickerPicture(new Rect(rect.x + 6f, rect.y + 6f, rect.width - 12f, rect.height - (unlocked ? 12f : 31f)), letter);
+            if (!unlocked) Text(new Rect(rect.x, rect.yMax - 21f, rect.width, 19f), $"{WeaponStickers.Price} Tokens", 15, Gold, TextAnchor.MiddleCenter);
+            if (GUI.Button(rect, GUIContent.none, GUIStyle.none) && !Online.Busy)
+                SelectSticker(weapon, letters, letter, unlocked);
         }
 
         // The gun as it would look with the letter pointed at (as skins are tried on in the inventory), held on its
         // stickers' side while the picker is open, frame by frame, so slow frames do not turn it away.
-        preview.Show(weapon, previewSkin ?? WeaponSkins.Equipped(weapon), pointed != '\0' ? WeaponStickers.With(letters, stickerSlot, pointed) : letters);
-        preview.HoldStickerSide();
+        preview.Show(weapon, previewSkin ?? WeaponSkins.Equipped(weapon), !stickerDragging && pointed != '\0' ? WeaponStickers.With(letters, stickerSlot, pointed) : letters);
+        preview.PoseStickerEditor(stickerYaw, stickerPitch);
         GUI.DrawTexture(previewRect, preview.Texture);
+        MoveStickerOnPreview(previewRect, weapon, letters);
 
         // In a match the first-person view shows the stickers' side only at a slant; inspecting the gun turns it.
         string seeThem = GameInput.Touch ? "In a match, inspect your gun to look at them (add INSPECT in Settings > TOUCH CONTROLS)."
                                          : "In a match, press F (inspect) to look at them.";
         WrapLabel(new Rect(x + 50f, y + h - 138f, w - 100f, 50f),
-                  Loc.T("Up to 4 stickers on each gun, free. They stay on when you change the skin.") + "\n" + Loc.T(seeThem), 16, Dim);
+                  stickerError ?? ("Unlock each letter for 10 Tokens. Drag to place it, turn the gun to reach other sides.\n" + Loc.T(seeThem)), 16, stickerError != null ? Danger : Dim);
         float by = y + h - 82f, bw = (w - 120f) / 2f;
         if (Button(new Rect(x + 40f, by, bw, 62f), "REMOVE", false, current != '\0', 24)) PutSticker(weapon, letters, '\0');
         if (Button(new Rect(x + 80f + bw, by, bw, 62f), "DONE", true, true, 24)) CloseStickerPicker();
     }
 
-    // A letter on the place being picked ('\0' takes it off). A letter put on an empty place moves the picker on to
-    // the next place if that one is empty too, so a word is spelled in one go. Changing a letter stays on its place,
-    // so it never overwrites the one after it, and tapping letters in turn just swaps that one (a phone has no
-    // pointing to try them on).
+    float StickerSlider(float x, float y, float w, string label, float value, float min, float max, bool enabled)
+    {
+        Label(new Rect(x, y, 136f, 30f), label, 16, Dim);
+        bool wasEnabled = GUI.enabled;
+        GUI.enabled = wasEnabled && enabled;
+        value = GUI.HorizontalSlider(new Rect(x + 145f, y + 9f, w - 145f, 24f), value, min, max);
+        GUI.enabled = wasEnabled;
+        return value;
+    }
+
+    void MoveStickerOnPreview(Rect rect, WeaponData weapon, string letters)
+    {
+        var e = Event.current;
+        bool inside = rect.Contains(e.mousePosition);
+        bool down = e.type == EventType.MouseDown && e.button == 0 || e.type == EventType.TouchDown;
+        bool moved = e.type == EventType.MouseDrag || e.type == EventType.TouchMove;
+        bool up = e.type == EventType.MouseUp && e.button == 0 || e.type == EventType.TouchUp;
+        if (down && inside && WeaponStickers.At(letters, stickerSlot) != '\0') stickerDragging = true;
+        if (!stickerDragging) return;
+        if (inside && (down || moved))
+        {
+            var pos = e.mousePosition;
+            var viewport = new Vector2((pos.x - rect.x) / rect.width, (rect.yMax - pos.y) / rect.height);
+            if (preview.PickStickerSurface(viewport, out var hit))
+            {
+                hit.Size = WeaponStickers.AtPlacement(letters, stickerSlot).Size;
+                stickerDragChoice = WeaponStickers.WithPlacement(letters, stickerSlot, hit);
+            }
+            e.Use();
+        }
+        if (up)
+        {
+            CommitStickerDrag();
+            e.Use();
+        }
+    }
+
+    void CommitStickerDrag()
+    {
+        if (stickerDragChoice != null) WeaponStickers.Choose(inventoryWeapon, stickerDragChoice);
+        stickerDragChoice = null;
+        stickerDragging = false;
+    }
+
+    void SelectSticker(WeaponData weapon, string letters, char letter, bool unlocked)
+    {
+        stickerError = null;
+        if (unlocked)
+        {
+            PutSticker(weapon, letters, letter);
+            return;
+        }
+        if (!Accounts.IsOnline)
+        {
+            OpenAccount("Log in online to unlock stickers with Tokens", online: true);
+            return;
+        }
+        int slot = stickerSlot;
+        string account = Accounts.CurrentId;
+        Online.BuySkin("sticker", letter.ToString(), problem =>
+        {
+            if (inventoryWeapon != weapon || stickerSlot != slot || Accounts.CurrentId != account) return;
+            stickerError = problem;
+            if (problem == null) PutSticker(weapon, WeaponStickers.Chosen(weapon), letter);
+        });
+    }
+
     void PutSticker(WeaponData weapon, string letters, char letter)
     {
-        bool spelling = WeaponStickers.At(letters, stickerSlot) == '\0';   // the place was empty
         string after = WeaponStickers.With(letters, stickerSlot, letter);
         WeaponStickers.Choose(weapon, after);
         PointerSettles();   // the letter under the pointer is not tried on again at the next place
         if (letter == '\0') return;
         SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.6f, 1f, false);
-        if (spelling && stickerSlot < WeaponStickers.Slots - 1 && WeaponStickers.At(after, stickerSlot + 1) == '\0') stickerSlot++;
     }
 
     // Back to the inventory, whose preview stays on the stickers for a moment.
     void CloseStickerPicker()
     {
+        CommitStickerDrag();
         stickerSlot = -1;
         stickerTryOn = '\0';
         stickerScreenAt = Time.unscaledTime;

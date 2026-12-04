@@ -169,6 +169,9 @@ public class ViewModelInspect
     public bool Inspecting => keys != null;
 
     public bool Drawing => drawTime < DrawLength;
+    public float ReleasedGrip { get; private set; }
+    public Vector3 TossOffset { get; private set; }
+    public Quaternion TossRotation { get; private set; } = Quaternion.identity;
 
     /// <summary>The draw from its start: a weapon came out.</summary>
     public void StartDraw() => drawTime = 0f;
@@ -204,6 +207,9 @@ public class ViewModelInspect
     {
         offset = Vector3.zero;
         rotation = Quaternion.identity;
+        ReleasedGrip = 0f;
+        TossOffset = Vector3.zero;
+        TossRotation = Quaternion.identity;
         bool posed = false;
         if (keys != null)
         {
@@ -211,9 +217,16 @@ public class ViewModelInspect
             if (time >= length) keys = null;   // over: exactly the normal pose
             else
             {
-                Sample(keys, time, out move, out turn);
+                Sample(keys, time, out move, out turn, out float tossHeight, out float spin);
                 offset = move;
                 rotation = Quaternion.Euler(turn);
+                if (tossHeight > 0f)
+                {
+                    // The knife spins and arcs independently while the wrist stays in its throwing pose.
+                    TossOffset = Vector3.up * tossHeight;
+                    TossRotation = Quaternion.Inverse(rotation) * Quaternion.Euler(turn + Vector3.right * spin);
+                    ReleasedGrip = Mathf.Clamp01(tossHeight / 0.055f);
+                }
                 posed = true;
             }
         }
@@ -222,7 +235,7 @@ public class ViewModelInspect
             drawTime = HoldAt(drawTime + deltaTime, HoldDrawAt);
             if (drawTime < DrawLength)
             {
-                Sample(Draw, drawTime, out Vector3 drawMove, out Vector3 drawTurn);
+                Sample(Draw, drawTime, out Vector3 drawMove, out Vector3 drawTurn, out _, out _);
                 offset += drawMove;
                 rotation = Quaternion.Euler(drawTurn) * rotation;
                 posed = true;
@@ -234,15 +247,18 @@ public class ViewModelInspect
     static float HoldAt(float time, float hold) => hold >= 0f ? Mathf.Min(time, hold) : time;
 
     // The pose `at` seconds into `clip`: eased from the key before to the next one.
-    static void Sample(Key[] clip, float at, out Vector3 moved, out Vector3 turned)
+    static void Sample(Key[] clip, float at, out Vector3 moved, out Vector3 turned, out float tossHeight, out float spin)
     {
         int i = 1;
         while (i < clip.Length - 1 && at >= clip[i].Time) i++;
         Key from = clip[i - 1], to = clip[i];
         float u = Mathf.Clamp01((at - from.Time) / Mathf.Max(to.Time - from.Time, 0.0001f));
         float eased = Eased(to.Ease, u);
-        moved = Vector3.LerpUnclamped(from.Move, to.Move, eased) + new Vector3(0f, to.Toss * 4f * u * (1f - u), 0f);
+        moved = Vector3.LerpUnclamped(from.Move, to.Move, eased);
         turned = Vector3.LerpUnclamped(from.Turn, to.Turn, eased);
+        tossHeight = to.Toss * 4f * u * (1f - u);
+        spin = to.Toss > 0f ? -360f * eased : 0f;
+        turned.x -= spin;
     }
 
     /// <summary>How far along (0 to 1) a move is when <paramref name="u"/> of its time has gone.</summary>

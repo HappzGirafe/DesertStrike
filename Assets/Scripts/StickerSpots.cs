@@ -39,6 +39,7 @@ public static class StickerSpots
     }
 
     static readonly Dictionary<string, Entry> cache = new Dictionary<string, Entry>();
+    static readonly Dictionary<string, StickerSurface> surfaces = new Dictionary<string, StickerSurface>();
     static Dictionary<string, string> table;   // the stored places: model key -> its line of StickerPlaces.txt
 
     /// <summary>-ds-sticker-spots: each model's places are logged as they are found (tests).</summary>
@@ -52,19 +53,44 @@ public static class StickerSpots
     public static void Add(Transform root, WeaponData weapon, WeaponSkin skin, string letters)
     {
         if (root == null || !WeaponStickers.Allowed(weapon) || string.IsNullOrEmpty(letters) || !Drawing) return;
-        var entry = PlacesOf(root, weapon, skin);
+        Entry entry = null;
         for (int slot = 0; slot < WeaponStickers.Slots; slot++)
         {
             char letter = WeaponStickers.At(letters, slot);
-            if (letter == '\0' || entry.Meshes[slot] == null) continue;
+            if (letter == '\0') continue;
+            var placement = WeaponStickers.AtPlacement(letters, slot);
+            Mesh mesh = null;
+            bool owned = false;
+            if (placement.OnSurface || (placement.Size > 0f && !Mathf.Approximately(placement.Size, 1f)))
+            {
+                Mesh original = placement.OnSurface ? null : (entry ??= PlacesOf(root, weapon, skin)).Meshes[slot];
+                mesh = Surface(root, weapon, skin).Project(placement, original, weapon.Slot == WeaponSlot.Primary);
+                owned = mesh != null;
+            }
+            mesh ??= (entry ??= PlacesOf(root, weapon, skin)).Meshes[slot];
+            if (mesh == null) continue;
             // Not named "Grip...": ViewModelInspect.HandPivot and KarambitSpin look for those.
             var sticker = new GameObject("Sticker " + (slot + 1));
             sticker.transform.SetParent(root, false);
-            sticker.AddComponent<MeshFilter>().sharedMesh = entry.Meshes[slot];
+            sticker.AddComponent<MeshFilter>().sharedMesh = mesh;
+            if (owned) sticker.AddComponent<PlacedStickerMesh>().Mesh = mesh;
             var renderer = sticker.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = WeaponStickers.MaterialFor(letter);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
         }
+    }
+
+    static StickerSurface Surface(Transform root, WeaponData weapon, WeaponSkin skin)
+    {
+        string key = ModelKey(weapon, skin ?? WeaponSkins.DefaultFor(weapon));
+        if (!surfaces.TryGetValue(key, out var surface)) surfaces[key] = surface = new StickerSurface(root);
+        return surface;
+    }
+
+    public static bool Pick(Transform root, WeaponData weapon, WeaponSkin skin, Ray worldRay, out WeaponStickers.Placement hit)
+    {
+        var ray = new Ray(root.InverseTransformPoint(worldRay.origin), root.InverseTransformDirection(worldRay.direction));
+        return Surface(root, weapon, skin).Pick(ray, out hit);
     }
 
     /// <summary>The box (in <paramref name="root"/>'s space) round all the model's places, with stickers or not: the

@@ -66,6 +66,8 @@ public partial class NetSession : MonoBehaviour
         public bool IsAdmin;            // may use Cheats: online, its ticket says so; LAN, its pass was checked online
         internal string LanPassChecked; // LAN: the pass its Hello brought, once asked about
         public Dictionary<string, string> SkinChoices;
+        internal byte CharacterChoices;
+        public string CharacterSkinFor(Team team) => NetCharacterSkin.FromChoices(CharacterChoices, team);
         public Dictionary<string, string> StickerChoices;   // weapon id -> stickers ("AB_C"), from its Hello (WeaponStickers)
         internal string StickerTail;    // the sticker text its Hello brought, as it came (compared before decoding)
         internal bool KnowsStickers;    // its Hello brought stickers: its game reads Msg.Stickers
@@ -649,6 +651,8 @@ public partial class NetSession : MonoBehaviour
         float sentAt = reader.ReadSingle();
         // 1.23: the player's stickers, after everything older hosts read (null: a game before stickers).
         string stickerTail = NoStickerNet ? null : ReadTrailingString(reader);
+        // Send both sides because the room can assign the player a different team.
+        byte characters = stickerTail != null && reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadByte() : (byte)0;
         var team = side == 1 ? Team.Swat : Team.Terrorists;
         bool spectator = side == 2;
 
@@ -687,6 +691,8 @@ public partial class NetSession : MonoBehaviour
                     peer.EndPoint = from;
                     peer.AwaySince = -1f;
                     peer.IsAdmin = admin;
+                    peer.CharacterChoices = characters;
+                    if (peer.Player != null) peer.Player.Self.ChooseCharacterSkin(peer.CharacterSkinFor(peer.Player.Self.Team));
                     if (gm.State == MatchState.Menu) SetSide(peer, spectator, team);
                     TakeStickers(peer, stickerTail, comingBack: true);   // its game may have restarted with others
                     gm.HandBack(peer);
@@ -708,6 +714,7 @@ public partial class NetSession : MonoBehaviour
                 {
                     EndPoint = from, Name = UniqueName(name), Team = team, Spectator = spectator, AccountId = accountId,
                     IsAdmin = admin, SkinChoices = WeaponSkins.DecodeChoices(skins),
+                    CharacterChoices = characters,
                     StickerTail = stickerTail, StickerChoices = WeaponStickers.Decode(stickerTail), KnowsStickers = stickerTail != null,
                 };
                 Peers.Add(peer);
@@ -720,6 +727,7 @@ public partial class NetSession : MonoBehaviour
         else if (gm.State == MatchState.Menu)
         {
             if (peer.Spectator != spectator || peer.Team != team) SetSide(peer, spectator, team);   // changed team in the lobby
+            peer.CharacterChoices = characters;
             TakeStickers(peer, stickerTail, comingBack: false);   // (in a match the tail is not taken: see TakeStickers)
         }
         peer.LastHeard = Time.unscaledTime;
@@ -962,7 +970,7 @@ public partial class NetSession : MonoBehaviour
             w.Write(c.DisplayName ?? "");
             w.Write((byte)c.Team);
             w.Write((byte)((c.IsHuman ? 1 : 0) | (c.Helmet ? 2 : 0) | (c.HasDefuseKit ? 4 : 0) | (c.Scoped ? 8 : 0)
-                           | (current != null && current.AutoMode ? 16 : 0)));
+                           | (current != null && current.AutoMode ? 16 : 0) | NetCharacterSkin.ToFlags(c.CharacterSkin)));
             w.Write(c.transform.position);
             w.Write(c.transform.eulerAngles.y);
             w.Write((byte)Mathf.RoundToInt(c.Height * 100f));
@@ -1197,6 +1205,7 @@ public partial class NetSession : MonoBehaviour
             s.HasKit = (flags & 4) != 0;
             s.Scoped = (flags & 8) != 0;
             s.AutoMode = (flags & 16) != 0;
+            s.CharacterSkin = NetCharacterSkin.FromFlags(flags);
             s.Position = r.ReadVector3();
             s.Yaw = r.ReadSingle();
             s.Height = r.ReadByte() / 100f;
@@ -1390,8 +1399,11 @@ public partial class NetSession : MonoBehaviour
             if (string.IsNullOrEmpty(ticket)) lanPassSent = lanPass;
             w.Write(!string.IsNullOrEmpty(ticket) ? ticket : lanPass ?? "");
             w.Write(Time.unscaledTime);
-            // 1.23: this player's stickers, last (older hosts stop reading before them; see NetSession.Stickers.cs).
-            if (!NoStickerNet) w.Write(WeaponStickers.Encode(WeaponStickers.ChosenAll()));
+            if (!NoStickerNet)
+            {
+                w.Write(WeaponStickers.Encode(WeaponStickers.ChosenAll()));
+                w.Write(NetCharacterSkin.EquippedChoices());
+            }
         }), hostEndPoint);
     }
 

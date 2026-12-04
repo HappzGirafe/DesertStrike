@@ -132,6 +132,8 @@ public partial class GameUI : MonoBehaviour
                 inventoryWeapon = WeaponData.Find(args[index + 1]) ?? WeaponData.Glock;
             if (index + 2 < args.Length) previewSkin = WeaponSkins.For(inventoryWeapon).Find(s => s.Id == args[index + 2]);
         }
+        OpenTestGloveInventory(args);
+        OpenTestPeople(args);
         // -ds-sticker-picker <1-4> [letter]: with -ds-inventory, the sticker picker open on that place, and that letter
         // tried on as if pointed at (screenshots).
         int picker = Array.IndexOf(args, "-ds-sticker-picker");
@@ -958,14 +960,29 @@ public partial class GameUI : MonoBehaviour
 
     void DrawInventory()
     {
-        if (casesOpen)
+        if (casesOpen)   // over People and the gloves too: their case-only items open it, and BACK returns to them
         {
             DrawCases();
+            return;
+        }
+        if (peopleOpen)
+        {
+            DrawPeople();
+            return;
+        }
+        if (adventOpen)
+        {
+            DrawAdvent();
             return;
         }
         if (stickerSlot >= 0)
         {
             DrawStickerPicker();   // over the inventory; its Escape closes only the picker
+            return;
+        }
+        if (glovesOpen)
+        {
+            DrawGloveInventory();
             return;
         }
         HoldClicksWhileStickerScreenChanges();   // a double-click on the picker's DONE does not go on to press BACK
@@ -984,9 +1001,24 @@ public partial class GameUI : MonoBehaviour
         float w = 1240f, h = 820f, x = (width - w) / 2f, y = (RefHeight - h) / 2f;
         Panel(new Rect(x, y, w, h));
         Label(new Rect(x, y + 15f, w, 60f), "INVENTORY", 48, Gold, TextAnchor.MiddleCenter);
-        if (Button(new Rect(x + 30f, y + 22f, 180f, 50f), "CASES", true, true, 22)) OpenCases();
+        if (Button(new Rect(x + 30f, y + 22f, 124f, 50f), "CASES", true, true, 22)) OpenCases();
+        if (Button(new Rect(x + 164f, y + 22f, 124f, 50f), "GLOVE"))
+        {
+            OpenGloveInventory();
+            return;
+        }
+        if (Button(new Rect(x + 298f, y + 22f, 124f, 50f), "PEOPLE"))
+        {
+            OpenPeople();
+            return;
+        }
+        if (Button(new Rect(x + w - 348f, y + 22f, 166f, 50f), "ADVENT", false, true, 21))
+        {
+            OpenAdvent();
+            return;
+        }
         if (Accounts.IsOnline && Online.Tokens >= 0)
-            Label(new Rect(x + w - 330f, y + 26f, 300f, 34f), $"Tokens: {Online.Tokens}", 22, Pumpkin, TextAnchor.MiddleRight);
+            Label(new Rect(x + w - 176f, y + 30f, 150f, 34f), $"Tokens: {Online.Tokens}", 20, Pumpkin, TextAnchor.MiddleRight);
         Label(new Rect(x, y + 68f, w, 30f), "Pick a skin for each weapon. Hover to preview, click to equip. Your choice is saved.", 20, Dim, TextAnchor.MiddleCenter);
 
         // Weapon list on the left.
@@ -1027,12 +1059,15 @@ public partial class GameUI : MonoBehaviour
             bool locked = !WeaponSkins.CanUse(skin);
             bool gone = locked && skin.TokenPrice > 0 && skin.Retired;   // not sold any more, not (known to be) theirs
             bool forTokens = locked && skin.TokenPrice > 0 && !gone;      // sold for Tokens, not bought yet
+            bool fromCase = locked && skin.FromCase != null;               // only out of a case (the Ice M4A1)
             if (locked && Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition))
             {
                 Event.current.Use();
                 // One not sold any more has nothing to buy. Who bought it before has it only once logged in online
                 // (until then this game cannot know it is theirs), so a player who is not is offered the log-in.
-                if (gone)
+                if (skin.AdventReward) OpenAdvent();
+                else if (fromCase) OpenCasesOrLogIn();
+                else if (gone)
                 {
                     if (!Accounts.IsOnline) OpenAccount("No longer sold. If you bought it, log in online to use it.", online: true);
                 }
@@ -1046,7 +1081,8 @@ public partial class GameUI : MonoBehaviour
                 return;
             }
             // Logged in online but the account's skins not known yet: no "No longer sold" on what may be theirs.
-            string under = isEquipped ? "EQUIPPED" : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens"
+            string under = isEquipped ? "EQUIPPED" : locked && skin.AdventReward ? "Advent reward" : fromCase ? "Ice case"
+                         : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens"
                          : gone && !(Accounts.IsOnline && Online.Tokens < 0) ? "No longer sold" : null;
             string text = under != null ? $"{skin.Name}\n{under}" : skin.Name;
             bool pressed = Button(row, skin.Exclusive ? "" : text, isEquipped, !locked, textSize);
@@ -1086,6 +1122,10 @@ public partial class GameUI : MonoBehaviour
     void CloseInventory()
     {
         inventoryOpen = false;
+        peopleOpen = false;
+        adventOpen = false;
+        glovesOpen = false;
+        previewGlove = null;
         previewSkin = null;
         stickerSlot = -1;
         preview.Hide();
@@ -1180,7 +1220,7 @@ public partial class GameUI : MonoBehaviour
 
     /// <summary>
     /// Log in or sign up (asked at every start): a nickname no other account on this computer has, and a
-    /// password. With an account come the Halloween map, the RPG's Web skin and Extreme bots, and the skins
+    /// password. With an account come Extreme bots, and the skins
     /// equipped are kept with it; "Play as guest" goes on without one.
     /// </summary>
     void DrawAccount()
@@ -1291,8 +1331,8 @@ public partial class GameUI : MonoBehaviour
         }
         cy += 66f;
         Label(new Rect(x + 30f, cy, w - 60f, 80f), accountOnline
-              ? "An online account works on every computer and phone: online rooms, friends over the internet,\nand your skins and settings kept on the server. Plus the Halloween map and Extreme bots."
-              : "With an account: the Halloween map and Extreme bots,\nand the skins you equip are kept with your account on this computer.",
+              ? "An online account works on every computer and phone: online rooms, friends over the internet,\nand your skins and settings kept on the server. Plus Extreme bots."
+              : "With an account: Extreme bots,\nand the skins you equip are kept with your account on this computer.",
               17, Dim, TextAnchor.UpperCenter);
     }
 
@@ -1570,8 +1610,9 @@ public partial class GameUI : MonoBehaviour
         // iPhones and iPads close apps from the app switcher, not from inside the app.
         if (Application.platform != RuntimePlatform.IPhonePlayer && !WebLink.Available && Button(new Rect(x + 40f, y, w - 80f, 56f), "QUIT GAME")) gm.QuitGame();
         y += 70f;
-        // The console without a keyboard's ` key (phones), last, inside the panel: admins, or everyone while cheats are for everyone.
-        if (Cheats.Allowed(gm) && Button(new Rect(x + 40f, y, w - 80f, 56f), "CONSOLE"))
+        // The console without a keyboard's ` key (phones), last, inside the panel: for everyone but in the tutorial, since
+        // "/freecam" is everyone's (and a player flying must always be able to come back); "/cheats on" still asks for an admin.
+        if (gm.Tutorial == null && Button(new Rect(x + 40f, y, w - 80f, 56f), "CONSOLE"))
         {
             gm.SetPaused(false);
             gm.ConsoleOpen = true;
@@ -1717,10 +1758,12 @@ public partial class GameUI : MonoBehaviour
         DrawVoice();
 
         var player = gm.Player;
+        if (FreeCam.On)   // flying: no crosshair, and how to come back
+            Label(new Rect(0f, 116f, width, 32f), "FREECAM: type /freecam in the console to go back", 20, Gold, TextAnchor.MiddleCenter);
         if (player != null && player.Self.IsAlive)
         {
             if (player.IsScoped) DrawScope(player.Self.Current?.Data == WeaponData.Svd);
-            else DrawCrosshair(player);
+            else if (!FreeCam.On) DrawCrosshair(player);
             DrawHitMarker();
             DrawVitals(player.Self);
             DrawAmmo(player.Self);

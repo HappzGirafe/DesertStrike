@@ -84,7 +84,7 @@ public static class MapCatalog
         new Entry { Id = "village", Name = "Village", Description = "a village with a church, a market and a barn", Lighting = Day },
         new Entry
         {
-            Id = "halloween", Name = "Halloween", Description = "a haunted village at night, with pumpkins and graves", AccountOnly = true,
+            Id = "halloween", Name = "Halloween", Description = "a haunted village at night, with pumpkins and graves", AccountOnly = true, Hidden = true,
             Lighting = new MapLighting
             {
                 // Night: moonlight, a dark purple-blue sky with stars, and glow from lit windows and pumpkins.

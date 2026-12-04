@@ -1,9 +1,9 @@
 # Low Strike
 
 A small Counter-Strike-style shooter made in Unity 6.3 (built-in render pipeline, no extra packages or assets).
-Terrorists vs SWAT, round-based, with a buy menu and bots, on four maps: **de_dune**, a desert map with a Dust-2-style
+Terrorists vs SWAT, round-based, with a buy menu and bots. The maps include **de_dune**, a desert map with a Dust-2-style
 layout (outside long, long doors, long A, catwalk/short A, mid doors, upper and lower tunnels to B), and three maps
-made in Blender: **Village**, **Halloween** (a haunted village at night) and **Industrial** (crane, containers, warehouse).
+made in Blender, including **Village** and **Industrial** (crane, containers, warehouse). The Advent build hides Halloween from map selection.
 
 **Website: [happzgirafe.github.io/DesertStrike](https://happzgirafe.github.io/DesertStrike/)** (in English,
 Ukrainian, German, French, Italian and Spanish). Its pages are built from
@@ -70,7 +70,7 @@ keeps both sites open (bigger teams always have the whole map).
 
 At every start the game asks you to **log in or sign up** (or to play as a guest). An account is a nickname that no
 other account on the computer has (3 to 16 letters, digits, `_` or `-`; bots' names are taken) and a password
-(at least 4 characters). With an account you can play the **Halloween** map and play against **Extreme** bots; as a
+(at least 4 characters). With an account you can play against **Extreme** bots; as a
 guest these show a padlock. The skins you equip are kept with your account, and a new
 account starts with the skins you had as a guest.
 
@@ -113,13 +113,46 @@ since 1.22.5 (the server checks that the match could have happened). They buy th
 | AWP: AWP_1skin (the triangles) | 100 |
 | Every weapon: Neon Cyan, Neon Pink, Neon Green, Neon Yellow | 90 each, the knife's 100 |
 | Every weapon: Gold, Pink Scribble | 75 each, the knife's 100 |
+| Pump Shotgun: Candy Cane Shotgun | 1500, or the December 24 Advent reward |
+| Sticker letters A–Z | 10 per letter unlock |
+| The Ice case: a character, the M4A1 Ice skin, the Ice gloves or Tokens (see below) | 700 per opening |
 
-**CASES** in the main menu open a random skin you have not got yet (the dearer a skin, the rarer it is):
+In **Inventory > People**, select **Terrorist Skin** or **SWAT Skin** to choose a character for that team. Since
+1.22.7 the characters (Santa Claus, Christmas Elf, Grinch and the Ice Mummy) are not sold: they come out of the **Ice
+case**, and each unlocks both teams on your account. Whoever bought one before (3000 Tokens) keeps it. A character you
+have not got says "Ice case", and its button opens the cases. **Inventory > GLOVE** chooses your first-person gloves:
+the default ones, or the **Ice** gloves, which also come out of the Ice case only (until then they show a padlock).
+
+Open **Inventory > Advent** to collect **10–30 Tokens** from each door. The server unlocks doors on their UTC dates
+from December 1 to 24. Open them in order. Earlier doors remain available through the end of December. Door 12 unlocks
+the **Candy Cane** wrap for all weapons and the knife. Door 24 grants the **Candy Cane Shotgun**.
+
+**CASES** in the main menu (and in the inventory) are opened with Tokens. The skin cases give a random skin you have
+not got yet (the dearer a skin, the rarer it is):
 
 | Case | Price | What can come out |
 | --- | --- | --- |
 | Neon case | 85 | any neon wrap (all 56) |
 | Old case | 120 | AWPOLD, karambit, nogektestskin, digle, and every Gold and Pink Scribble skin |
+
+The **Ice case** (since 1.22.7, a blue ice chest) costs **700 Tokens**; its card shows its chances, and each opening
+gives one of these:
+
+| Prize | Chance |
+| --- | --- |
+| Ice Mummy (a character) | 1% |
+| One of Grinch, Santa Claus and Christmas Elf (never two) | 10% in all, 3⅓% each |
+| M4A1: Ice | 20% |
+| Ice gloves | 15% |
+| Tokens: 100, 250, 500 or 1000 | 30%, 15%, 7% and 2% (54% in all) |
+
+A prize you have already becomes Tokens: the server rolls again among the four Token prizes (30 : 15 : 7 : 2), and the
+strip stops on what the case rolled, with "You already have ..." under the Tokens. The case never runs out, since
+Tokens can always come. Its strip of prizes rolls by the same chances, and the colour of a prize is its rarity: gold
+for the 1% Ice Mummy, violet under 5%, blue for the rest, grey for Tokens. The characters, the M4A1 Ice skin and the
+Ice gloves are not sold (`NOT_SOLD` in `online-server/tokens.py`; an admin can still give them). Games before 1.22.7
+neither list nor open the Ice case. The case's picture is `Assets/Resources/Cases/IceCase.png`; without it the game
+draws a case, like the others'.
 
 The Halloween skins (AK-47 and M4A1 Halloween 150, Knife: Classic Halloween 500, RPG: Web 400) are **not sold any
 more** since 1.22.6 (the Halloween case went in 1.22.5). Whoever bought one keeps it, and an admin can still give them;
@@ -130,7 +163,10 @@ the inventory shows them to everyone else with a padlock and "No longer sold" in
 A skin bought is yours for good, on every computer and phone you log in on. Until then it shows its price and a
 padlock. A skin is sold for tokens when its `skin.json` has `"tokens": <price>` (the price shown until the server's is
 known); what it really costs is set by `SHOP` in `online-server/tokens.py`, which must list it too. To stop selling a
-skin (its owners keep it), give it `"retired": true` in its `skin.json` and add it to `NOT_SOLD` in `tokens.py`.
+skin (its owners keep it), give it `"retired": true` in its `skin.json` and add it to `NOT_SOLD` in `tokens.py`. A skin
+that only comes out of a case has `"fromCase": "<case id>"` instead (the M4A1 Ice skin:
+`{ "name": "Ice", "fromCase": "ice", "exclusive": true }`) and is in `SHOP` and `NOT_SOLD` too: the inventory shows it
+with a padlock and "Ice case", clicking it opens the cases, and bots never carry it.
 
 ### Admin panel
 
@@ -140,8 +176,15 @@ Halloween skins. **GIVE** / **TAKE AWAY** gives or takes the amount typed (or **
 each skin can be given or taken back. The right side lists what admins did lately. The server decides who is an admin
 (`ADMIN_NICKS` in its `.env`), checks every request, and logs everything done in the panel.
 
-**Console and cheats (admins):** in a match, **`** (the key left of 1; on a phone **CONSOLE** in the pause menu) opens
-the console. **/cheats on** turns the cheats on and shows their switches: **AIMBOT** (the view locks onto the head of
+**Freecam (everyone):** in a match (not the tutorial), **`** (the key left of 1; on a phone **CONSOLE** in the pause
+menu, there for everyone) opens the console; **/freecam** and Enter let the camera fly on its own while your player
+stays where they stood: WASD (or the stick) flies where you look, Space (JUMP) up, Ctrl or C (C in the browser; CROUCH
+held on a phone) down, Shift slowly; it goes through walls. **/freecam** again (or **/freecam off**) brings the view
+back. Against bots it flies anywhere; in LAN games and online rooms it stays within 10 m sideways, 10 m up and 1.5 m
+down of the player's eyes (where it started, once they are dead). `-ds-freecam-test` flies it with pretend controls and
+logs how far it got.
+
+**Console and cheats (admins):** the same console: **/cheats on** turns the cheats on and shows their switches: **AIMBOT** (the view locks onto the head of
 the nearest enemy in sight), **FLY** (no gravity; Space or JUMP up, Ctrl or CROUCH down), **NO CLIP** (flying
 through walls, floors and roofs), **WALL HACK** (a box, name, health and distance round every enemy, through walls),
 **ALL WEAPONS** (every gun, free: the mouse wheel or the phone's weapon button goes through all of them, 1 or 2 again
@@ -412,16 +455,11 @@ Each gun keeps its own skin: a gun picked up from the ground looks the way it di
 
 ### Stickers
 
-The **STICKERS** row under the inventory's 3D preview puts up to 4 stickers on a gun: the letters A to Z (lilac, with
-a rough dark edge), in 4 fixed places in a row along the gun's left side, the side you see in first person, so 4
-letters read as a word. Click a place (place 1, on the left, is the one nearest the muzzle) and pick a letter: the
-picker shows the gun close up and tries a letter on as you point at it; a letter put on an empty place moves it on
-to the next place if that one is empty too, so a word is spelled in one go, while changing a letter stays on that
-place and never overwrites the next one; REMOVE takes a letter off, DONE goes back. Pointing at the row turns the
-preview to the stickers' side and moves in on them. Stickers are free, for guests too, and stay on when you change
-the skin; knives have none (as in CS). They are saved on this computer like the guest's skins: the guest's, and each
-account's own (a new account starts with the guest's). A gun on the ground lies with its stickers up, and whoever
-picks it up gets it with its stickers.
+The **STICKERS** row under the inventory's 3D preview puts up to 4 letters on a gun. Open a slot and click a letter
+to equip it. Each new letter costs **10 Tokens** to unlock on the online account and can be reused. Existing stickers
+keep their positions. Drag on the preview to move the selected sticker. Use **TURN** and **TILT** to reach other sides,
+and **SIZE** to resize it. **RESET PLACEMENT** returns it to its original slot. Placements stay with the gun across
+skins and are saved locally per account. Whoever picks up a dropped gun gets it with its stickers.
 
 Other players see your stickers in LAN games. With a game from before stickers (1.22) everything plays as before;
 only the stickers do not show. Online rooms show other players' stickers once their game server runs this version;

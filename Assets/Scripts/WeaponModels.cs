@@ -58,6 +58,7 @@ public static class WeaponModels
         var prefab = WeaponSkins.LoadModel(weapon, skin);
         if (prefab == null) return false;
         string modelPath = WeaponSkins.ModelPath(weapon, skin);
+        bool seasonal = modelPath == SeasonalSkins.ShotgunModel;
 
         // Parts are named by Tools/export_gun_fbx.py: Main (also Slide, Blade), Grip, and Detail (anything else).
         // Each part gets the skin's material, else its own look from Blender (parts.json), else a plain metal colour.
@@ -87,7 +88,7 @@ public static class WeaponModels
                 part = SkinPart.Detail;
                 unskinned = DarkMetal;
             }
-            filter.GetComponent<Renderer>().sharedMaterial = WeaponSkins.MaterialFor(skin, part)
+            if (!seasonal) filter.GetComponent<Renderer>().sharedMaterial = WeaponSkins.MaterialFor(skin, part)
                                                              ?? WeaponSkins.OwnLook(modelPath, filter.name)
                                                              ?? Effects.Mat(unskinned);
             all.Add(filter);
@@ -97,7 +98,7 @@ public static class WeaponModels
         // Turn the model so the main part points along +Z, whatever axes it was exported with:
         // away from the grip, with the grip underneath (pistol) or the blade's wide side vertical (knife).
         Bounds main = LocalBounds(root, mains);
-        if (grips.Count > 0)
+        if (!seasonal && grips.Count > 0)
         {
             Bounds grip = LocalBounds(root, grips);
             int axis = LongestAxis(main.size);
@@ -124,7 +125,7 @@ public static class WeaponModels
             model.localRotation = Quaternion.Inverse(Quaternion.LookRotation(forward, up)) * model.localRotation;
             main = LocalBounds(root, mains);
         }
-        else
+        else if (!seasonal)
         {
             // No grip (e.g. a rifle): keep Blender's up, and the barrel is the side the model sticks out furthest.
             Bounds overall = LocalBounds(root, all);

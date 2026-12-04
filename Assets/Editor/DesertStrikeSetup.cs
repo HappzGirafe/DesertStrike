@@ -67,6 +67,14 @@ public static class DesertStrikeSetup
     [MenuItem("Low Strike/Build Windows Game")]
     public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, "Builds/Windows/LowStrike.exe");
 
+    const string HandsBetaFolder = "Builds/Beta 1.22.6 With Hands";
+
+    [MenuItem("Low Strike/Build Windows Hands Beta")]
+    public static void BuildWindowsWithHands() => Build(BuildTarget.StandaloneWindows64, "Logs/WindowsWithHands/LowStrike.exe");
+
+    [MenuItem("Low Strike/Build Windows Advent Beta")]
+    public static void BuildWindowsAdvent() => Build(BuildTarget.StandaloneWindows64, "Logs/WindowsAdvent/LowStrike.exe");
+
     /// <summary>The demo for Windows (see <see cref="Edition"/>): Builds/WindowsDemo, made into one file by
     /// Tools/build_launcher.ps1 -Demo.</summary>
     [MenuItem("Low Strike/Build Windows Demo")]
@@ -131,12 +139,19 @@ public static class DesertStrikeSetup
     [MenuItem("Low Strike/Build Android Game")]
     public static void BuildAndroid() => AndroidBuild(demo: false);
 
+    [MenuItem("Low Strike/Build Android Hands Beta")]
+    public static void BuildAndroidWithHands()
+    {
+        Directory.CreateDirectory(HandsBetaFolder);
+        AndroidBuild(demo: false, outputPath: HandsBetaFolder + "/LowStrike-1.22.6-beta-With-Hands-Android.apk");
+    }
+
     /// <summary>The demo for Android (see <see cref="Edition"/>): its own app ("Low Strike Demo", <see cref="DemoBundleId"/>),
     /// so it installs next to the game.</summary>
     [MenuItem("Low Strike/Build Android Demo")]
     public static void BuildAndroidDemo() => AndroidBuild(demo: true);
 
-    static void AndroidBuild(bool demo)
+    static void AndroidBuild(bool demo, string outputPath = null)
     {
         SetMobileSettings();
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, BundleId);   // the demo's is set by Build, for its build only
@@ -155,7 +170,8 @@ public static class DesertStrikeSetup
         var probe = AssetImporter.GetAtPath("Assets/Resources/Skins/AK-47/Pink Scribble/grip.png") as TextureImporter;
         Debug.Log($"[DesertStrike] Android pictures: {string.Join(", ", PlayerSettings.Android.textureCompressionFormats)}, " +
                   $"subtarget {EditorUserBuildSettings.androidBuildSubtarget}, a skin picture as {probe?.GetAutomaticFormat("Android")}");
-        Build(BuildTarget.Android, demo ? "Builds/AndroidDemo/LowStrike-Demo-Android.apk" : "Builds/Android/LowStrike-Android.apk", demo: demo);
+        outputPath ??= demo ? "Builds/AndroidDemo/LowStrike-Demo-Android.apk" : "Builds/Android/LowStrike-Android.apk";
+        Build(BuildTarget.Android, outputPath, demo: demo);
     }
 
     /// <summary>
@@ -178,8 +194,8 @@ public static class DesertStrikeSetup
     // The game's version (Application.version): shown by the systems, and online rooms need the server's release
     // (a fix like 1.21.1 plays with a 1.21 server). Phones only install a higher code over an older one: major * 10000
     // + minor * 100 + fix since the 1.20.1 beta (1.20 was 120, the beta 12001, 1.21 is 12100).
-    const string GameVersion = "1.22.6";
-    const int MobileVersionCode = 12206;
+    const string GameVersion = "1.22.7";
+    const int MobileVersionCode = 12207;
 
     // Phones: always landscape (either way round).
     static void SetMobileSettings()

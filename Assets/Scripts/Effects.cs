@@ -117,12 +117,9 @@ public static class Effects
         }
     }
 
-    /// <summary>A copy of the primitive's mesh whose UVs all point at <paramref name="color"/> in the palette.</summary>
-    public static Mesh PaletteMesh(PrimitiveType type, Color color)
+    /// <summary>Reserve one pixel of the shared material for this colour.</summary>
+    public static Vector2 PaletteUV(Color color)
     {
-        var key = (type, color);
-        if (paletteMeshes.TryGetValue(key, out var mesh)) return mesh;
-
         var material = PaletteMaterial;
         if (!paletteSlots.TryGetValue(color, out var uv))
         {
@@ -134,6 +131,15 @@ public static class Effects
             uv = new Vector2((x + 0.5f) / PaletteSize, (y + 0.5f) / PaletteSize);
             paletteSlots[color] = uv;
         }
+        return uv;
+    }
+
+    /// <summary>A copy of the primitive's mesh whose UVs all point at <paramref name="color"/> in the palette.</summary>
+    public static Mesh PaletteMesh(PrimitiveType type, Color color)
+    {
+        var key = (type, color);
+        if (paletteMeshes.TryGetValue(key, out var mesh)) return mesh;
+        var uv = PaletteUV(color);
 
         if (!primitiveMeshes.TryGetValue(type, out var source))
         {

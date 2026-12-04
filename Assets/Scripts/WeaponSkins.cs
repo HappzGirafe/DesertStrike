@@ -24,6 +24,8 @@ public class SkinInfo
     public int tokens;                // its price in Tokens (online-server/tokens.py has the real one); 0: free
     public bool retired;              // true: not sold any more (a past event's skin; online-server/tokens.py NOT_SOLD):
                                       // who bought it keeps it, nobody else can get it (an admin still can give it)
+    public string fromCase;           // a case's id ("ice"): the skin only comes out of that case (never sold; tokens.py
+                                      // NOT_SOLD), so only an online account that has it can use it
 }
 
 /// <summary>One skin folder, as listed in Skins/index.json (written by the editor, see SkinIndexBuilder).</summary>
@@ -121,8 +123,10 @@ public class WeaponSkin
     public bool Locked;                                    // only with an account (skin.json "locked": true)
     public bool Exclusive;                                 // marked EXCLUSIVE in the inventory (skin.json "exclusive")
     public int TokenPrice;                                 // bought with Tokens (skin.json "tokens"); 0: free
+    public bool AdventReward;                              // granted by an Advent door, not sold
     public bool Retired;                                   // not sold any more (skin.json "retired"); owners keep it
-    public string Folder;                                 // Resources path of the skin folder ("Skins/AK-47/Jungle")
+    public string FromCase;                                // only out of this case (skin.json "fromCase"), or null
+    public string Folder;                                // Resources path of the skin folder ("Skins/AK-47/Jungle")
 
     // A skin another player's game sent (see SkinPack): its pictures and models, made at runtime. It only shows on
     // their guns; it is not in this game's skin menu.
@@ -184,10 +188,11 @@ public static class WeaponSkins
         return skin != null && CanUse(skin) ? skin : DefaultFor(weapon);
     }
 
-    /// <summary>False for a skin that needs an account while nobody is logged in, or one sold for Tokens
-    /// that the online account has not bought.</summary>
+    /// <summary>False for a skin that needs an account while nobody is logged in, or one sold for Tokens, given by an
+    /// Advent door or won from a case that the online account has not got.</summary>
     public static bool CanUse(WeaponSkin skin) =>
-        skin == null || ((!skin.Locked || Accounts.LoggedIn) && (skin.TokenPrice <= 0 || (Bought != null && Bought(skin))));
+        skin == null || ((!skin.Locked || Accounts.LoggedIn) &&
+                        (skin.TokenPrice <= 0 && !skin.AdventReward && skin.FromCase == null || Bought != null && Bought(skin)));
 
     /// <summary>Whether the online account has bought a skin sold for Tokens (set by OnlineClient).</summary>
     public static Func<WeaponSkin, bool> Bought;
@@ -381,10 +386,10 @@ public static class WeaponSkins
     }
 
     /// <summary>A skin chosen by <paramref name="seed"/>, so a bot keeps the same look all match (never one that
-    /// needs an account).</summary>
+    /// needs an account, nor an Advent door's or a case's own).</summary>
     public static WeaponSkin Pick(WeaponData weapon, int seed)
     {
-        var skins = For(weapon).FindAll(s => !s.Locked);
+        var skins = For(weapon).FindAll(s => !s.Locked && !s.AdventReward && s.FromCase == null);
         return skins.Count > 0 ? skins[seed % skins.Count] : null;
     }
 
@@ -403,6 +408,7 @@ public static class WeaponSkins
     {
         string path = ModelPath(weapon, skin);
         if (path == null) return null;
+        if (path == SeasonalSkins.ShotgunModel) return SeasonalSkins.LoadShotgun();
         if (!models.TryGetValue(path, out var model))
         {
             model = Resources.Load<GameObject>(path);
@@ -419,7 +425,8 @@ public static class WeaponSkins
         if (!materials.TryGetValue(key, out var material))
         {
             string texturePath = skin.Textures[(int)part];
-            var texture = texturePath != null ? Resources.Load<Texture2D>(texturePath) : null;
+            var texture = texturePath == null ? null : texturePath.StartsWith("Seasonal/", StringComparison.Ordinal)
+                ? SeasonalSkins.Texture(texturePath) : Resources.Load<Texture2D>(texturePath);
             Color? color = skin.Colors[(int)part];
             material = texture == null && color == null
                 ? null
@@ -486,6 +493,7 @@ public static class WeaponSkins
             skin.Exclusive = info.exclusive;
             skin.TokenPrice = info.tokens;
             skin.Retired = info.retired;
+            skin.FromCase = string.IsNullOrEmpty(info.fromCase) ? null : info.fromCase;
             if (entry.hasProjectile) skin.Projectile = entry.folder + "/projectile";
             if (info.projectileRotation != null && info.projectileRotation.Length == 3)
                 skin.ProjectileRotation = new Vector3(info.projectileRotation[0], info.projectileRotation[1], info.projectileRotation[2]);
@@ -502,6 +510,7 @@ public static class WeaponSkins
             if (!byWeapon.TryGetValue(entry.weapon, out var list)) byWeapon[entry.weapon] = list = new List<WeaponSkin>();
             list.Add(skin);
         }
+        if (!Edition.Demo) SeasonalSkins.AddTo(byWeapon);
     }
 
     public static Color? ParseColor(string html) =>

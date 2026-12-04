@@ -61,6 +61,7 @@ public class Combatant : MonoBehaviour
     public int NetId;
     public int SpawnCount;         // goes up on every respawn, so network copies can tell
     public int SkinSeed;           // picks the skins bots carry
+    public string CharacterSkin { get; private set; } = CharacterSkins.DefaultId;
     public Dictionary<string, string> SkinChoices;   // weapon id -> skin id, for people
     public Dictionary<string, string> StickerChoices;   // weapon id -> stickers ("AB_C"), for people (WeaponStickers)
     public int Health;
@@ -95,6 +96,14 @@ public class Combatant : MonoBehaviour
     public event Action WeaponChanged;
     public event Action<Combatant, int> Damaged;
     public event Action<Combatant> Died;
+
+    // A returning player can inherit a stand-in's existing body. Setup reads this choice for new bodies.
+    public void ChooseCharacterSkin(string name)
+    {
+        if (CharacterSkin == name) return;
+        CharacterSkin = CharacterSkins.IsKnown(name) ? name : CharacterSkins.DefaultId;
+        if (TryGetComponent<CharacterBody>(out var body)) body.SetCharacterSkin(CharacterSkin);
+    }
 
     WeaponInstance previous;
     float nextFireTime;

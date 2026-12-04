@@ -74,6 +74,10 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
     Key[] spin;                       // playing, or null
     float time, angle, lift, startAngle, startLift;
 
+    internal Vector3 RingAtRest => centre;
+    internal Vector3 FingerPosition => RingAtRest + Raise * lift;
+    internal float FingerLift => lift;
+
     /// <summary>Finds the model under <paramref name="root"/> (WeaponModels.Build's) and measures its ring.</summary>
     public void Setup(Transform root)
     {

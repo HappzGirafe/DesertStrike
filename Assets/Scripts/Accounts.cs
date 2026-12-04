@@ -9,7 +9,7 @@ using UnityEngine;
 /// Player accounts, kept on this computer in accounts.json in the game's data folder (which updates leave alone):
 /// each has a nickname no other account here has, a password (only a salted PBKDF2 hash of it is stored), and
 /// the skins equipped with it, its friends (see <see cref="Friends"/>) and whether its online status is hidden. Logged
-/// in, a player can choose the Halloween map, the RPG's Web skin and Extreme bots. The game asks to log in or sign up
+/// in, a player can choose Extreme bots. The game asks to log in or sign up
 /// at every start; playing as a guest stays possible.
 ///
 /// An online account (see <see cref="OnlineClient"/>) is checked by the online server, which also keeps its skins and

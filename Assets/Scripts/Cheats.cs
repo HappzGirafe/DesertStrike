@@ -88,7 +88,13 @@ public static class Cheats
             case "":
                 return null;
             case "/help":
-                return "Commands: /cheats on, /cheats off; admins also /cheats everyone on, /cheats everyone off";
+                return "Commands: /freecam (everyone), /cheats on, /cheats off; admins also /cheats everyone on, /cheats everyone off";
+            case "/freecam":   // everyone's, not a cheat: the camera flies (FreeCam)
+                return FreeCam.Command(gm, null);
+            case "/freecam on":
+                return FreeCam.Command(gm, true);
+            case "/freecam off":
+                return FreeCam.Command(gm, false);
             case "/cheats everyone on":
                 return SetForEveryone(gm, true);
             case "/cheats everyone off":

@@ -48,6 +48,13 @@ public class WeaponData
     public bool IsMelee => Slot == WeaponSlot.Knife;
     public bool AvailableTo(Team team) => TeamOnly == null || TeamOnly == team;
 
+    public float MovingSpreadMultiplier(float speed, bool crouching, bool scoped)
+    {
+        if (speed <= 0.1f) return 1f;
+        float runSpeed = MoveSpeed * (scoped ? 0.55f : 1f);
+        return crouching || speed <= runSpeed * 0.58f ? 1.05f : 1.15f;
+    }
+
     public static readonly WeaponData Knife = new WeaponData
     {
         Id = "knife", Name = "Knife", Slot = WeaponSlot.Knife, Damage = 55, FireInterval = 0.5f,

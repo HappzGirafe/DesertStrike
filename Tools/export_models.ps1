@@ -34,7 +34,10 @@ $models = @(
     @("ak47hellovin.blend", "Assets/Resources/Skins/AK-47/Halloween/model.fbx", "--roles", "Main=Cube.003,Cube.004;Grip=Cube.001,Cube.005", "--copy-textures", "--stand-ins"),
     @("M4A1hellovin.blend", "Assets/Resources/Skins/M4A1/Halloween/model.fbx", "--roles", "Main=Cube.002,Cube.001;Grip=Cube.008,Cube.006", "--copy-textures", "--stand-ins"),
     @("klasiknogen.blend", "Assets/Resources/Models/Knife/model.fbx", "--roles", "Blade=Cube.001;Grip=Cube.002", "--copy-textures", "--stand-ins"),
-    @("hellovinklasiknogen.blend", "Assets/Resources/Skins/Knife/Classic Halloween/model.fbx", "--roles", "Blade=Cube.001;Grip=Cube.002", "--copy-textures", "--stand-ins")
+    @("hellovinklasiknogen.blend", "Assets/Resources/Skins/Knife/Classic Halloween/model.fbx", "--roles", "Blade=Cube.001;Grip=Cube.002", "--copy-textures", "--stand-ins"),
+    # The Ice M4A1 (since 1.22.7, from the Ice case): the M4A1's own parts in ice plus a crown of ice, so it keeps
+    # the M4A1's roles and wears its own colours and ice texture
+    @("M4A1_Ice.blend", "Assets/Resources/Skins/M4A1/Ice/model.fbx", "--roles", "Main=Cube.002,Cube.001;Grip=Cube.006,Cube.008", "--copy-textures")
 )
 foreach ($model in $models) {
     $blend = Join-Path $project "Art\Blender\$($model[0])"

@@ -33,8 +33,8 @@ public class BotController : MonoBehaviour, ICombatantController
     int routeIndex;
     float waypointDeadline;
     Vector3 holdLook;
-    float holdDuration;
-    float holdUntil;
+    float holdUntil = -1f;
+    Vector3? bombGuardPost;
     float startMovingAt;
     bool hunting;
     string goingFor;   // a Terrorist's site this round ("A" or "B"): the bomb goes there
@@ -191,7 +191,8 @@ public class BotController : MonoBehaviour, ICombatantController
         enemySeenAt = -99f;
         upgrade = null;
         gunHuntOn = false;
-        holdLeftAfterHunt = -1f;
+        holdUntil = -1f;
+        bombGuardPost = null;
         failedGuns.Clear();
         alertUntil = -1f;
         preAim = null;
@@ -205,7 +206,7 @@ public class BotController : MonoBehaviour, ICombatantController
         Halt();
     }
 
-    public void Plan(List<Vector3> waypoints, Vector3 lookAt, float holdSeconds, float startTime)
+    void Plan(List<Vector3> waypoints, Vector3 lookAt, float startTime)
     {
         route.Clear();
         routeTimes.Clear();
@@ -216,7 +217,7 @@ public class BotController : MonoBehaviour, ICombatantController
         routeIndex = 0;
         waypointDeadline = startTime + 30f;
         holdLook = lookAt;
-        holdDuration = holdSeconds;
+        holdUntil = -1f;
         startMovingAt = startTime;
         hunting = false;
     }
@@ -242,7 +243,7 @@ public class BotController : MonoBehaviour, ICombatantController
         waypointDeadline = startMovingAt + 30f;
         Vector3 end = path.Point(path.Count - 1);
         holdLook = end + new Vector3(path.lookX, 0f, path.lookZ) * 12f;
-        holdDuration = Mathf.Clamp(path.hold, 4f, 40f);
+        holdUntil = -1f;
         holdCrouched = path.crouch;
         hunting = false;
     }
@@ -307,7 +308,7 @@ public class BotController : MonoBehaviour, ICombatantController
         if (Self.Team == Team.Terrorists)
         {
             bool towardsA = goingFor != null ? goingFor == "A" : map.ClosedSite == "B" || (map.ClosedSite == null && Random.value < 0.5f);
-            Plan(new List<Vector3> { map.SitePoint(towardsA) }, map.TerroristWatch(towardsA), Random.Range(6f, 14f), Mathf.Max(Time.time, roundLive));
+            Plan(new List<Vector3> { map.SitePoint(towardsA) }, map.TerroristWatch(towardsA), Mathf.Max(Time.time, roundLive));
             return;
         }
         var posts = map.SwatPosts().FindAll(p => p.Route.Count > 0 && !map.InClosedSite(p.Route[p.Route.Count - 1]));
@@ -319,7 +320,7 @@ public class BotController : MonoBehaviour, ICombatantController
         var post = posts[0];
         foreach (var p in posts)
             if (FlatDistance(transform.position, p.Route[p.Route.Count - 1]) < FlatDistance(transform.position, post.Route[post.Route.Count - 1])) post = p;
-        Plan(new List<Vector3> { post.Route[post.Route.Count - 1] }, post.LookAt, Random.Range(35f, 60f), Mathf.Max(Time.time, roundLive));
+        Plan(new List<Vector3> { post.Route[post.Route.Count - 1] }, post.LookAt, Mathf.Max(Time.time, roundLive));
     }
 
     /// <summary>Spends money like a simple CS bot: rifle if affordable, otherwise SMG or pistol, then armor.</summary>
@@ -439,7 +440,7 @@ public class BotController : MonoBehaviour, ICombatantController
             var routes = towardsA ? routesA : routesB;
             // Small matches: no waypoint on the closed side (its walls are in the way).
             var route = routes[i % routes.Count].FindAll(p => !map.InClosedSite(p));
-            terrorists[i].Plan(route, map.TerroristWatch(towardsA), Random.Range(6f, 14f), startTime + Random.Range(0f, 2f));
+            terrorists[i].Plan(route, map.TerroristWatch(towardsA), startTime + Random.Range(0f, 2f));
         }
         if (terrorists.Count > 0)
             Debug.Log(target != null ? $"[Bots] This round the Terrorists go for site {target}" : "[Bots] This round the Terrorists do not plant");
@@ -465,12 +466,12 @@ public class BotController : MonoBehaviour, ICombatantController
             if (knowledge != null && Random.value < 0.35f
                 && knowledge.FavouredSpot(Team.Swat, swat[i].transform.position, out var spot) && !map.InClosedSite(spot.Position))
             {
-                swat[i].Plan(new List<Vector3> { spot.Position }, spot.Position + spot.Direction * 12f, Random.Range(35f, 60f),
+                swat[i].Plan(new List<Vector3> { spot.Position }, spot.Position + spot.Direction * 12f,
                              startTime + Random.Range(0f, 0.5f));
                 continue;
             }
             var post = posts[i % posts.Count];
-            swat[i].Plan(post.Route.FindAll(p => !map.InClosedSite(p)), post.LookAt, Random.Range(35f, 60f), startTime + Random.Range(0f, 0.5f));
+            swat[i].Plan(post.Route.FindAll(p => !map.InClosedSite(p)), post.LookAt, startTime + Random.Range(0f, 0.5f));
         }
         int copying = terrorists.FindAll(b => b.routeTimes.Count > 0).Count + swat.FindAll(b => b.routeTimes.Count > 0).Count;
         if (copying > 0) Debug.Log($"[Bots] This round {copying} bot(s) take a real player's way");
@@ -512,7 +513,6 @@ public class BotController : MonoBehaviour, ICombatantController
             {
                 // A bomb job takes over (often for the rest of the round): the gun hunt ends, without going back to a post.
                 gunHuntPost = null;
-                holdLeftAfterHunt = -1f;
                 EndGunHunt();
             }
             else if (!FetchWeapon() && !FetchBetterWeapon()) FollowRoute();
@@ -560,7 +560,6 @@ public class BotController : MonoBehaviour, ICombatantController
                         // Carrying the bomb now: it goes to plant, not back to the post it left for a gun.
                         route.RemoveAt(route.Count - 1);
                         postReAdded = false;
-                        holdLeftAfterHunt = -1f;
                     }
                     if (routeIndex < route.Count || Time.time < startMovingAt) return false;
                     MoveTo(gm.Map.SitePoint(goingFor != "B"));
@@ -576,14 +575,27 @@ public class BotController : MonoBehaviour, ICombatantController
                 return true;
 
             case BombState.Planted:
+                if (bombGuardPost.HasValue)
+                {
+                    if (FlatDistance(transform.position, bombGuardPost.Value) > 1.5f)
+                    {
+                        agent.updateRotation = true;
+                        MoveTo(bombGuardPost.Value);
+                        return true;
+                    }
+                    bombGuardPost = null;
+                }
                 // Guard: stay within a few metres of the bomb and watch around it.
                 if (FlatDistance(transform.position, bomb.Position) > 9f)
                 {
+                    holdUntil = -1f;
                     agent.updateRotation = true;
                     MoveTo(bomb.Position);
                     return true;
                 }
                 Halt();
+                if (QuietHoldFinished())
+                    bombGuardPost = GuardPosition(bomb.Position);
                 TurnTowards(transform.position + Quaternion.Euler(0f, Time.time * 25f + GetInstanceID(), 0f) * Vector3.forward, 120f);
                 return true;
         }
@@ -598,7 +610,7 @@ public class BotController : MonoBehaviour, ICombatantController
     float nextUpgradeLook, enemySeenAt = -99f;
     bool gunHuntOn;
     Vector3? gunHuntPost;              // the post it left for the gun (null: it was on its way, and carries on from there)
-    float gunHuntStart, gunHuntDeadline, huntTick, holdLeftAfterHunt = -1f;
+    float gunHuntStart, gunHuntDeadline, huntTick;
     bool postReAdded;                  // the last waypoint is the post it left for a gun (dropped if it gets the bomb)
     readonly HashSet<int> failedGuns = new HashSet<int>();   // guns it could not get this round: not tried again
 
@@ -663,7 +675,7 @@ public class BotController : MonoBehaviour, ICombatantController
         if (holding)
         {
             gunHuntPost = transform.position;
-            holdLeftAfterHunt = Mathf.Max(4f, holdUntil - Time.time);
+            holdUntil = -1f;
         }
     }
 
@@ -678,7 +690,7 @@ public class BotController : MonoBehaviour, ICombatantController
         {
             route.Add(post);   // back to its post, to hold it for the rest of its time (AdvanceWaypoint)
             postReAdded = true;
-            waitUntil = 0f;    // a copied player's wait there is over; the rest of the hold is in holdLeftAfterHunt
+            waitUntil = 0f;
             waypointDeadline = Time.time + 30f;
         }
     }
@@ -816,6 +828,8 @@ public class BotController : MonoBehaviour, ICombatantController
         bool wasVisible = targetVisible;
         targetVisible = best != null;
         if (best == null) return;
+        holdUntil = -1f;
+        bombGuardPost = null;
 
         // A new target (or one that was out of sight for a while) costs a reaction delay.
         if (best != target || (!wasVisible && Time.time - lastSeenTime > 1f))
@@ -960,7 +974,7 @@ public class BotController : MonoBehaviour, ICombatantController
         UpdatePreAim(holdLook - transform.position, 70f);
         if (preAim.HasValue) TurnTowards(preAim.Value, 160f, sweep * 0.3f);
         else TurnTowards(holdLook, 160f, sweep);
-        if (Time.time >= holdUntil) StartHunting();
+        if (QuietHoldFinished()) StartHunting();
     }
 
     void UpdatePreAim(Vector3 facing, float maxAngle)
@@ -980,9 +994,7 @@ public class BotController : MonoBehaviour, ICombatantController
         waypointDeadline = Mathf.Max(Time.time, waitUntil) + 30f;
         if (routeIndex >= route.Count)
         {
-            holdUntil = timed ? Mathf.Max(waitUntil, Time.time + 4f) : Time.time + holdDuration;
-            if (holdLeftAfterHunt >= 0f) holdUntil = Time.time + holdLeftAfterHunt;   // back at its post after a gun
-            holdLeftAfterHunt = -1f;
+            holdUntil = -1f;
             crouchHolding = holdCrouched ?? Random.value < 0.4f;   // some hold their angle crouched, as players do
         }
     }
@@ -1006,14 +1018,13 @@ public class BotController : MonoBehaviour, ICombatantController
                 });
             var gameMap = GameManager.Instance.Map;
             spots.RemoveAll(s => gameMap.InClosedSite(s.Position));
-            if (BotKnowledge.PickReachable(spots, transform.position, out var own))
+            if (BotKnowledge.PickReachable(spots, transform.position, out var own) && FlatDistance(transform.position, own.Position) > 4f)
             {
                 route.Clear();
                 route.Add(own.Position);
                 routeIndex = 0;
                 waypointDeadline = Time.time + 30f;
                 holdLook = own.Position + own.Direction * 12f;
-                holdDuration = Random.Range(6f, 12f);
                 hunting = true;
                 return;
             }
@@ -1023,28 +1034,65 @@ public class BotController : MonoBehaviour, ICombatantController
         {
             var knowledge = BotKnowledge.Instance;
             bool hold = Random.value < 0.5f;
-            if (hold ? knowledge.FavouredSpot(Self.Team, transform.position, out var spot) : knowledge.EnemyHaunt(Self.Team, transform.position, out spot))
+            if ((hold ? knowledge.FavouredSpot(Self.Team, transform.position, out var spot) : knowledge.EnemyHaunt(Self.Team, transform.position, out spot))
+                && FlatDistance(transform.position, spot.Position) > 4f)
             {
                 route.Clear();
                 route.Add(spot.Position);
                 routeIndex = 0;
                 waypointDeadline = Time.time + 30f;
                 holdLook = hold ? spot.Position + spot.Direction * 12f : spot.Position + (spot.Position - transform.position).normalized * 8f;
-                holdDuration = hold ? Random.Range(5f, 10f) : Random.Range(2f, 5f);
                 hunting = true;
                 return;
             }
         }
         var map = GameManager.Instance.Map;
-        var points = map.KeyPoints.FindAll(p => !map.InClosedSite(p));
-        if (points.Count == 0) points = map.KeyPoints;
+        var points = map.KeyPoints.FindAll(p => !map.InClosedSite(p) && FlatDistance(transform.position, p) > 4f);
+        if (points.Count == 0 || !agent.isOnNavMesh) return;
+        var routePath = new NavMeshPath();
+        int first = Random.Range(0, points.Count);
+        Vector3? next = null;
+        for (int i = 0; i < points.Count; i++)
+        {
+            Vector3 candidate = Jitter(points[(first + i) % points.Count]);
+            if (!map.InClosedSite(candidate) && FlatDistance(transform.position, candidate) > 4f &&
+                agent.CalculatePath(candidate, routePath) && routePath.status == NavMeshPathStatus.PathComplete)
+            {
+                next = candidate;
+                break;
+            }
+        }
+        if (!next.HasValue) return;
         route.Clear();
-        route.Add(Jitter(points[Random.Range(0, points.Count)]));
+        route.Add(next.Value);
         routeIndex = 0;
         waypointDeadline = Time.time + 30f;
         holdLook = points[Random.Range(0, points.Count)];
-        holdDuration = Random.Range(2f, 6f);
         hunting = true;
+    }
+
+    bool QuietHoldFinished()
+    {
+        if (holdUntil < 0f) holdUntil = Time.time + Random.Range(10f, 20f);
+        if (Time.time < holdUntil) return false;
+        holdUntil = -1f;
+        return true;
+    }
+
+    Vector3? GuardPosition(Vector3 bomb)
+    {
+        if (!agent.isOnNavMesh) return null;
+        var path = new NavMeshPath();
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 offset = Random.insideUnitCircle * 7f;
+            Vector3 point = bomb + new Vector3(offset.x, 0f, offset.y);
+            if (NavMesh.SamplePosition(point, out var hit, 1.5f, NavMesh.AllAreas)
+                && FlatDistance(transform.position, hit.position) > 3f && FlatDistance(bomb, hit.position) < 9f
+                && agent.CalculatePath(hit.position, path) && path.status == NavMeshPathStatus.PathComplete)
+                return hit.position;
+        }
+        return null;
     }
 
     void ManageAmmo()

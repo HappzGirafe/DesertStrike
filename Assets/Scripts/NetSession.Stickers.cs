@@ -6,7 +6,7 @@ using UnityEngine;
 /// <summary>
 /// Stickers in network games (<see cref="WeaponStickers"/>), with no new protocol version, so games before stickers
 /// still play with these:
-/// - a client's Hello ends with its sticker choices; an older host stops reading before them;
+/// - a client's Hello carries sticker choices before the optional character choices. Older hosts ignore the tail.
 /// - the host sends the stickers of every person's guns and of the guns on the ground in a message of its own,
 ///   Msg.Stickers, when they change and every 2 s, only to the games whose Hello brought stickers (an older game would
 ///   ignore it anyway).
@@ -15,7 +15,7 @@ using UnityEngine;
 /// </summary>
 public partial class NetSession
 {
-    const int MaxStickerText = 512;          // longer: not stickers
+    const int MaxStickerText = WeaponStickers.MaxText;
     const float StickerCheckInterval = 0.2f; // the host looks for changes this often
     const float StickerResend = 2f;          // and sends the same list again this often (a lost packet, a new player)
     const byte StickerFormat = 1;            // a later layout of Msg.Stickers gets 2: a game skips formats it does not know
