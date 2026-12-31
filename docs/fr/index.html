@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Low Strike : jeu de tir gratuit avec bots, en ligne et LAN pour Windows, macOS, Linux et Android</title>
-<meta name="description" content="Terroristes contre SWAT sur cinq cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.">
+<meta name="description" content="Terroristes contre SWAT sur six cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.">
 <link rel="canonical" href="https://lowstrike.lokvetia.com/fr/">
 <link rel="alternate" hreflang="en-GB" href="https://lowstrike.lokvetia.com/">
 <link rel="alternate" hreflang="uk" href="https://lowstrike.lokvetia.com/ua/">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Low Strike">
 <meta property="og:title" content="Low Strike : jeu de tir gratuit avec bots, en ligne et LAN pour Windows, macOS, Linux et Android">
-<meta property="og:description" content="Terroristes contre SWAT sur cinq cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.">
+<meta property="og:description" content="Terroristes contre SWAT sur six cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.">
 <meta property="og:url" content="https://lowstrike.lokvetia.com/fr/">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:image" content="https://lowstrike.lokvetia.com/media/poster.jpg">
@@ -27,7 +27,7 @@
 <meta name="theme-color" content="#15110d">
 <link rel="icon" type="image/png" sizes="192x192" href="https://lowstrike.lokvetia.com/favicon.png">
 <link rel="apple-touch-icon" href="https://lowstrike.lokvetia.com/favicon.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Low Strike", "url": "https://lowstrike.lokvetia.com/fr/", "description": "Terroristes contre SWAT sur cinq cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.", "inLanguage": "fr", "image": "https://lowstrike.lokvetia.com/media/poster.jpg", "genre": ["Shooter", "Tactical shooter"], "gamePlatform": ["Windows", "macOS", "Android"], "operatingSystem": "Windows 10, Windows 11, macOS 12 or newer, Linux, Android", "applicationCategory": "GameApplication", "playMode": ["SinglePlayer", "MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 10}, "author": {"@type": "Person", "name": "HappzGirafe", "url": "https://github.com/HappzGirafe"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "trailer": {"@type": "VideoObject", "name": "Low Strike gameplay", "description": "Près de deux minutes d’un vrai match sur la carte Village, enregistrées dans le jeu.", "thumbnailUrl": "https://lowstrike.lokvetia.com/media/video-poster.jpg", "contentUrl": "https://lowstrike.lokvetia.com/media/gameplay.mp4", "uploadDate": "2026-10-07", "duration": "PT1M42S"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Low Strike", "url": "https://lowstrike.lokvetia.com/fr/", "description": "Terroristes contre SWAT sur six cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.", "inLanguage": "fr", "image": "https://lowstrike.lokvetia.com/media/poster.jpg", "genre": ["Shooter", "Tactical shooter"], "gamePlatform": ["Windows", "macOS", "Android"], "operatingSystem": "Windows 10, Windows 11, macOS 12 or newer, Linux, Android", "applicationCategory": "GameApplication", "playMode": ["SinglePlayer", "MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 10}, "author": {"@type": "Person", "name": "HappzGirafe", "url": "https://github.com/HappzGirafe"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "trailer": {"@type": "VideoObject", "name": "Low Strike gameplay", "description": "Près de deux minutes d’un vrai match sur la carte Village, enregistrées dans le jeu.", "thumbnailUrl": "https://lowstrike.lokvetia.com/media/video-poster.jpg", "contentUrl": "https://lowstrike.lokvetia.com/media/gameplay.mp4", "uploadDate": "2026-10-07", "duration": "PT1M42S"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Tektur:wdth,wght@75..100,500..900&display=swap">
@@ -187,7 +187,8 @@
   .feature p { margin: 0; color: var(--text); font-size: 15.5px; }
 
   /* shop, drawn like the in-game buy menu */
-  .shop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; background: var(--scrim); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; background: var(--scrim); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  @media (max-width: 1080px) { .shop { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .shop { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 480px) { .shop { grid-template-columns: minmax(0, 1fr); } }
   .shop h3 { margin: 0 0 10px; font: 700 12.5px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
@@ -353,7 +354,7 @@
       <div>
         <p class="eyebrow">Gratuit · Windows, macOS, Linux et Android · bots, LAN et en ligne</p>
         <h1>LOW STRIKE</h1>
-        <p class="lead">Terroristes contre SWAT sur cinq cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.</p>
+        <p class="lead">Terroristes contre SWAT sur six cartes. Pose la bombe, désamorce-la ou élimine l’autre équipe, contre des bots ou entre amis sur le même Wi‑Fi.</p>
         <div class="buy-row">
           <a class="buy play" href="../play/"><span>Jouer dans le navigateur</span><span class="price">$0</span></a>
           <a class="buy primary" href="https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Windows.exe" target="_blank" rel="noopener"><span>Télécharger pour Windows</span><span class="price">$0</span></a>
@@ -361,7 +362,7 @@
           <a class="buy" href="https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Android.apk" target="_blank" rel="noopener"><span>Télécharger pour Android</span><span class="price">$0</span></a>
           <a class="buy" href="https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Linux.tar.gz" target="_blank" rel="noopener"><span>Télécharger pour Linux</span><span class="price">$0</span></a>
         </div>
-        <p class="note">Version 1.22.9 · Windows 79 Mo · macOS 89 Mo · Android 88 Mo · Linux 78 Mo</p>
+        <p class="note">Version 1.22.9 · Windows 84 Mo · macOS 94 Mo · Android 95 Mo · Linux 83 Mo</p>
       </div>
       <figure class="screen">
         <img src="../media/poster.jpg" alt="Une manche sur la carte Village : des maisons, une clôture et un MP5" width="1280" height="720">
@@ -396,7 +397,7 @@
       <div class="features">
         <article class="feature">
           <header><h3>Bots</h3><span class="tag">1v1 – 5v5</span></header>
-          <p>Du 1 contre 1 au 5 contre 5 face à des bots en Facile, Normal, Difficile ou Extrême. Ils achètent des armes, posent la bombe et la désamorcent.</p>
+          <p>Du 1 contre 1 au 5 contre 5 face à des bots en Facile, Normal, Difficile ou Extrême. Ils achètent des armes, lancent des grenades, posent la bombe et la désamorcent.</p>
         </article>
         <article class="feature">
           <header><h3>La bombe</h3><span class="tag">C4 · <span>40 s</span></span></header>
@@ -419,8 +420,8 @@
           <p>Graphismes Low, Medium ou High, limite d’images et résolution 3D. Fonctionne sur les Mac Intel et Apple Silicon, et sur les téléphones Android avec des boutons tactiles que tu peux déplacer.</p>
         </article>
         <article class="feature">
-          <header><h3>Cinq cartes</h3><span class="tag">de_dune + 4</span></header>
-          <p>de_dune dans le désert, Village, Christmas (un village enneigé la nuit), Industrial avec un entrepôt, des conteneurs et un site B de trois pièces, et Bone, un cimetière d’os avec des citrouilles géantes et le site de bombe sous une cage thoracique.</p>
+          <header><h3>Six cartes</h3><span class="tag">de_dune + 5</span></header>
+          <p>de_dune dans le désert, Village, Christmas (un village enneigé la nuit), Industrial avec un entrepôt, des conteneurs et un site B de trois pièces, Bone, un cimetière d’os avec des citrouilles géantes et le site de bombe sous une cage thoracique, et Street, une petite ville avec un site dans une maison et l’autre dans un camion.</p>
         </article>
         <article class="feature">
           <header><h3>Comptes et amis</h3><span class="tag">Friends · Market</span></header>
@@ -429,6 +430,18 @@
         <article class="feature">
           <header><h3>Ton viseur</h3><span class="tag">1.17</span></header>
           <p>Règle le viseur comme dans CS2 : couleur, longueur, épaisseur, écart, point, contour, forme en T. Une arme au repos depuis 3 secondes tire son coup suivant en plein dans le mille.</p>
+        </article>
+        <article class="feature">
+          <header><h3>Modes de jeu</h3><span class="tag">C4 + 2</span></header>
+          <p>La bombe, comme toujours. Match à mort : tu reviens au bout de 2 secondes, et la première équipe à 30, 50, 80 ou 160 éliminations gagne. Cache-cache : deux minutes pour se cacher, puis un chercheur cherche tout le monde, et un joueur trouvé sur quatre cherche aussi.</p>
+        </article>
+        <article class="feature">
+          <header><h3>Grenades</h3><span class="tag">$50 – $400</span></header>
+          <p>Grenade explosive, fumigène, grenade aveuglante, leurre et molotov. Le clic gauche lance loin, le clic droit tout près. Les bots en lancent aussi.</p>
+        </article>
+        <article class="feature">
+          <header><h3>Caisses et échanges</h3><span class="tag">Tokens</span></header>
+          <p>Ouvre des caisses avec des jetons, avec les chances affichées avant, et échange avec d’autres joueurs : des skins contre des skins ou contre des jetons.</p>
         </article>
       </div>
     </div>
@@ -474,6 +487,16 @@
             <li><span class="name">Defuse Kit</span><span class="cost">$400</span><span class="team s">SWAT</span></li>
           </ul>
         </div>
+        <div>
+          <h3>Grenades</h3>
+          <ul>
+            <li><span class="name">Grenade</span><span class="cost">$300</span></li>
+            <li><span class="name">Fumigène</span><span class="cost">$300</span></li>
+            <li><span class="name">Grenade aveuglante</span><span class="cost">$200</span></li>
+            <li><span class="name">Leurre</span><span class="cost">$50</span></li>
+            <li><span class="name">Molotov</span><span class="cost">$400</span></li>
+          </ul>
+        </div>
       </div>
       <p class="money-line">Argent : $800 au départ, $3250 par victoire, $300 par élimination, $1500 au couteau.</p>
     </div>
@@ -494,6 +517,7 @@
         <figure><button type="button" class="shot" id="shot-settings" data-cap="cap_settings"><img src="../media/settings.png" alt="Réglages : affichage, graphismes, limite d’images, résolution 3D et chat vocal" loading="lazy"></button><figcaption>Réglages : affichage, graphismes, limite d’images, résolution 3D et chat vocal</figcaption></figure>
         <figure><button type="button" class="shot" id="shot-inventory" data-cap="cap_inventory"><img src="../media/inventory.jpg" alt="Inventaire avec le skin Web du RPG équipé" width="1600" height="900" loading="lazy"></button><figcaption>Inventaire avec le skin Web du RPG équipé</figcaption></figure>
         <figure><button type="button" class="shot" id="shot-lan" data-cap="cap_lan"><img src="../media/lan.jpg" alt="Partie LAN : héberger ou rejoindre sur ton réseau" width="1600" height="900" loading="lazy"></button><figcaption>Partie LAN : héberger ou rejoindre sur ton réseau</figcaption></figure>
+        <figure class="wide"><button type="button" class="shot" id="shot-street" data-cap="cap_street"><img src="../media/street.jpg" alt="La carte Street : un carambolage sur la route, le magasin et le marché" width="1600" height="900" loading="lazy"></button><figcaption>La carte Street : un carambolage sur la route, le magasin et le marché</figcaption></figure>
       </div>
     </div>
   </section>
@@ -506,7 +530,7 @@
         <li><kbd>WASD</kbd><span>Se déplacer</span></li>
         <li><kbd>Souris</kbd><span>Viser et tirer</span></li>
         <li><kbd>R</kbd><span>Recharger</span></li>
-        <li><kbd>1 2 3</kbd><span>Changer d’arme</span></li>
+        <li><kbd>1 2 3 4</kbd><span>Armes, grenades</span></li>
         <li><kbd>Espace</kbd><span>Sauter</span></li>
         <li><kbd>Ctrl / C</kbd><span>S’accroupir</span></li>
         <li><kbd>Shift</kbd><span>Marcher sans bruit</span></li>
@@ -526,7 +550,7 @@
       <div class="downloads">
         <article class="os">
           <h3>Navigateur</h3>
-          <p class="file">Sans téléchargement · Chrome, Edge, Firefox, Safari · 53 Mo à charger</p>
+          <p class="file">Sans téléchargement · Chrome, Edge, Firefox, Safari · 58 Mo à charger</p>
           <ol>
             <li>S'ouvre ici même : des bots sur toutes les cartes et des salons en ligne avec tout le monde.</li>
             <li>Connectez-vous à votre compte en ligne pour vos skins et vos Tokens.</li>
@@ -536,7 +560,7 @@
         </article>
         <article class="os">
           <h3>Windows</h3>
-          <p class="file">LowStrike-Windows.exe · <span>un seul fichier</span> · 79 MB</p>
+          <p class="file">LowStrike-Windows.exe · <span>un seul fichier</span> · 84 MB</p>
           <ol>
             <li>Télécharge le fichier et double-clique dessus.</li>
             <li>Au premier lancement, le jeu se décompresse en quelques secondes.</li>
@@ -546,7 +570,7 @@
         </article>
         <article class="os">
           <h3>macOS</h3>
-          <p class="file">LowStrike-macOS.zip · <span>Intel et Apple Silicon</span> · 89 MB</p>
+          <p class="file">LowStrike-macOS.zip · <span>Intel et Apple Silicon</span> · 94 MB</p>
           <ol>
             <li>Télécharge le zip, décompresse-le et double-clique sur Low Strike.</li>
             <li>La première fois, macOS le bloque. Ferme le message.</li>
@@ -556,7 +580,7 @@
         </article>
         <article class="os">
           <h3>Android</h3>
-          <p class="file">LowStrike-Android.apk · <span>téléphones et tablettes</span> · 88 MB</p>
+          <p class="file">LowStrike-Android.apk · <span>téléphones et tablettes</span> · 95 MB</p>
           <ol>
             <li>Télécharge le fichier sur le téléphone et ouvre-le.</li>
             <li>Quand Android le demande, autorise l’installation d’applis depuis ton navigateur ou ton gestionnaire de fichiers.</li>
@@ -566,7 +590,7 @@
         </article>
         <article class="os">
           <h3>Linux</h3>
-          <p class="file">LowStrike-Linux.tar.gz · <span>PC 64 bits</span> · 78 MB</p>
+          <p class="file">LowStrike-Linux.tar.gz · <span>PC 64 bits</span> · 83 MB</p>
           <ol>
             <li>Télécharge le fichier et décompresse-le : <code>tar -xzf LowStrike-Linux.tar.gz</code></li>
             <li>Ouvre le dossier LowStrike-Linux et lance <code>LowStrike.x86_64</code>.</li>

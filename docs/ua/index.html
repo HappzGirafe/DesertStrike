@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Low Strike: безкоштовний шутер з ботами, онлайном і LAN для Windows, macOS, Linux і Android</title>
-<meta name="description" content="Терористи проти SWAT на п’яти картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.">
+<meta name="description" content="Терористи проти SWAT на шести картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.">
 <link rel="canonical" href="https://lowstrike.lokvetia.com/ua/">
 <link rel="alternate" hreflang="en-GB" href="https://lowstrike.lokvetia.com/">
 <link rel="alternate" hreflang="uk" href="https://lowstrike.lokvetia.com/ua/">
@@ -16,7 +16,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Low Strike">
 <meta property="og:title" content="Low Strike: безкоштовний шутер з ботами, онлайном і LAN для Windows, macOS, Linux і Android">
-<meta property="og:description" content="Терористи проти SWAT на п’яти картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.">
+<meta property="og:description" content="Терористи проти SWAT на шести картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.">
 <meta property="og:url" content="https://lowstrike.lokvetia.com/ua/">
 <meta property="og:locale" content="uk_UA">
 <meta property="og:image" content="https://lowstrike.lokvetia.com/media/poster.jpg">
@@ -27,7 +27,7 @@
 <meta name="theme-color" content="#15110d">
 <link rel="icon" type="image/png" sizes="192x192" href="https://lowstrike.lokvetia.com/favicon.png">
 <link rel="apple-touch-icon" href="https://lowstrike.lokvetia.com/favicon.png">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Low Strike", "url": "https://lowstrike.lokvetia.com/ua/", "description": "Терористи проти SWAT на п’яти картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.", "inLanguage": "uk", "image": "https://lowstrike.lokvetia.com/media/poster.jpg", "genre": ["Shooter", "Tactical shooter"], "gamePlatform": ["Windows", "macOS", "Android"], "operatingSystem": "Windows 10, Windows 11, macOS 12 or newer, Linux, Android", "applicationCategory": "GameApplication", "playMode": ["SinglePlayer", "MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 10}, "author": {"@type": "Person", "name": "HappzGirafe", "url": "https://github.com/HappzGirafe"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "trailer": {"@type": "VideoObject", "name": "Low Strike gameplay", "description": "Майже дві хвилини справжнього матчу на карті Village, записані в грі.", "thumbnailUrl": "https://lowstrike.lokvetia.com/media/video-poster.jpg", "contentUrl": "https://lowstrike.lokvetia.com/media/gameplay.mp4", "uploadDate": "2026-10-07", "duration": "PT1M42S"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "VideoGame", "name": "Low Strike", "url": "https://lowstrike.lokvetia.com/ua/", "description": "Терористи проти SWAT на шести картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.", "inLanguage": "uk", "image": "https://lowstrike.lokvetia.com/media/poster.jpg", "genre": ["Shooter", "Tactical shooter"], "gamePlatform": ["Windows", "macOS", "Android"], "operatingSystem": "Windows 10, Windows 11, macOS 12 or newer, Linux, Android", "applicationCategory": "GameApplication", "playMode": ["SinglePlayer", "MultiPlayer"], "numberOfPlayers": {"@type": "QuantitativeValue", "minValue": 1, "maxValue": 10}, "author": {"@type": "Person", "name": "HappzGirafe", "url": "https://github.com/HappzGirafe"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "trailer": {"@type": "VideoObject", "name": "Low Strike gameplay", "description": "Майже дві хвилини справжнього матчу на карті Village, записані в грі.", "thumbnailUrl": "https://lowstrike.lokvetia.com/media/video-poster.jpg", "contentUrl": "https://lowstrike.lokvetia.com/media/gameplay.mp4", "uploadDate": "2026-10-07", "duration": "PT1M42S"}}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Tektur:wdth,wght@75..100,500..900&display=swap">
@@ -187,7 +187,8 @@
   .feature p { margin: 0; color: var(--text); font-size: 15.5px; }
 
   /* shop, drawn like the in-game buy menu */
-  .shop { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; background: var(--scrim); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .shop { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; background: var(--scrim); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  @media (max-width: 1080px) { .shop { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   @media (max-width: 900px) { .shop { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 480px) { .shop { grid-template-columns: minmax(0, 1fr); } }
   .shop h3 { margin: 0 0 10px; font: 700 12.5px/1.2 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
@@ -353,7 +354,7 @@
       <div>
         <p class="eyebrow">Безкоштовно · Windows, macOS, Linux і Android · боти, LAN та онлайн</p>
         <h1>LOW STRIKE</h1>
-        <p class="lead">Терористи проти SWAT на п’яти картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.</p>
+        <p class="lead">Терористи проти SWAT на шести картах. Заклади бомбу, знешкодь її або переможи іншу команду: проти ботів або з друзями в одній мережі Wi‑Fi.</p>
         <div class="buy-row">
           <a class="buy play" href="../play/"><span>Грати в браузері</span><span class="price">$0</span></a>
           <a class="buy primary" href="https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Windows.exe" target="_blank" rel="noopener"><span>Завантажити для Windows</span><span class="price">$0</span></a>
@@ -361,7 +362,7 @@
           <a class="buy" href="https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Android.apk" target="_blank" rel="noopener"><span>Завантажити для Android</span><span class="price">$0</span></a>
           <a class="buy" href="https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Linux.tar.gz" target="_blank" rel="noopener"><span>Завантажити для Linux</span><span class="price">$0</span></a>
         </div>
-        <p class="note">Версія 1.22.9 · Windows 79 МБ · macOS 89 МБ · Android 88 МБ · Linux 78 МБ</p>
+        <p class="note">Версія 1.22.9 · Windows 84 МБ · macOS 94 МБ · Android 95 МБ · Linux 83 МБ</p>
       </div>
       <figure class="screen">
         <img src="../media/poster.jpg" alt="Раунд на карті Village: будинки, паркан і MP5" width="1280" height="720">
@@ -396,7 +397,7 @@
       <div class="features">
         <article class="feature">
           <header><h3>Боти</h3><span class="tag">1v1 – 5v5</span></header>
-          <p>Від 1 на 1 до 5 на 5 проти ботів: легкі, звичайні, складні або екстремальні. Вони купують зброю, закладають і знешкоджують бомбу.</p>
+          <p>Від 1 на 1 до 5 на 5 проти ботів: легкі, звичайні, складні або екстремальні. Вони купують зброю, кидають гранати, закладають і знешкоджують бомбу.</p>
         </article>
         <article class="feature">
           <header><h3>Бомба</h3><span class="tag">C4 · <span>40 с</span></span></header>
@@ -419,8 +420,8 @@
           <p>Графіка Low, Medium або High, обмеження кадрів і 3D-роздільність. Працює на Mac з Intel і Apple Silicon та на Android-телефонах із сенсорними кнопками, які можна переставляти.</p>
         </article>
         <article class="feature">
-          <header><h3>П’ять карт</h3><span class="tag">de_dune + 4</span></header>
-          <p>de_dune у пустелі, Village, Christmas (засніжене село вночі), Industrial зі складом, контейнерами й точкою B із трьох кімнат і Bone — кладовище кісток з величезними гарбузами й точкою закладання під ребрами.</p>
+          <header><h3>Шість карт</h3><span class="tag">de_dune + 5</span></header>
+          <p>de_dune у пустелі, Village, Christmas (засніжене село вночі), Industrial зі складом, контейнерами й точкою B із трьох кімнат, Bone (кладовище кісток з величезними гарбузами й точкою закладання під ребрами) і Street (містечко, де одна точка закладання в будинку, а друга у фурі).</p>
         </article>
         <article class="feature">
           <header><h3>Акаунти й друзі</h3><span class="tag">Friends · Market</span></header>
@@ -429,6 +430,18 @@
         <article class="feature">
           <header><h3>Твій приціл</h3><span class="tag">1.17</span></header>
           <p>Налаштуй приціл як у CS2: колір, довжина, товщина, проміжок, точка, обведення, форма T. Зброя, з якої не стріляли 3 секунди, першим пострілом б’є точно в ціль.</p>
+        </article>
+        <article class="feature">
+          <header><h3>Режими гри</h3><span class="tag">C4 + 2</span></header>
+          <p>Бомба, як завжди. Бій насмерть: повертаєшся через 2 секунди, а перемагає команда, яка перша набере 30, 50, 80 або 160 вбивств. Хованки: дві хвилини, щоб сховатися, потім шукач шукає всіх, а кожен четвертий знайдений теж шукає.</p>
+        </article>
+        <article class="feature">
+          <header><h3>Гранати</h3><span class="tag">$50 – $400</span></header>
+          <p>Вибухова, димова, світлошумова, обманка й молотов. Ліва кнопка кидає далеко, права близько. Боти теж їх кидають.</p>
+        </article>
+        <article class="feature">
+          <header><h3>Кейси й обмін</h3><span class="tag">Tokens</span></header>
+          <p>Відкривай кейси за токени (шанси видно наперед) і обмінюйся з іншими гравцями: скін на скін або за токени.</p>
         </article>
       </div>
     </div>
@@ -474,6 +487,16 @@
             <li><span class="name">Defuse Kit</span><span class="cost">$400</span><span class="team s">SWAT</span></li>
           </ul>
         </div>
+        <div>
+          <h3>Гранати</h3>
+          <ul>
+            <li><span class="name">Граната</span><span class="cost">$300</span></li>
+            <li><span class="name">Димова граната</span><span class="cost">$300</span></li>
+            <li><span class="name">Світлошумова</span><span class="cost">$200</span></li>
+            <li><span class="name">Обманка</span><span class="cost">$50</span></li>
+            <li><span class="name">Молотов</span><span class="cost">$400</span></li>
+          </ul>
+        </div>
       </div>
       <p class="money-line">Гроші: $800 на старті, $3250 за перемогу, $300 за вбивство, $1500 за вбивство ножем.</p>
     </div>
@@ -494,6 +517,7 @@
         <figure><button type="button" class="shot" id="shot-settings" data-cap="cap_settings"><img src="../media/settings.png" alt="Налаштування: екран, графіка, обмеження кадрів, 3D-роздільність і голосовий чат" loading="lazy"></button><figcaption>Налаштування: екран, графіка, обмеження кадрів, 3D-роздільність і голосовий чат</figcaption></figure>
         <figure><button type="button" class="shot" id="shot-inventory" data-cap="cap_inventory"><img src="../media/inventory.jpg" alt="Інвентар із вибраним скіном Web для RPG" width="1600" height="900" loading="lazy"></button><figcaption>Інвентар із вибраним скіном Web для RPG</figcaption></figure>
         <figure><button type="button" class="shot" id="shot-lan" data-cap="cap_lan"><img src="../media/lan.jpg" alt="Гра по мережі: створи гру або приєднайся" width="1600" height="900" loading="lazy"></button><figcaption>Гра по мережі: створи гру або приєднайся</figcaption></figure>
+        <figure class="wide"><button type="button" class="shot" id="shot-street" data-cap="cap_street"><img src="../media/street.jpg" alt="Карта Street: затор з розбитих машин, крамниця й ринок" width="1600" height="900" loading="lazy"></button><figcaption>Карта Street: затор з розбитих машин, крамниця й ринок</figcaption></figure>
       </div>
     </div>
   </section>
@@ -506,7 +530,7 @@
         <li><kbd>WASD</kbd><span>Рух</span></li>
         <li><kbd>Миша</kbd><span>Приціл і постріл</span></li>
         <li><kbd>R</kbd><span>Перезарядка</span></li>
-        <li><kbd>1 2 3</kbd><span>Зміна зброї</span></li>
+        <li><kbd>1 2 3 4</kbd><span>Зброя, гранати</span></li>
         <li><kbd>Пробіл</kbd><span>Стрибок</span></li>
         <li><kbd>Ctrl / C</kbd><span>Присісти</span></li>
         <li><kbd>Shift</kbd><span>Тиха хода</span></li>
@@ -526,7 +550,7 @@
       <div class="downloads">
         <article class="os">
           <h3>Браузер</h3>
-          <p class="file">Без завантаження · Chrome, Edge, Firefox, Safari · 53 МБ</p>
+          <p class="file">Без завантаження · Chrome, Edge, Firefox, Safari · 58 МБ</p>
           <ol>
             <li>Відкривається просто тут: боти на всіх картах та онлайн-кімнати з усіма.</li>
             <li>Увійдіть в онлайн-акаунт, щоб мати свої скіни й Tokens.</li>
@@ -536,7 +560,7 @@
         </article>
         <article class="os">
           <h3>Windows</h3>
-          <p class="file">LowStrike-Windows.exe · <span>один файл</span> · 79 MB</p>
+          <p class="file">LowStrike-Windows.exe · <span>один файл</span> · 84 MB</p>
           <ol>
             <li>Завантаж файл і двічі клацни по ньому.</li>
             <li>Під час першого запуску гра розпаковується, це займає кілька секунд.</li>
@@ -546,7 +570,7 @@
         </article>
         <article class="os">
           <h3>macOS</h3>
-          <p class="file">LowStrike-macOS.zip · <span>Intel і Apple Silicon</span> · 89 MB</p>
+          <p class="file">LowStrike-macOS.zip · <span>Intel і Apple Silicon</span> · 94 MB</p>
           <ol>
             <li>Завантаж архів, розпакуй його й двічі клацни Low Strike.</li>
             <li>Першого разу macOS блокує гру. Закрий повідомлення.</li>
@@ -556,7 +580,7 @@
         </article>
         <article class="os">
           <h3>Android</h3>
-          <p class="file">LowStrike-Android.apk · <span>телефони й планшети</span> · 88 MB</p>
+          <p class="file">LowStrike-Android.apk · <span>телефони й планшети</span> · 95 MB</p>
           <ol>
             <li>Завантаж файл на телефон і відкрий його.</li>
             <li>Коли Android запитає, дозволь установлювати програми з браузера чи файлового менеджера.</li>
@@ -566,7 +590,7 @@
         </article>
         <article class="os">
           <h3>Linux</h3>
-          <p class="file">LowStrike-Linux.tar.gz · <span>64-бітні ПК</span> · 78 MB</p>
+          <p class="file">LowStrike-Linux.tar.gz · <span>64-бітні ПК</span> · 83 MB</p>
           <ol>
             <li>Завантаж файл і розпакуй його: <code>tar -xzf LowStrike-Linux.tar.gz</code></li>
             <li>Відкрий папку LowStrike-Linux і запусти <code>LowStrike.x86_64</code>.</li>
