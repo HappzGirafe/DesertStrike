@@ -163,6 +163,70 @@ Ice Mummy (новий персонаж) — 1%; один із Grinch / Santa Cla
 `"fromCase": "ice"`. Шанси перевіряє `tests/test_ice_case.py` (200 000 кидків із фіксованим зерном генератора, без
 мережі): `.venv\Scripts\python.exe tests\test_ice_case.py`.
 
+**Три скрині (з 1.22.8)** — `NEW_BOXES` у `tokens.py`. **Knife box** за 600 — звичайний кейс зі скінами (`CASES`
+"knife"): усі моделі ножа (karambit, Balisong, Gold Karambit, Gold Balisong, nogektestskin, Crimson Karambit, Crimson
+Balisong), що дорожчий, то рідший (вага 1 / ціна: для нового гравця karambit 30,6%, Balisong 16,3%, Gold Karambit /
+Gold Balisong / nogektestskin по 12,2%, Crimson Karambit / Crimson Balisong по 8,2%); дає лише ніж, якого в гравця ще
+немає (і ніколи той, що він виставив на маркет), а коли є всі сім — 409 «You have every skin of this case already.».
+**White box** за 500 і **LS box** за 400 — кейси з шансами, як Ice case (`ODDS_CASES` "white" і "ls"): White — M4A1 /
+Desert Eagle Whiteout по 12%, USP Whiteout 14%, AWP Whiteout 6%, AK-47 Porcelain 10%, рукавиці White 10%, Tokens 100 /
+250 / 500 / 1000 — 22 / 10 / 3 / 1%; LS — рукавиці LS 10%, AK-47 Riptide 20%, Tokens 100 / 250 / 500 / 1000 — 38 / 22 /
+8 / 2%. Річ, яка вже є (або виставлена на маркет), стає Tokens, як в Ice case. Десять нових речей (`BOX_ITEMS`) є в
+`SHOP` з номінальними цінами (щоб адмін міг їх дати) і в `NOT_SOLD`. Гра до 1.22.8 (або запит без `X-Game-Version`)
+скринь не бачить, а відкрити їх не може (426 «Update Low Strike to open the Knife box.», «… the White box.», «… the LS
+box.»); список `shop` для неї — без нових речей, тобто такий самий, як був (`NEW_BOXES_FROM`). Перевірка:
+`.venv\Scripts\python.exe tests\test_boxes.py`.
+
+## Маркет (з 1.22.8)
+
+Гравці продають одне одному свої речі за Tokens (`market.py`, таблиці `market_listings` — виставлене зараз, і
+`market_sales` — усі продажі; міграція 13):
+
+- `GET /market` — відповідь `GET /tokens` плюс `market`: `tax_percent`, `min_price`, `max_price`, `max_listings`,
+  `listings` (`id`, `item`, `price`, `seller`, `mine`; за річчю, тоді від найдешевшої, тоді від найстарішої; до 500,
+  свої завжди серед них) і `sold` (10 останніх продажів гравця: `item`, `price`, `tax`, `got`, `buyer`, `sold_at`).
+- `POST /market/sell` `{item: "ak47/Riptide", price}` — виставляє свою річ: ціна лише ціле число від 10 до 100000
+  (інакше 422), не більше 30 речей одночасно (409); відповідь додає `listed` (id продажу). Чужа чи вже виставлена річ — 404.
+- `POST /market/cancel` `{id}` — знімає свій продаж: річ повертається з тією ціною й датою, що були (404 «That sale is over.»).
+- `POST /market/buy` `{id}` — купує за ціну продажу; відповідь додає `bought`. 404 — уже продано; 409 — свій продаж,
+  така річ уже є, або не вистачає Tokens.
+
+Покупець платить ціну, продавець отримує ціну мінус податок 10%, округлений угору до цілих Tokens:
+`tax = (price * 10 + 99) // 100` (100 → 10 → 90, 15 → 2 → 13, 10 → 1 → 9); податок не отримує ніхто. Поки річ
+виставлена, її немає в `owned_skins`, але вона й далі рахується гравцевою: `POST /tokens/buy` відповідає 409 «You are
+selling that on the market. Cancel the sale to get it back.», кейси її не дають (кейс із шансами дає замість неї
+Tokens), а `GET /tokens` для всіх версій має список `selling`. Кожен крок — одна транзакція, яка читає продаж наново,
+тож двоє покупців одного продажу не отримають його обидва, а Tokens не підуть у мінус. Ліміти на гравця: `GET /market`
+60 на хвилину, кожна дія 60 на годину. Продажі пишуться в журнал сервера рядками `[market] …`. Адмін, який «дає»
+виставлену річ, нічого не змінює, а якщо «забирає» — знімає й продаж. Гра до 1.22.8 отримує 426 «Update Low Strike to
+use the market.». Перевірка: `.venv\Scripts\python.exe tests\test_market.py`.
+
+**Повернення до сервера старішого за 1.22.8.** Старий код не знає ринку: виставлені речі для нього зникають з
+інвентарів, і старі магазин та кейси можуть видати їх знову (а 1.22.8 потім побачить річ і в гравця, і на ринку). Тож
+ПЕРЕД тим, як повертати старий код, при зупиненому сервері поверніть усі виставлені речі власникам (одна транзакція):
+
+```sql
+BEGIN;
+INSERT OR IGNORE INTO owned_skins (user_id, weapon, skin, price, bought_at)
+    SELECT seller_id, weapon, skin, bought_price, bought_at FROM market_listings;
+DELETE FROM market_listings;
+COMMIT;
+```
+
+Якщо так усе ж сталося, 1.22.8 на продаж речі, яку гравець і має, і вже продає, відповідає 409 «You are selling that
+already.» (а не помилкою); такий гравець знімає старий продаж (CANCEL SALE) і може продавати знову.
+
+## Мапа Christmas у кімнатах (з 1.22.8)
+
+`MAPS` має "christmas", а `MAP_FROM` каже, що вона потрібна грі від 1.22.8. Гра старша (за `X-Game-Version`) не може
+створити кімнату на ній (426 «Update Low Strike to play on the Christmas map.»), увійти в таку кімнату (те саме) чи
+перевести кімнату на цю мапу. Кімнату на Christmas можна створити лише на слоті, чий ігровий хост (його heartbeat,
+`version`) теж 1.22.8 чи новіший (інакше 503 «The game servers do not have the Christmas map yet. Pick another
+map.»); перевести кімнату на Christmas можна, лише коли її хост і всі, хто в ній, мають 1.22.8 (409). Для цього
+`room_members` зберігає версію гри кожного учасника (`game_version`, міграція 14). Отже, після оновлення гри треба
+оновити й збірку ігрових хостів у `game\`. LAN-ігри сервер не бачить: там захищає сама гра (стара гра не має цієї
+мапи й виходить із гри на ній).
+
 ## Адмін-панель (з 1.20)
 
 `admin.py`. Адміни — акаунти з `ADMIN_NICKS` у `.env` (через кому; за замовчуванням `001,pups183,pups183mobile`). У грі

@@ -4,7 +4,8 @@
 // The first time it runs, and after an update, it unpacks the game to %LOCALAPPDATA%\LowStrike;
 // then it starts the game from there. Written for the C# 5 compiler that ships with Windows.
 // Compiled with DEMO (build_launcher.ps1 -Demo) it carries the demo instead, kept apart in %LOCALAPPDATA%\LowStrikeDemo.
-// The hands beta also has its own unpack folder, so both Windows builds can be played side by side.
+// The betas (hands, Advent, character hands) also have their own unpack folders, so they can be played side by side
+// with the game.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -26,6 +27,11 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Low Strike Beta 1.22.6 Advent")]
 [assembly: AssemblyFileVersion("1.22.6.0")]
 [assembly: AssemblyInformationalVersion("1.22.6 Advent Beta")]
+#elif CHARACTER_HANDS_BETA
+[assembly: AssemblyTitle("Low Strike Beta 1.22.7 Character Hands")]
+[assembly: AssemblyProduct("Low Strike Beta 1.22.7 Character Hands")]
+[assembly: AssemblyFileVersion("1.22.7.0")]
+[assembly: AssemblyInformationalVersion("1.22.7 Character Hands Beta")]
 #else
 [assembly: AssemblyTitle("Low Strike")]
 [assembly: AssemblyProduct("Low Strike")]
@@ -39,6 +45,8 @@ static class Launcher
     const string Title = "Low Strike Beta 1.22.6 With Hands", Folder = "LowStrikeWithHands";
 #elif ADVENT_BETA
     const string Title = "Low Strike Beta 1.22.6 Advent", Folder = "LowStrikeAdvent";
+#elif CHARACTER_HANDS_BETA
+    const string Title = "Low Strike Beta 1.22.7 Character Hands", Folder = "LowStrikeCharacterHands";
 #else
     const string Title = "Low Strike", Folder = "LowStrike";
 #endif
@@ -63,7 +71,7 @@ static class Launcher
             if (args.Length > 0) start.Arguments = "\"" + string.Join("\" \"", args) + "\"";
             Process.Start(start);
             Log("Started the game");
-#if !DEMO && !HANDS_BETA && !ADVENT_BETA
+#if !DEMO && !HANDS_BETA && !ADVENT_BETA && !CHARACTER_HANDS_BETA
             RemoveOldName();
 #endif
         }
@@ -128,7 +136,7 @@ static class Launcher
         }
     }
 
-#if !DEMO && !HANDS_BETA && !ADVENT_BETA
+#if !DEMO && !HANDS_BETA && !ADVENT_BETA && !CHARACTER_HANDS_BETA
     // The game was called Desert Strike before: its unpacked copy (%LOCALAPPDATA%\DesertStrike, made by this
     // launcher, recognised by the launcher's version file) and old log are no longer used.
     static void RemoveOldName()

@@ -98,7 +98,9 @@ public partial class GameUI
         {
             var rect = new Rect(x + i * (bw + gap), y, bw, 54f);
             bool news = !string.IsNullOrEmpty(items[i].Badge);
-            if (Button(rect, news ? items[i].Text + "  (" + items[i].Badge + ")" : items[i].Text, false, true, 19)) items[i].Click();
+            string text = news ? Loc.T(items[i].Text) + "  (" + items[i].Badge + ")" : Loc.T(items[i].Text);
+            // Nine buttons share the row since the MARKET came: a long word gets a smaller font (in English too).
+            if (Button(rect, text, false, true, FitSize(text, 19, bw - 12f))) items[i].Click();
         }
         if (CanQuit && Button(new Rect(x + items.Count * (bw + gap), y, bw, 54f), "EXIT", false, true, 19)) Application.Quit();
     }
@@ -132,6 +134,7 @@ public partial class GameUI
             }),
             ("INVENTORY", null, Color.clear, () => inventoryOpen = true),
             ("CASES", null, Color.clear, OpenCases),
+            ("MARKET", null, Color.clear, () => OpenMarket()),
             ("SETTINGS", null, Color.clear, () => settingsOpen = true),
             ("CONTROLS", null, Color.clear, () => controlsOpen = true),
         };

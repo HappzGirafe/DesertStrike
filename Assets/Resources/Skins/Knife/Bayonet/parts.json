@@ -1,0 +1,59 @@
+{
+  "parts": [
+    {
+      "name": "Blade",
+      "texture": "Bayonet_Blade",
+      "color": "",
+      "metallic": 0.5,
+      "smoothness": 0.48,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "",
+      "color": "#161618",
+      "metallic": 0.0,
+      "smoothness": 0.3,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail",
+      "texture": "",
+      "color": "#1E1F22",
+      "metallic": 0.4,
+      "smoothness": 0.39,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#1E1F22",
+      "metallic": 0.4,
+      "smoothness": 0.39,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.002",
+      "texture": "",
+      "color": "#1E1F22",
+      "metallic": 0.4,
+      "smoothness": 0.39,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

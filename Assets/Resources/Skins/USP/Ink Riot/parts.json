@@ -1,0 +1,81 @@
+{
+  "parts": [
+    {
+      "name": "Detail",
+      "texture": "",
+      "color": "#121214",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main",
+      "texture": "USP_InkRiot",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main.001",
+      "texture": "USP_InkRiot",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#121214",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.002",
+      "texture": "",
+      "color": "#F1F0EA",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "USP_InkRiot",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.003",
+      "texture": "",
+      "color": "#121214",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

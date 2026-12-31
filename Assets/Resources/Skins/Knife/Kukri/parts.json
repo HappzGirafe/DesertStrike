@@ -1,0 +1,48 @@
+{
+  "parts": [
+    {
+      "name": "Blade",
+      "texture": "Kukri_Blade",
+      "color": "",
+      "metallic": 0.5,
+      "smoothness": 0.48,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail",
+      "texture": "",
+      "color": "#6A7078",
+      "metallic": 0.5,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#6A7078",
+      "metallic": 0.5,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "",
+      "color": "#141416",
+      "metallic": 0.0,
+      "smoothness": 0.3,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

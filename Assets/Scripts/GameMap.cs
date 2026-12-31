@@ -130,12 +130,11 @@ public static class MapCatalog
         },
         new Entry
         {
-            // Made for December, not in the game yet (Hidden): Art/Blender/christmas_map.blend.
-            // On the day it comes out, on the online server (online-server/lowstrike_server.py) first: put "christmas" in
-            // MAPS (until then a room on it is refused and its bots' learned data cannot be fetched or sent), and copy
-            // the Village's bot_knowledge and player_tactics rows to "christmas" (the same layout in the same game
-            // coordinates), so its Normal and Hard bots start as strong as the Village's instead of with nothing.
-            Id = "christmas", Name = "Christmas", Description = "a snowy village at Christmas, with a market and a big tree", Hidden = true,
+            // Made for December (Art/Blender/christmas_map.blend), in the game since 1.22.8. The online server lists it in
+            // MAPS (online-server/lowstrike_server.py; without it a room on it is refused and its bots' learned data
+            // cannot be fetched or sent), and its bots start from the Village's learned data (the same layout in the
+            // same game coordinates), so its Normal and Hard bots play as strong as the Village's from the first day.
+            Id = "christmas", Name = "Christmas", Description = "a snowy village at Christmas, with a market and a big tree",
             Lighting = new MapLighting
             {
                 // A winter night: dim blue moonlight that keeps the snow under the bloom (it would wash the picture out),

@@ -23,6 +23,7 @@ from fastapi import FastAPI, HTTPException, Request
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import admin
+import market
 import tokens
 
 NAME, PRICE, PRIZES = tokens.ODDS_CASES["ice"]
@@ -57,7 +58,7 @@ class IceCaseTests(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("CREATE TABLE users (id TEXT PRIMARY KEY, nick TEXT NOT NULL, nick_key TEXT NOT NULL, "
                         "created_at REAL NOT NULL DEFAULT 0, played_seconds REAL NOT NULL DEFAULT 0)")
-        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA)
+        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA)
         self.db.execute("INSERT INTO users (id, nick, nick_key) VALUES ('player', 'Player', 'player'), ('boss', 'Boss', 'boss')")
         self.limits = []
 
@@ -145,16 +146,17 @@ class IceCaseTests(unittest.TestCase):
             self.assertAlmostEqual(percent, WANTED[item], places=9, msg=item)
 
     def test_older_games_get_the_answers_they_got_before(self):
-        def before(version):   # the case list as tokens.view made it until 1.22.7
+        def before(version):   # the case list as tokens.view made it until 1.22.7 (the 1.22.8 boxes: tests/test_boxes.py)
             return [{"id": key, "name": name, "price": price, "items": [f"{w}/{k}" for w, k in items]}
                     for key, (name, price, items) in tokens.CASES.items()
-                    if not (key == "old" and version is not None and version < tokens.OLD_CASE_FROM)]
+                    if key not in tokens.NEW_BOXES and not (key == "old" and version is not None and version < tokens.OLD_CASE_FROM)]
 
         for version in (None, "1.19", "1.22.4", "1.22.5", "1.22.6"):
             self.assertEqual(self.get(version)["cases"], before(tokens.game_version(self.request(version))), version)
         for version in ("1.22.7", "1.22.10", "1.23", "2.0"):
-            self.assertEqual(self.get(version)["cases"][:-1], before((1, 22, 7)), version)   # no "odds" on the skin cases
-            self.assertEqual(self.get(version)["cases"][-1]["id"], "ice", version)
+            cases = [case for case in self.get(version)["cases"] if case["id"] not in tokens.NEW_BOXES]
+            self.assertEqual(cases[:-1], before((1, 22, 7)), version)   # no "odds" on the skin cases
+            self.assertEqual(cases[-1]["id"], "ice", version)
         # The shop list keeps its shape and its order: the Ice case's three new entries come after all the others.
         shop = self.get(None)["shop"]
         self.assertTrue(all(set(entry) == {"weapon", "skin", "price"} for entry in shop))

@@ -1,0 +1,15 @@
+{
+  "parts": [
+    {
+      "name": "Detail",
+      "texture": "bday_coin",
+      "color": "",
+      "metallic": 0.15,
+      "smoothness": 0.33,
+      "emission": "#4A4A4A",
+      "emissionTexture": "bday_coin",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

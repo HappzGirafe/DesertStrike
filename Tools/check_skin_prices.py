@@ -3,9 +3,11 @@ and before the server has answered) is the server's price (SHOP in online-server
 server sells or puts in a case exists in the game.
 
 An item that comes only from a case (one of its prizes, and in NOT_SOLD: the Ice case's characters, Ice M4A1 and Ice
-gloves, 1.22.7) has no price in the game, which shows the case instead (a skin says so in its skin.json: "fromCase").
-For those it checks that the case holds them, that SHOP keeps them (an admin can give them) and that they are not sold;
-and that an odds case's chances add up to 100.
+gloves, 1.22.7; the 1.22.8 boxes' ten: the Knife box's two Crimson knives, the White box's Whiteout skins, Porcelain AK-47
+and White gloves, the LS box's Riptide AK-47 and LS gloves) has no price in the game, which shows the case instead (a
+skin says so in its skin.json: "fromCase"; a glove in GloveSkins.cs, its third argument). For those it checks that the
+case holds them, that SHOP keeps them (an admin can give them) and that they are not sold; and that an odds case's
+chances add up to 100. An item the game does not have yet is named with the place it was looked for.
 
     online-server/.venv/Scripts/python.exe Tools/check_skin_prices.py
 
@@ -79,8 +81,25 @@ with open(os.path.join(scripts, "GloveSkins.cs"), encoding="utf-8-sig") as sourc
     gloves = source.read()
 glove_category = re.search(r'const string ShopId = "([^"]+)";', gloves)
 glove_category = glove_category[1] if glove_category else "glove"
-for glove in re.findall(r'new GloveSkin\(\s*"([^"]+)"', gloves):
+# new GloveSkin("ls", "LS", "ls", ...): the id, the name, then the case that gives it (null: none).
+for glove, case in re.findall(r'new GloveSkin\(\s*"([^"]+)"\s*,\s*"[^"]*"\s*,\s*(?:null|"([^"]*)")', gloves):
     game[(glove_category, glove)] = 0
+    if case:
+        from_case[(glove_category, glove)] = case
+
+
+def place(item):
+    """Where the game keeps an item, to name it in a message."""
+    kind, what = item
+    if kind in FOLDERS:
+        return f"Assets/Resources/Skins/{FOLDERS[kind]}/{what}"
+    if kind == glove_category:
+        return f'GloveSkins.cs, new GloveSkin("{what}", ...)'
+    if kind == character_category:
+        return f'CharacterSkins.cs, All: "{what}"'
+    if kind == "sticker":
+        return f"Assets/Resources/Stickers/{what}.png"
+    return f"{kind}/{what}"
 
 # The cases that hold each item (a Token prize is none). One that is also in NOT_SOLD comes only from its case: the game
 # shows the case instead of a price, so there is no price to compare.
@@ -93,6 +112,7 @@ for case, (name, price, prizes) in ODDS_CASES.items():
         if item[0] != TOKEN_PRIZE:
             holders.setdefault(item, set()).add(case)
 case_only = {item for item in holders if item in NOT_SOLD}
+CASE_NAMES = {key: case[0] for key, case in {**CASES, **ODDS_CASES}.items()}   # "knife" -> "Knife box"
 
 for (weapon, skin), price in sorted(game.items()):
     want = SHOP.get((weapon, skin), 0)
@@ -100,7 +120,9 @@ for (weapon, skin), price in sorted(game.items()):
         problems.append(f"{FOLDERS.get(weapon, weapon)}/{skin}: client says {price}, the server {want or 'free (not in SHOP)'}")
 for item in sorted(SHOP):
     if item not in game:
-        problems.append(f"SHOP sells {item[0]}/{item[1]}, which the game does not have")
+        source = (f"the {' and the '.join(sorted(CASE_NAMES[case] for case in holders[item]))} gives" if item in case_only
+                  else "SHOP keeps" if item in NOT_SOLD else "SHOP sells")
+        problems.append(f"{source} {item[0]}/{item[1]}, which the game does not have (looked for {place(item)})")
 for item in sorted(NOT_SOLD - SHOP.keys()):
     problems.append(f"NOT_SOLD names {item[0]}/{item[1]}, which is not in SHOP (an admin could not give it)")
 for case, (name, price, items) in sorted(CASES.items()):
@@ -121,13 +143,13 @@ for case, (name, price, prizes) in sorted(ODDS_CASES.items()):
             problems.append(f"{name} holds {kind}/{what}, which the server sells too (only the case gives it: NOT_SOLD)")
 for (weapon, skin), case in sorted(from_case.items()):
     if case not in holders.get((weapon, skin), ()):
-        problems.append(f"{FOLDERS[weapon]}/{skin}: skin.json says the {case} case gives it, but that case does not hold it")
+        problems.append(f"{place((weapon, skin))}: the game says the {case} case gives it, but that case does not hold it")
     elif (weapon, skin) not in NOT_SOLD:
-        problems.append(f"{FOLDERS[weapon]}/{skin}: skin.json says only the {case} case gives it, but the server sells it")
+        problems.append(f"{place((weapon, skin))}: the game says only the {case} case gives it, but the server sells it")
 for weapon, skin in sorted(case_only):
-    if weapon in FOLDERS and (weapon, skin) in game and (weapon, skin) not in from_case:
-        problems.append(f"{FOLDERS[weapon]}/{skin}: only a case gives it, but its skin.json has no \"fromCase\" "
-                        f"(the game would show it as a free skin)")
+    if (weapon in FOLDERS or weapon == glove_category) and (weapon, skin) in game and (weapon, skin) not in from_case:
+        problems.append(f"{place((weapon, skin))}: only a case gives it, but the game does not say which (\"fromCase\"), "
+                        f"so it would show it as a free item")
 
 in_cases = sum(len(c[2]) for c in CASES.values()) + sum(len(c[2]) for c in ODDS_CASES.values())
 print(f"{len(game)} skins in the game, {len(SHOP)} in SHOP ({len(NOT_SOLD)} not sold), {in_cases} prizes in "

@@ -57,17 +57,22 @@ public partial class GameUI
             GloveSkin skin = GloveSkins.All[i];
             var row = new Rect(listX, top + i * 72f, listWidth, 62f);
             if (row.Contains(Event.current.mousePosition)) hovered = skin;   // locked ones preview too
-            // The Ice gloves come out of the Ice case: until the online account has them, they are locked and their row
-            // opens the cases (or first the online log-in).
+            // Gloves other than the default ones come out of a case or box (the Ice case, the LS box, the White box):
+            // until the online account has them, they are locked, their row names the box and opens the cases (or
+            // first the online log-in).
             bool locked = !GloveSkins.CanUse(skin);
+            // Up for sale on the market: still the account's, back in use once the sale is cancelled (SELLING).
+            bool onMarket = locked && Accounts.IsOnline && Online.IsSelling(GloveSkins.ShopId, skin.Id);
             if (locked && Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition))
             {
                 Event.current.Use();
-                OpenCasesOrLogIn();
+                if (onMarket) OpenMarket(MarketTab.Selling);
+                else OpenCasesOrLogInAt(skin.FromCase);
                 return;
             }
             bool selected = skin == equipped;
-            string title = selected ? $"{skin.Name}\nEQUIPPED" : locked ? $"{skin.Name}\nIce case" : skin.Name;
+            string title = selected ? $"{skin.Name}\nEQUIPPED" : onMarket ? $"{skin.Name}\nOn the market"
+                         : locked ? $"{skin.Name}\n{CaseNames.Of(skin.FromCase)}" : skin.Name;
             if (Button(row, title, selected, !locked, 20) && GloveSkins.Equip(skin))
             {
                 equipped = skin;

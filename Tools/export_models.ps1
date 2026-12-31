@@ -28,6 +28,8 @@ $models = @(
     # The RPG's Web skin and the net it fires (projectile.fbx: what the skin shoots instead of the rocket)
     @("rpg_web_launcher.blend", "Assets/Resources/Skins/RPG/Web/model.fbx", "--roles", "Main=RPG_Web_tube,RPG_Web_black;Grip=RPG_Web_wood", "--copy-textures"),
     @("rpg_web_net.blend", "Assets/Resources/Skins/RPG/Web/projectile.fbx", "--copy-textures"),
+    @("RPG_Birthday.blend", "Assets/Resources/Skins/RPG/Birthday/model.fbx", "--roles", "Main=BDay_tube;Grip=BDay_grip;Loaded=BDay_coin", "--copy-textures"),   # made by make_birthday_rpg.py; Loaded: gone once fired
+    @("RPG_Bitcoin.blend", "Assets/Resources/Skins/RPG/Birthday/projectile.fbx", "--copy-textures"),
     # The classic knife (the knife's default model since 1.20) and the Halloween skins, made on another computer (their pictures were in a folder "текстури"):
     # "--stand-ins" exports a copy whose pictures are found by name in Art/Textures, and any picture still missing is
     # a plain colour (Tools/stand_in_textures.py).
@@ -37,7 +39,27 @@ $models = @(
     @("hellovinklasiknogen.blend", "Assets/Resources/Skins/Knife/Classic Halloween/model.fbx", "--roles", "Blade=Cube.001;Grip=Cube.002", "--copy-textures", "--stand-ins"),
     # The Ice M4A1 (since 1.22.7, from the Ice case): the M4A1's own parts in ice plus a crown of ice, so it keeps
     # the M4A1's roles and wears its own colours and ice texture
-    @("M4A1_Ice.blend", "Assets/Resources/Skins/M4A1/Ice/model.fbx", "--roles", "Main=Cube.002,Cube.001;Grip=Cube.006,Cube.008", "--copy-textures")
+    @("M4A1_Ice.blend", "Assets/Resources/Skins/M4A1/Ice/model.fbx", "--roles", "Main=Cube.002,Cube.001;Grip=Cube.006,Cube.008", "--copy-textures"),
+    # The Whiteout skins (since 1.22.8, from the White box): the weapons' own parts in pearl white with black
+    # furniture and printed marks (the .blend files are made by Tools/make_whiteout_skins.py from the weapons' own
+    # .blend), so they keep each weapon's roles; each brings its picture packed in its .blend
+    @("M4A1_Whiteout.blend", "Assets/Resources/Skins/M4A1/Whiteout/model.fbx", "--roles", "Main=Cube.002,Cube.001;Grip=Cube.006,Cube.008", "--copy-textures"),
+    @("digle_Whiteout.blend", "Assets/Resources/Skins/Desert Eagle/Whiteout/model.fbx", "--roles", "Main=Cube.007,Cube.001;Grip=Cube.003,Cube.004", "--copy-textures"),
+    @("USP_Whiteout.blend", "Assets/Resources/Skins/USP/Whiteout/model.fbx", "--roles", "Main=Cube.002,Cube.003;Grip=Cube.006", "--copy-textures"),
+    @("AWP_Whiteout.blend", "Assets/Resources/Skins/AWP/Whiteout/model.fbx", "--roles", "Main=Cube.001,Cube.008,Cube.003,Cube.005;Grip=Cube.012,Cube.006,Cube.007", "--copy-textures"),
+    # The Porcelain and Riptide AK-47s (since 1.22.8, from the White box and the LS box): the AK-47's own parts with
+    # a painted picture (Tools/make_ak_skins.py), so they keep the AK-47's roles
+    @("AK47_Porcelain.blend", "Assets/Resources/Skins/AK-47/Porcelain/model.fbx", "--roles", "Main=Cube.003,Cylinder.001;Grip=Cube.001,Cube.002,Cube.004", "--copy-textures"),
+    @("AK47_Riptide.blend", "Assets/Resources/Skins/AK-47/Riptide/model.fbx", "--roles", "Main=Cube.003,Cylinder.001;Grip=Cube.001,Cube.002,Cube.004", "--copy-textures"),
+    # The shop's 1.22.8 skins: the weapons' own parts painted with a picture (Tools/make_pattern_skins.py), so they
+    # keep each weapon's roles
+    @("MP5_IndigoPaisley.blend", "Assets/Resources/Skins/MP5/Indigo Paisley/model.fbx", "--roles", "Main=Cube.006,Cube.003,Cube.005;Grip=Cube.008,Cube.004", "--copy-textures"),
+    @("USP_InkRiot.blend", "Assets/Resources/Skins/USP/Ink Riot/model.fbx", "--roles", "Main=Cube.002,Cube.003;Grip=Cube.006", "--copy-textures"),
+    @("Glock18_DeepContour.blend", "Assets/Resources/Skins/Glock-18/Deep Contour/model.fbx", "--roles", "Main=Cube.001,Cube.008;Grip=Cube.005", "--copy-textures"),
+    @("Glock18_Synthwave.blend", "Assets/Resources/Skins/Glock-18/Synthwave/model.fbx", "--roles", "Main=Cube.001,Cube.008;Grip=Cube.005", "--copy-textures"),
+    # The Knife box's Bayonet and Kukri (since 1.22.8): low-poly knives made by Tools/make_new_knives.py
+    @("Bayonet.blend", "Assets/Resources/Skins/Knife/Bayonet/model.fbx", "--roles", "Blade=Blade;Grip=Grip", "--copy-textures"),
+    @("Kukri.blend", "Assets/Resources/Skins/Knife/Kukri/model.fbx", "--roles", "Blade=Blade;Grip=Grip", "--copy-textures")
 )
 foreach ($model in $models) {
     $blend = Join-Path $project "Art\Blender\$($model[0])"

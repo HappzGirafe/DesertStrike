@@ -182,6 +182,16 @@ public static class WeaponModels
         return true;
     }
 
+    /// <summary>The round that shows in a skin's launcher (its parts named "Loaded": the Birthday RPG's bitcoin), for the
+    /// first-person view to take away once it is fired. Null on a gun without one.</summary>
+    public static List<Renderer> LoadedRound(Transform gun)
+    {
+        List<Renderer> round = null;
+        foreach (var renderer in gun.GetComponentsInChildren<Renderer>(true))
+            if (renderer.name.StartsWith("Loaded")) (round ??= new List<Renderer>()).Add(renderer);
+        return round;
+    }
+
     /// <summary>
     /// A skin's own projectile (the Web RPG's net) under <paramref name="parent"/>, about 1.2 m across, flying along
     /// +Z with its flattest side first (a net flies open). skin.json "projectileRotation" can turn it further.

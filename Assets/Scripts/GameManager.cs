@@ -149,6 +149,8 @@ public class GameManager : MonoBehaviour
     public bool IsClient => clientMatch && Net.IsClient;
     /// <summary>-ds-server: an online game host with no player of its own (see <see cref="OnlineHost"/>).</summary>
     public bool ServerMode { get; private set; }
+    /// <summary>A match against bots on this PC only (no LAN or online game).</summary>
+    public bool IsOfflineMatch => !ServerMode && !Net.IsHost && !Net.IsClient;
     public OnlineClient Online { get; private set; }
     public bool SpectatingNow => State != MatchState.Menu && (Player == null || !Player.Self.IsAlive);
     public float BuyTimeLeft => Tutorial != null ? 99f : Warmup ? StateEndsAt - Time.time : BuyTime - (Time.time - roundStartedAt);
@@ -170,6 +172,7 @@ public class GameManager : MonoBehaviour
     string autoJoin;
     WeaponSlot? holdSlot;   // -ds-hold <primary|secondary|knife>: the player keeps this weapon out (screenshots)
     WeaponData giveWeapon;  // -ds-give <weapon>: the player gets this weapon every round
+    string testCharacter;   // -ds-character "<name>": the player's character in offline matches (screenshots; not saved)
     bool fireTest;          // -ds-fire-test: the player fires straight ahead every 3 s, with a screenshot just after
     string radarFile;       // -ds-radar-png <file>: saves the map's radar picture (checking the map's orientation)
     string navMeshFile;     // -ds-navmesh-obj <file>: saves where bots can walk, as an .obj (finding cut-off places)
@@ -1009,7 +1012,7 @@ public class GameManager : MonoBehaviour
         combatant.IsMirror = mirror;
         combatant.NetId = netId != 0 ? netId : nextNetId++;
         combatant.SkinChoices = WeaponSkins.EquippedChoices();
-        combatant.ChooseCharacterSkin(CharacterSkins.Equipped(team));
+        combatant.ChooseCharacterSkin(testCharacter != null && IsOfflineMatch ? testCharacter : CharacterSkins.Equipped(team));
         combatant.StickerChoices = WeaponStickers.ChosenAll();
         combatant.Damaged += (attacker, amount) =>
         {
@@ -1488,6 +1491,14 @@ public class GameManager : MonoBehaviour
                     equipSkin = args[++i];
                     if (equipWeapon != null) WeaponSkins.EquipThisRun(equipWeapon, equipSkin);
                     break;
+                case "-ds-character" when hasValue:
+                    // -ds-character "<name>": plays offline matches as that character (its first-person hands)
+                    testCharacter = args[++i];
+                    break;
+                case "-ds-wear-gloves" when hasValue:
+                    // -ds-wear-gloves <id>: wears those gloves in offline matches (over a character's own hands)
+                    GloveSkins.WearThisRun(args[++i]);
+                    break;
                 case "-ds-forget-skin" when i + 2 < args.Length:
                     // -ds-forget-skin <weapon> <skin>: this run acts as if the game did not have that skin, so it has
                     // to come from another player's game (tests skin sharing)
@@ -1620,8 +1631,8 @@ public class GameManager : MonoBehaviour
                     }
                     break;
                 case "-ds-map" when hasValue:
-                    // -ds-map <dune|village|halloween|industrial|bone>: plays that map this run (not saved); also a hidden
-                    // map (christmas) in a build that has its files (DesertStrikeSetup.BuildWindowsWithHiddenMaps)
+                    // -ds-map <dune|village|christmas|industrial|bone>: plays that map this run (not saved); also a hidden
+                    // map (halloween) in a build that has its files (DesertStrikeSetup.BuildWindowsWithHiddenMaps)
                     string mapId = args[++i];
                     if (MapCatalog.HasFiles(mapId) && (!Edition.Demo || MapCatalog.CanPlay(mapId)))
                     {
@@ -1713,14 +1724,15 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>
-    /// -ds-sticker-gallery (with -ds-stickers, tests): a figure holding an AK-47 with this run's stickers in the sky over
+    /// -ds-sticker-gallery (with -ds-stickers, tests): a figure holding an AK-47 (or the -ds-give gun; with -ds-equip in
+    /// that skin) with this run's stickers in the sky over
     /// the map, seen from its left (the stickers' side) from 1.5, 3, 10 and 25 m: do the stickers stay on the gun, without
     /// flicker, far off? Before those, the same gun lying where a dropped one would at the Terrorists' spawn, seen from
     /// above (stickers up). One -ds-view spot each, for -ds-capture.
     /// </summary>
     void ShowStickerGallery()
     {
-        var weapon = WeaponData.Ak47;
+        var weapon = giveWeapon ?? WeaponData.Ak47;
         string letters = WeaponStickers.Chosen(weapon);
         var go = new GameObject("Sticker gallery") { layer = Ballistics.CharacterLayer };
         go.transform.SetPositionAndRotation(new Vector3(0f, 40f, 0f), Quaternion.Euler(0f, -90f, 0f));   // facing -x: its left side to -z
@@ -1728,6 +1740,7 @@ public class GameManager : MonoBehaviour
         figure.Team = Team.Terrorists;
         figure.DisplayName = "Sticker gallery";
         figure.StickerChoices = WeaponStickers.ChosenAll();
+        figure.SkinChoices = WeaponSkins.EquippedChoices();   // before it buys: its gun is built then
         var body = go.AddComponent<CharacterBody>();
         body.Setup();
         figure.Money = 10000;
@@ -1743,7 +1756,7 @@ public class GameManager : MonoBehaviour
         Vector3 gun = go.transform.position + Vector3.up * 1.3f;
         foreach (float distance in new[] { 1.5f, 3f, 10f, 25f })
             views.Add((gun + new Vector3(0f, 0.2f, -distance), gun));
-        Debug.Log($"[Stickers] Gallery: an AK-47 with '{letters}' on the ground and in a figure's hands, seen from 1.5, 3, 10 and 25 m");
+        Debug.Log($"[Stickers] Gallery: {weapon.Name} with '{letters}' on the ground and in a figure's hands, seen from 1.5, 3, 10 and 25 m");
     }
 
     /// <summary>-ds-freecam-test: once a round is under way, "/freecam", then pretend controls fly forward for 3 s (24 m),

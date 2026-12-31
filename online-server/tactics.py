@@ -24,6 +24,8 @@ from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import bot_knowledge
+
 MAX_PATHS, MAX_POINTS, MAX_KILLS, MAX_BUYS = 8, 32, 16, 20
 SAMPLE = 8                # styles in an answer for the bots
 SAMPLE_DAYS = 60          # only styles played within this long
@@ -103,8 +105,25 @@ def clean(data: dict) -> dict:
     return {"v": 1, "t": _side(data.get("t")), "swat": _side(data.get("swat"))}
 
 
+def seed_same_layout(s):
+    """A new map of an older one's layout (bot_knowledge.SAME_LAYOUT) that has no styles yet starts with each player's
+    style on the older one, so the bots that copy real players have someone to copy from the first day."""
+    for new_map, old_map in bot_knowledge.SAME_LAYOUT.items():
+        if new_map not in getattr(s, "MAPS", ()):
+            continue
+        with s.Transaction() as con:
+            if con.execute("SELECT 1 FROM player_tactics WHERE map = ? LIMIT 1", (new_map,)).fetchone():
+                continue
+            copied = con.execute("INSERT OR IGNORE INTO player_tactics (user_id, map, data, rounds, updated_at) "
+                                 "SELECT user_id, ?, data, rounds, updated_at FROM player_tactics WHERE map = ?",
+                                 (new_map, old_map)).rowcount
+        if copied > 0:
+            print(f"[bots] {new_map} starts with {copied} player style(s) from {old_map}")
+
+
 def install(app, internal, s):
     """Adds the routes. `s` is the server module (database, accounts, limits)."""
+    seed_same_layout(s)
     cache = {}                # map -> (monotonic time, styles)
     lock = threading.Lock()
 

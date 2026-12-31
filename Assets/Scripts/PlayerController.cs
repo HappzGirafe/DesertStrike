@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -144,7 +145,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void Update()
     {
         UseHeld = false;
-        if ((shownSkins != WeaponSkins.Version || shownGloves != GloveSkins.Version) && Self.Current != null)
+        if ((shownSkins != WeaponSkins.Version || shownGloves != GloveSkins.Version || shownCharacter != Self.CharacterSkin)
+            && Self.Current != null)
             BuildViewModel(false);
         else if (shownStickerVersion != WeaponStickers.Version && Self.Current != null)
         {
@@ -470,8 +472,10 @@ public class PlayerController : MonoBehaviour, ICombatantController
 
     int shownSkins;
     int shownGloves;
+    string shownCharacter;   // the character whose hands are shown (CharacterHands)
     int shownStickerVersion;
     string shownStickers = "";
+    List<Renderer> loadedRound;   // the round that shows in the launcher (the Birthday RPG's bitcoin), or null
 
     // The gun in the hands, with its own skin: a gun picked up from someone keeps theirs (on a network client the host
     // says which skin each gun has). `draw`: it has just come out (not only a skin that arrived), so it plays the draw.
@@ -479,6 +483,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     {
         shownSkins = WeaponSkins.Version;
         shownGloves = GloveSkins.Version;
+        shownCharacter = Self.CharacterSkin;
         shownStickerVersion = WeaponStickers.Version;
         // Only a skin that arrived: the hand's inspect plays on, unless the old model was playing its own (the new one
         // starts still).
@@ -506,8 +511,9 @@ public class PlayerController : MonoBehaviour, ICombatantController
         // A model that moves itself (the karambit, the balisong) plays its own draw and inspect: looked for once, here.
         moves = root.GetComponentInChildren<IViewModelMoves>(true);
         balisong = moves as Balisong;
+        loadedRound = WeaponModels.LoadedRound(root);
         handPivot = ViewModelInspect.HandPivot(data, root);
-        hands = FirstPersonHands.Create(viewModel, Self.Team);
+        hands = FirstPersonHands.Create(viewModel, Self.Team, Self.CharacterSkin);
         SetGripPositions(data, muzzle.localPosition.z);
         testInspectDue = ViewModelInspect.HoldInspectAt >= 0f;
         if (draw)
@@ -552,6 +558,10 @@ public class PlayerController : MonoBehaviour, ICombatantController
         if ((Self.IsReloading || IsScoped) && (inspect.Inspecting || viewTime < ownInspectUntil)) StopInspect(true);
         PlaceViewModel(Time.deltaTime);
         viewModel.gameObject.SetActive(!IsScoped && !FreeCam.On);
+        if (loadedRound == null || Self.Current == null) return;
+        // It leaves with the shot; the reload puts the next one in while the hand is down there.
+        bool there = Self.Current.Mag > 0 || (Self.IsReloading && Self.ReloadProgress > 0.5f);
+        foreach (var part in loadedRound) part.enabled = there;
     }
 
     // The gun in the hands: bob, kick and the reload's dip, with the draw and the inspect (moved `deltaTime` on) on top.

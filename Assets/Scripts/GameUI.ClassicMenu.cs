@@ -46,8 +46,9 @@ public partial class GameUI
         rightEnd = FriendlyFireAndSiteRow(right, rightEnd, column);
         y = Mathf.Max(leftEnd, rightEnd) + 6f;
 
-        const float small = 188f, gap = 12f;
-        int count = Edition.Demo ? 2 : 5;   // the demo: LAN GAME and SETTINGS (nothing online, no friends or inventory)
+        const float gap = 12f;
+        int count = Edition.Demo ? 2 : 6;   // the demo: LAN GAME and SETTINGS (nothing online, no friends, inventory or market)
+        float small = Mathf.Min(188f, (w - 300f - count * gap - 40f) / count);   // six fit beside START MATCH
         float buttons = 300f + count * small + count * gap, bx = x + (w - buttons) / 2f;
         if (Button(new Rect(bx, y, 300f, 66f), "START MATCH", true, true, 30)) gm.StartMatch();
         bx += 300f + gap;
@@ -82,6 +83,8 @@ public partial class GameUI
         }
         bx += small + gap;
         if (Button(new Rect(bx, y, small, 66f), "INVENTORY", false, true, 21)) inventoryOpen = true;
+        bx += small + gap;
+        if (Button(new Rect(bx, y, small, 66f), "MARKET", false, true, 21)) OpenMarket();
         bx += small + gap;
         if (Button(new Rect(bx, y, small, 66f), "SETTINGS", false, true, 21)) settingsOpen = true;
         ClassicMenuFooter(x, y + 82f, w);

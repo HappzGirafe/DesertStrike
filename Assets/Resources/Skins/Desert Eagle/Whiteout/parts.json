@@ -1,0 +1,114 @@
+{
+  "parts": [
+    {
+      "name": "Main",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.45,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.45,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.45,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip.001",
+      "texture": "",
+      "color": "#141518",
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#141518",
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.002",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.45,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main.001",
+      "texture": "Whiteout_DesertEagle",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.6,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.003",
+      "texture": "",
+      "color": "#141518",
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.004",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.45,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.005",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.45,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

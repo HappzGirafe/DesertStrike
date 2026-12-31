@@ -19,6 +19,9 @@ public partial class GameUI
     int reelTick;
     readonly List<string> reel = new List<string>();
     string testCase;           // -ds-cases <id>: opens that case once the cases are known (tests)
+    int casePage;              // which cards are shown when there are more cases than fit (1.22.8 has seven)
+    string caseFocus;          // a case to show the page of, once the cases are known (a box-only item was clicked)
+    readonly List<CaseInfo> caseOrder = new List<CaseInfo>();
 
     const float ReelSeconds = 5.5f, TileWidth = 220f, TileGap = 12f;
     const int ReelLength = 40, ReelWinner = 32;
@@ -32,7 +35,25 @@ public partial class GameUI
         { "old", (new Color(0.93f, 0.72f, 0.36f), new Color(0.45f, 0.3f, 0.17f)) },
         { "halloween", (new Color(1f, 0.56f, 0.12f), new Color(0.42f, 0.18f, 0.58f)) },
         { "ice", (new Color(0.55f, 0.86f, 1f), new Color(0.16f, 0.36f, 0.62f)) },
+        // The 1.22.8 boxes: red on dark steel, white on light grey, cyan on black, teal on slate.
+        { "knife", (new Color(0.88f, 0.14f, 0.16f), new Color(0.21f, 0.23f, 0.26f)) },
+        { "white", (new Color(0.97f, 0.98f, 1f), new Color(0.74f, 0.76f, 0.8f)) },
+        { "ls", (new Color(0.12f, 0.9f, 0.97f), new Color(0.05f, 0.055f, 0.06f)) },
+        { "gloves", (new Color(0.15f, 0.73f, 0.68f), new Color(0.23f, 0.28f, 0.34f)) },
     };
+    // The gloves of the 1.22.8 boxes, drawn in their own colours where a picture of gloves stands for them.
+    static readonly Dictionary<string, Color> GloveTints = new Dictionary<string, Color>
+    {
+        { "white", new Color(0.96f, 0.97f, 1f) },
+        { "ls", new Color(0.2f, 0.9f, 1f) },
+        { "shadow", new Color(0.42f, 0.5f, 0.64f) },   // black gloves: their steel-blue piping, so they show on dark
+        { "skulls", new Color(0.2f, 0.42f, 0.95f) },
+        { "rider", new Color(0.3f, 0.8f, 0.75f) },
+    };
+    // The cases the screen showed before the 1.22.8 boxes, in that order: they keep the first page as it was.
+    static readonly string[] EarlierCases = { "neon", "old", "halloween", "ice" };
+    const int CasesPerPage = 3;   // as many cards as fit at their size; more cases go on further pages
+    const string StickerKind = "sticker";   // a sticker's letter in the account's items ("sticker/A")
     static readonly Color RareGold = new Color(1f, 0.76f, 0.22f), RareViolet = new Color(0.72f, 0.4f, 1f), RareBlue = new Color(0.3f, 0.62f, 1f);
     static readonly Color TokenGrey = new Color(0.72f, 0.74f, 0.78f);
     static readonly Dictionary<string, Texture2D> casePictures = new Dictionary<string, Texture2D>();
@@ -43,15 +64,23 @@ public partial class GameUI
         casesOpen = true;
         openingCase = null;
         caseProblem = null;
+        casePage = 0;
         preview.Hide();   // People's or the gloves' preview, when one of their case-only items opened this
         Online.RefreshTokens();
     }
 
     /// <summary>A case-only item (a character, the Ice gloves, the Ice M4A1) was clicked: the cases, or first the online
     /// log-in.</summary>
-    void OpenCasesOrLogIn()
+    void OpenCasesOrLogIn() => OpenCasesOrLogInAt(null);
+
+    /// <summary>The same for an item of a known case or box (its id, e.g. "white"): the cases open on its page.</summary>
+    void OpenCasesOrLogInAt(string caseId)
     {
-        if (Accounts.IsOnline) OpenCases();
+        if (Accounts.IsOnline)
+        {
+            OpenCases();
+            caseFocus = caseId;
+        }
         else OpenAccount("Log in online to open cases with Tokens", online: true);
     }
 
@@ -90,14 +119,15 @@ public partial class GameUI
 
     void DrawCaseCards(float x, float y, float w)
     {
-        var cases = Online.Cases;
+        var cases = OrderedCases();
         if (testCase != null && !Online.Busy)
         {
-            var test = cases.Find(k => k.id == testCase);
-            if (test != null)
+            int at = cases.FindIndex(k => k.id == testCase);
+            if (at >= 0)
             {
                 testCase = null;
-                StartOpening(test);
+                casePage = at / CasesPerPage;   // its page, for when it has been opened
+                StartOpening(cases[at]);
                 return;
             }
         }
@@ -109,20 +139,32 @@ public partial class GameUI
             Label(new Rect(x, y + 360f, w, 40f), Online.Tokens < 0 ? "Asking the server..." : "No cases right now.", 24, Dim, TextAnchor.MiddleCenter);
             return;
         }
-        const float gap = 30f;
-        float cw = (w - 80f - gap * (cases.Count - 1)) / cases.Count, top = y + 130f;
-        for (int i = 0; i < cases.Count; i++)
+        if (caseFocus != null)   // a box-only item opened the cases: its box's page
         {
-            var info = cases[i];
+            int at = cases.FindIndex(k => k.id == caseFocus);
+            if (at >= 0) casePage = at / CasesPerPage;
+            caseFocus = null;
+        }
+        // Up to three cards at the size three always had; more cases (1.22.8 has seven) go on further pages.
+        int pages = (cases.Count + CasesPerPage - 1) / CasesPerPage;
+        casePage = Mathf.Clamp(casePage, 0, pages - 1);
+        int first = casePage * CasesPerPage, onPage = Mathf.Min(CasesPerPage, cases.Count - first);
+        int slots = pages > 1 ? CasesPerPage : cases.Count;
+        const float gap = 30f;
+        float cw = (w - 80f - gap * (slots - 1)) / slots, top = y + 130f;
+        float startX = x + 40f + (slots - onPage) * (cw + gap) / 2f;   // a last page with fewer cards has them in the middle
+        for (int i = 0; i < onPage; i++)
+        {
+            var info = cases[first + i];
             var (main, second) = CaseColors.TryGetValue(info.id, out var colors) ? colors : (Gold, new Color(0.3f, 0.3f, 0.35f));
-            var card = new Rect(x + 40f + i * (cw + gap), top, cw, 560f);
+            var card = new Rect(startX + i * (cw + gap), top, cw, 560f);
             float hover = Hover(card);
             Glow(card, new Color(main.r, main.g, main.b, 0.12f + 0.18f * hover), 22f);
             Round(card, new Color(0.06f, 0.065f, 0.08f, 0.95f), 18f);
             Fade(new Rect(card.x + 2f, card.y + 2f, card.width - 4f, 260f), new Color(main.r, main.g, main.b, 0.14f));
             Outline(card, new Color(main.r, main.g, main.b, 0.35f + 0.4f * hover), 18f);
 
-            // Its own picture if the game has one (the Ice case's chest), else a case drawn in its colours.
+            // Its own picture if the game has one (the Ice case's chest, the 1.22.8 boxes), else a case drawn in its colours.
             var picture = CasePicture(info.id);
             float pictureWidth = Mathf.Min(300f, card.width - 24f);
             if (picture != null)
@@ -134,16 +176,28 @@ public partial class GameUI
             if (odds) DrawCaseOdds(info, new Rect(card.x + 36f, card.y + 268f, card.width - 72f, 110f));
             else
             {
-                left = info.items.FindAll(item => !OwnsItem(item)).Count;
-                Label(new Rect(card.x, card.y + 268f, card.width, 28f), $"{left} of {info.items.Count} skins still to get", 18, Dim, TextAnchor.MiddleCenter);
+                // One the account has up for sale on the market is still theirs: the case does not give it either.
+                left = info.items.FindAll(item => !OwnsItem(item) && !Online.IsSelling(item)).Count;
+                bool knives = info.items.TrueForAll(item => KindOf(item) == WeaponData.Knife.Id);   // the Knife box
+                bool gloves = info.items.TrueForAll(item => KindOf(item) == GloveSkins.ShopId);     // the Glove box
+                Label(new Rect(card.x, card.y + 268f, card.width, 28f), knives ? $"{left} of {info.items.Count} knives still to get"
+                      : gloves ? $"{left} of {info.items.Count} gloves still to get"
+                      : $"{left} of {info.items.Count} skins still to get", 18, Dim, TextAnchor.MiddleCenter);
 
-                // A few of its skins, as swatches.
+                // A few of its skins, as swatches (gloves: each pair's glove in its own colour).
                 int shown = Mathf.Min(6, info.items.Count);
                 float sw = 46f, sx = card.center.x - (shown * sw + (shown - 1) * 8f) / 2f;
                 for (int k = 0; k < shown; k++)
                 {
                     string item = info.items[k * info.items.Count / shown];
-                    SkinChip(new Rect(sx + k * (sw + 8f), card.y + 312f, sw, sw), SkinOfItem(item, out _), RarityColor(PriceOfItem(item)));
+                    var chip = new Rect(sx + k * (sw + 8f), card.y + 312f, sw, sw);
+                    var rarity = RarityColor(PriceOfItem(item));
+                    if (KindOf(item) == GloveSkins.ShopId)
+                    {
+                        Round(chip, new Color(rarity.r, rarity.g, rarity.b, 0.18f), 8f);
+                        DrawGloveIcon(new Rect(chip.x + sw * 0.1f, chip.y + sw * 0.1f, sw * 0.8f, sw * 0.8f), GloveColor(IdOf(item), rarity));
+                    }
+                    else SkinChip(chip, SkinOfItem(item, out _), rarity);
                 }
             }
             var pill = new Rect(card.center.x - 90f, card.y + 384f, 180f, 44f);
@@ -156,11 +210,66 @@ public partial class GameUI
             if (Button(new Rect(card.x + 30f, card.y + 460f, card.width - 60f, 66f), text, !all && enough, !all && enough && !Online.Busy, 26))
                 StartOpening(info);
         }
+        if (pages > 1) DrawCasePages(x, w, top, pages);
         if (caseProblem != null) Label(new Rect(x, top + 580f, w, 30f), caseProblem, 19, Danger, TextAnchor.MiddleCenter);
         else if (Online.Tokens >= 0 && cases.TrueForAll(k => Online.Tokens < k.price))   // none affordable: how Tokens are earned
             WrapLabel(new Rect(x + 80f, top + 576f, w - 160f, 64f),
                       $"Earn more in matches: 1 for every kill and 5 for every win, times the bots' difficulty (Easy x0, Normal x1, Hard x1.5, Extreme x2).",
                       18, Dim);
+    }
+
+    // The cases in the order the screen shows them: the newest (the 1.22.8 boxes) first, then the ones the screen had
+    // before, each group as the server lists it. A server without new cases keeps the order it always had.
+    List<CaseInfo> OrderedCases()
+    {
+        caseOrder.Clear();
+        foreach (var info in Online.Cases)
+            if (System.Array.IndexOf(EarlierCases, info.id) < 0) caseOrder.Add(info);
+        foreach (var info in Online.Cases)
+            if (System.Array.IndexOf(EarlierCases, info.id) >= 0) caseOrder.Add(info);
+        return caseOrder;
+    }
+
+    float nextCaseTurn;   // the mouse wheel turns one page at a time
+
+    // The pages of cards: round arrows over the row's outer edges (beside the pictures, clear of the texts) and dots
+    // under it; the mouse wheel over the cards and the Left and Right keys turn them too.
+    void DrawCasePages(float x, float w, float top, int pages)
+    {
+        var e = Event.current;
+        int turn = 0;
+        if (e.type == EventType.ScrollWheel && new Rect(x, top, w, 560f).Contains(e.mousePosition) && e.delta.y != 0f)
+        {
+            if (Time.unscaledTime >= nextCaseTurn) turn = e.delta.y > 0f ? 1 : -1;
+            nextCaseTurn = Time.unscaledTime + 0.25f;
+            e.Use();
+        }
+        else if (e.type == EventType.KeyDown && (e.keyCode == KeyCode.LeftArrow || e.keyCode == KeyCode.RightArrow))
+        {
+            turn = e.keyCode == KeyCode.RightArrow ? 1 : -1;
+            e.Use();
+        }
+        if (casePage > 0 && ArrowButton(new Rect(x + 10f, top + 86f, 60f, 60f), "prev")) turn = -1;
+        if (casePage < pages - 1 && ArrowButton(new Rect(x + w - 70f, top + 86f, 60f, 60f), "next")) turn = 1;
+        casePage = Mathf.Clamp(casePage + turn, 0, pages - 1);
+
+        const float dot = 12f, step = 24f;
+        float dx = x + w / 2f - (pages * step - (step - dot)) / 2f;
+        for (int i = 0; i < pages; i++)
+            Round(new Rect(dx + i * step, top + 566f, dot, dot), i == casePage ? Gold : new Color(1f, 1f, 1f, 0.25f), dot / 2f);
+    }
+
+    /// <summary>A round button with an arrow on it ("prev" or "next" of <see cref="Icons"/>), for turning pages.</summary>
+    bool ArrowButton(Rect r, string icon, bool interactable = true)
+    {
+        float hover = interactable ? Hover(r) : 0f, radius = Mathf.Min(r.width, r.height) / 2f;
+        if (interactable) Glow(r, new Color(Gold.r, Gold.g, Gold.b, 0.1f + 0.22f * hover), 14f);
+        Round(r, Color.Lerp(new Color(0.1f, 0.105f, 0.125f, 0.96f), new Color(0.22f, 0.23f, 0.27f, 0.98f), hover), radius);
+        Outline(r, new Color(Gold.r, Gold.g, Gold.b, interactable ? 0.45f + 0.4f * hover : 0.12f), radius);
+        float s = Mathf.Min(r.width, r.height) * 0.5f;
+        Icons.Draw(new Rect(r.center.x - s / 2f, r.center.y - s / 2f, s, s), icon,
+                   interactable ? Color.Lerp(Gold, Color.white, 0.5f * hover) : new Color(1f, 1f, 1f, 0.22f));
+        return GUI.Button(r, GUIContent.none, GUIStyle.none) && interactable;
     }
 
     // A case, drawn: a box with a lid, metal corners and a lock, in the case's colours.
@@ -219,17 +328,18 @@ public partial class GameUI
         public readonly List<string> Ids = new List<string>();
     }
 
-    // A case's chances in short lines: an item a line, but all the Token prizes on one ("Tokens 54%") and characters with
-    // the same chance on one ("Grinch, Santa or Elf 10%": the Ice case gives one of the three).
+    // A case's chances in short lines: an item a line, but all the Token prizes on one ("Tokens 54%") and, in the Ice
+    // case, characters with the same chance on one ("Grinch, Santa or Elf 10%": it gives one of the three).
     static List<OddsLine> OddsLines(CaseInfo info)
     {
         var lines = new List<OddsLine>();
+        bool together = info.id == "ice";
         for (int i = 0; i < info.items.Count; i++)
         {
             string item = info.items[i], kind = KindOf(item);
             float chance = info.odds[i];
             var line = lines.Find(l => l.Kind == kind && (kind == TokensKind
-                                       || kind == CharacterSkins.ShopId && Mathf.Abs(l.Each - chance) < 0.01f));
+                                       || together && kind == CharacterSkins.ShopId && Mathf.Abs(l.Each - chance) < 0.01f));
             if (line == null) lines.Add(line = new OddsLine { Kind = kind, First = item, Each = chance });
             line.Percent += chance;
             line.Ids.Add(IdOf(item));
@@ -253,19 +363,22 @@ public partial class GameUI
         return weapon != null ? $"{skin?.Name ?? line.Ids[0]} {weapon.Name}" : line.First;
     }
 
-    // The chances on a case's card: a dot in each line's colour, its name and its percent.
+    // The chances on a case's card: a dot in each line's colour, its name and its percent. Up to five lines as the Ice
+    // case has them; more (the White box has seven) get a little more room and a smaller font.
     void DrawCaseOdds(CaseInfo info, Rect area)
     {
         var lines = OddsLines(info);
+        if (lines.Count > 5) area = new Rect(area.x, area.y - 4f, area.width, area.height + 10f);
         float height = Mathf.Min(22f, area.height / Mathf.Max(1, lines.Count));
+        int size = lines.Count > 5 ? Mathf.Max(13, Mathf.RoundToInt(height - 2.5f)) : 18;
         for (int i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
             var color = ChanceColor(line.First, line.Each);
             var rect = new Rect(area.x, area.y + i * height, area.width, height);
             Round(new Rect(rect.x, rect.center.y - 5f, 10f, 10f), color, 5f);
-            FitLabel(new Rect(rect.x + 18f, rect.y, rect.width - 90f, rect.height), OddsName(line), 18, Color.white);
-            Text(new Rect(rect.xMax - 70f, rect.y, 70f, rect.height), PercentText(line.Percent), 18, color, TextAnchor.MiddleRight);
+            FitLabel(new Rect(rect.x + 18f, rect.y, rect.width - 90f, rect.height), OddsName(line), size, Color.white);
+            Text(new Rect(rect.xMax - 70f, rect.y, 70f, rect.height), PercentText(line.Percent), size, color, TextAnchor.MiddleRight);
         }
     }
 
@@ -394,10 +507,14 @@ public partial class GameUI
         }
         else if (kind == GloveSkins.ShopId)
         {
-            var gloves = GloveSkins.Find(id);
-            preview.ShowGlove(gloves);
-            GUI.DrawTexture(previewRect, preview.Texture, ScaleMode.ScaleToFit);
-            equip = () => GloveSkins.Equip(gloves);
+            var gloves = KnownGlove(id);
+            if (gloves != null)
+            {
+                preview.ShowGlove(gloves);
+                GUI.DrawTexture(previewRect, preview.Texture, ScaleMode.ScaleToFit);
+                equip = () => GloveSkins.Equip(gloves);
+            }
+            else DrawGloveIcon(new Rect(previewRect.center.x - 70f, previewRect.y + 30f, 140f, 140f), GloveColor(id, ItemColor(openingCase, won)));
         }
         else if (SkinOfItem(won, out var weapon) is WeaponSkin skin)
         {
@@ -449,10 +566,10 @@ public partial class GameUI
             // A case with odds: a picture of the kind, the kind, and the character's or gloves' name or the Tokens.
             var icon = new Rect(r.center.x - 30f, r.y + 12f, 60f, 60f);
             if (character) DrawPersonIcon(icon, color);
-            else if (gloves) DrawGloveIcon(icon, color);
+            else if (gloves) DrawGloveIcon(icon, GloveColor(id, color));   // the White and LS gloves in their own colours
             else DrawTokenIcon(icon, color);
             FitLabel(new Rect(r.x + 8f, r.y + 76f, r.width - 16f, 30f), character ? "Character" : gloves ? "Gloves" : "Tokens", 19, Dim, TextAnchor.MiddleCenter);
-            FitLabel(new Rect(r.x + 8f, r.y + 102f, r.width - 16f, 32f), gloves ? GloveSkins.Find(id).Name : tokens ? "+" + id : id, 22, Color.white, TextAnchor.MiddleCenter);
+            FitLabel(new Rect(r.x + 8f, r.y + 102f, r.width - 16f, 32f), gloves ? GloveName(id) : tokens ? "+" + id : id, 22, Color.white, TextAnchor.MiddleCenter);
         }
         else
         {
@@ -500,7 +617,8 @@ public partial class GameUI
         Text(coin, "T", Mathf.RoundToInt(s * 0.5f), new Color(0.1f, 0.11f, 0.13f, 0.9f), TextAnchor.MiddleCenter);
     }
 
-    // A skin's colours as a square; a skin that is a model of its own (no colours to show): a gun in its rarity's colour.
+    // A skin's colours as a square; a skin that is a model of its own (no colours to show): a gun (a knife, for a knife's
+    // skin) in its rarity's colour.
     static void SkinChip(Rect r, WeaponSkin skin, Color rarity)
     {
         var material = skin != null ? WeaponSkins.MaterialFor(skin, SkinPart.Main) : null;
@@ -510,7 +628,20 @@ public partial class GameUI
             return;
         }
         Round(r, new Color(rarity.r, rarity.g, rarity.b, 0.18f), 8f);
-        Icons.Draw(new Rect(r.x + r.width * 0.12f, r.y + r.height * 0.12f, r.width * 0.76f, r.height * 0.76f), "gun", rarity);
+        var inner = new Rect(r.x + r.width * 0.12f, r.y + r.height * 0.12f, r.width * 0.76f, r.height * 0.76f);
+        if (skin != null && skin.WeaponId == WeaponData.Knife.Id) DrawKnifeIcon(inner, rarity);
+        else Icons.Draw(inner, "gun", rarity);
+    }
+
+    // A knife, drawn level: a dark handle, a guard and a blade with a rounded point. (Not tilted: a turned GUI.matrix
+    // would not follow the clipping of the reel and the market's lists.)
+    static void DrawKnifeIcon(Rect r, Color color)
+    {
+        float s = Mathf.Min(r.width, r.height), left = r.center.x - s * 0.5f, mid = r.center.y;
+        Round(new Rect(left, mid - s * 0.09f, s * 0.34f, s * 0.18f), Color.Lerp(color, Color.black, 0.4f), s * 0.07f);   // the handle
+        Round(new Rect(left + s * 0.33f, mid - s * 0.18f, s * 0.07f, s * 0.36f), color, s * 0.03f);                        // the guard
+        Round(new Rect(left + s * 0.4f, mid - s * 0.11f, s * 0.38f, s * 0.22f), color, s * 0.02f);                          // the blade
+        Round(new Rect(left + s * 0.7f, mid - s * 0.11f, s * 0.3f, s * 0.15f), color, s * 0.075f);                          // its point
     }
 
     // Blue for the cheaper skins, purple, gold for the dearest.
@@ -541,15 +672,18 @@ public partial class GameUI
         return slash > 0 ? item.Substring(slash + 1) : "";
     }
 
-    /// <summary>An item as the result names it: "M4A1 | Ice", "Grinch", "Ice gloves", "+250 Tokens".</summary>
+    /// <summary>An item as the game names it: "M4A1 | Ice", "Grinch", "Ice gloves", "Sticker A", "+250 Tokens". One this
+    /// game does not know shows as the server names it ("rpg/Future"), or with the id for the name it lacks.</summary>
     static string ItemName(string item)
     {
         string kind = KindOf(item), id = IdOf(item);
+        if (kind.Length == 0 || id.Length == 0) return item ?? "";
         if (kind == CharacterSkins.ShopId) return id;
-        if (kind == GloveSkins.ShopId) return $"{GloveSkins.Find(id).Name} gloves";
+        if (kind == GloveSkins.ShopId) return $"{GloveName(id)} gloves";
         if (kind == TokensKind) return $"+{id} Tokens";
+        if (kind == StickerKind) return IsStickerLetter(id) ? $"Sticker {id}" : item;
         var skin = SkinOfItem(item, out var weapon);
-        return $"{(weapon != null ? weapon.Name : kind)} | {(skin != null ? skin.Name : id)}";
+        return weapon != null ? $"{weapon.Name} | {(skin != null ? skin.Name : id)}" : item;
     }
 
     /// <summary>The skin a case names ("weapon/skin"), and its weapon; null when this game has no such skin.</summary>
@@ -559,7 +693,27 @@ public partial class GameUI
         if (string.IsNullOrEmpty(item)) return null;
         var parts = item.Split('/');
         if (parts.Length != 2) return null;
-        weapon = WeaponData.Find(parts[0]);
+        weapon = WeaponById(parts[0]);
         return weapon != null ? WeaponSkins.For(weapon).Find(s => s.Id == parts[1]) : null;
     }
+
+    /// <summary>The weapon with this id as the server names it ("ak47"), or null (an item that is no weapon's skin).</summary>
+    static WeaponData WeaponById(string id) =>
+        string.IsNullOrEmpty(id) ? null : System.Array.Find(WeaponData.All, w => string.Equals(w.Id, id, System.StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>The gloves with this id, or null for gloves this game does not know (GloveSkins.Find gives the default
+    /// ones then).</summary>
+    static GloveSkin KnownGlove(string id)
+    {
+        var gloves = string.IsNullOrEmpty(id) ? null : GloveSkins.Find(id);
+        return gloves != null && string.Equals(gloves.Id, id, System.StringComparison.OrdinalIgnoreCase) ? gloves : null;
+    }
+
+    /// <summary>The gloves' name ("LS"), or their id for gloves this game does not know.</summary>
+    static string GloveName(string id) => KnownGlove(id)?.Name ?? id;
+
+    /// <summary>The colour a picture of these gloves is drawn in: the White box's white, the LS box's cyan; else
+    /// <paramref name="otherwise"/> (the rarity's, as the Ice gloves always were).</summary>
+    static Color GloveColor(string id, Color otherwise) =>
+        id != null && GloveTints.TryGetValue(id.ToLowerInvariant(), out var tint) ? tint : otherwise;
 }

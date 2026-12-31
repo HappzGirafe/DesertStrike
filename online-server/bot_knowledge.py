@@ -84,8 +84,29 @@ def check_cells(raw: List[float]) -> list:
     return cells
 
 
+# A map made on an older one's layout, in the same game coordinates: until people have played it, its bots start from
+# what was learned on the older one (copied when the server starts with the new map in MAPS and it has nothing yet).
+SAME_LAYOUT = {"christmas": "village"}
+
+
+def seed_same_layout(s):
+    """Copies the older map's cells to each new map of the same layout that has none yet; from then on it learns alone."""
+    for new_map, old_map in SAME_LAYOUT.items():
+        if new_map not in getattr(s, "MAPS", ()):
+            continue
+        with s.Transaction() as con:
+            if con.execute("SELECT 1 FROM bot_knowledge WHERE map = ? LIMIT 1", (new_map,)).fetchone():
+                continue
+            copied = con.execute("INSERT INTO bot_knowledge (map, team, kind, cx, cy, cz, weight, dx, dz, updated_at) "
+                                 "SELECT ?, team, kind, cx, cy, cz, weight, dx, dz, updated_at FROM bot_knowledge WHERE map = ?",
+                                 (new_map, old_map)).rowcount
+        if copied > 0:
+            print(f"[bots] {new_map} starts from what was learned on {old_map} ({copied} cells)")
+
+
 def install(app, internal, s):
     """Adds the routes. `s` is the server module (database, accounts, limits)."""
+    seed_same_layout(s)
     cache = {}                # map -> (monotonic time, answer)
     lock = threading.Lock()
 

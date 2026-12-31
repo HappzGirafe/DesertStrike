@@ -7,7 +7,8 @@ using UnityEngine;
 /// Writes Assets/Resources/Skins/index.json from the skin folders (Skins/&lt;weapon name&gt;/&lt;skin name&gt;/) and the
 /// default model folders (Models/&lt;weapon name&gt;/model.fbx), so the game knows what exists, and packs each skin to
 /// send to games that do not have it (SkinPackBuilder). It runs by itself whenever something in those folders
-/// changes, and before every build. It also keeps the gun models readable for the stickers (KeepModelsReadable).
+/// changes, and before every build. It also keeps the gun models readable for the stickers (KeepModelsReadable) and
+/// the parts' names in models of a single part (KeepPartNames).
 /// </summary>
 public class SkinIndexBuilder : AssetPostprocessor
 {
@@ -19,6 +20,7 @@ public class SkinIndexBuilder : AssetPostprocessor
     public static void Build()
     {
         KeepModelsReadable();
+        KeepPartNames();
         var index = MakeIndex();
         SkinPackBuilder.Build(index);
 
@@ -105,6 +107,27 @@ public class SkinIndexBuilder : AssetPostprocessor
                 importer.isReadable = true;
                 importer.SaveAndReimport();
                 Debug.Log($"[Stickers] Read/Write on for {path} (stickers read its triangles)");
+            }
+        }
+    }
+
+    // Unity makes the only object of a model file the model itself and names it after the file. parts.json knows it by its
+    // own name, so the game would not find its look (the Birthday RPG's bitcoin came out in plain dark metal). With
+    // "preserve hierarchy" it stays a part of the model, under its own name, like the parts of all the others.
+    static void KeepPartNames()
+    {
+        foreach (string folder in new[] { ModelsFolder, SkinsFolder })
+        {
+            if (!Directory.Exists(folder)) continue;
+            foreach (string file in Directory.GetFiles(folder, "*.fbx", SearchOption.AllDirectories))
+            {
+                string path = file.Replace(Path.DirectorySeparatorChar, '/');
+                if (!(AssetImporter.GetAtPath(path) is ModelImporter importer) || importer.preserveHierarchy) continue;
+                var model = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (model == null || !model.TryGetComponent<MeshFilter>(out _)) continue;   // its parts are children: named
+                importer.preserveHierarchy = true;
+                importer.SaveAndReimport();
+                Debug.Log($"[Skins] {path} has a single part: its own name is kept");
             }
         }
     }

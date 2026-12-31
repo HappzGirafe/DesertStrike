@@ -71,6 +71,35 @@ public class CaseWin
     public int Prize;          // the Tokens it gave, else 0
 }
 
+/// <summary>An item up for sale on the player market (online-server/market.py, 1.22.8), at its seller's price.</summary>
+[Serializable]
+public class MarketListing
+{
+    public int id;              // the sale's own number (never used again once it is over)
+    public string item, seller; // "ak47/Riptide", and the seller's nickname
+    public int price;           // what the buyer pays, in Tokens
+    public bool mine;           // the caller's own sale
+}
+
+/// <summary>One of the caller's market sales that went through: the price, the tax, and what the seller got.</summary>
+[Serializable]
+public class MarketSale
+{
+    public string item, buyer;
+    public int price, tax, got;
+    public double sold_at;      // seconds since 1970 (UTC)
+}
+
+/// <summary>The market as GET /market and its POSTs send it: its rules, every sale open now (by item, the cheapest
+/// first) and the caller's last sales, the newest first.</summary>
+[Serializable]
+public class MarketInfo
+{
+    public int tax_percent = 10, min_price = 10, max_price = 100000, max_listings = 30;
+    public List<MarketListing> listings = new List<MarketListing>();
+    public List<MarketSale> sold = new List<MarketSale>();
+}
+
 /// <summary>The admin panel's view of a player's account (online-server/admin.py).</summary>
 [Serializable]
 public class AdminPlayer
@@ -150,9 +179,13 @@ public class OnlineClient : MonoBehaviour
         public string won, duplicate;   // POST /tokens/open: the prize, and (a case with odds) the item it replaced
         public int prize;               // the Tokens a case with odds gave
         public List<string> owned = new List<string>();
+        public List<string> selling = new List<string>();   // 1.22.8: the account's items up for sale on the market
         public List<ShopItem> shop = new List<ShopItem>();
         public List<CaseInfo> cases = new List<CaseInfo>();
     }
+    [Serializable] class MarketAnswer { public MarketInfo market; public int listed; public string bought; }
+    [Serializable] class SellBody { public string item; public int price; }
+    [Serializable] class SaleBody { public int id; }
     [Serializable] class MatchBody { public int kills, rounds; public bool won; public float seconds; public string difficulty; }
     [Serializable] class CaseBody { public string @case; }
     [Serializable] class AdventBody { public int season, day; }
@@ -215,7 +248,13 @@ public class OnlineClient : MonoBehaviour
     /// <summary>Why a match paid less than it might have (Easy bots, today's limit), shown with the amount; or null.</summary>
     public string LastEarnedNote { get; private set; }
     readonly HashSet<string> ownedSkins = new HashSet<string>();
+    readonly HashSet<string> selling = new HashSet<string>();
+    // JSON names looked for in an answer: JsonUtility leaves a list out of an answer that has none (an older server).
+    const string SellingKey = "\"selling\"";
+    const string MarketKey = "\"market\"";
     readonly Dictionary<string, int> skinPrices = new Dictionary<string, int>();
+    /// <summary>The account's items ("ak47/Gold", "glove/ice", "sticker/A"...), sorted: what the market can sell.</summary>
+    public List<string> OwnedItems { get; } = new List<string>();
     /// <summary>The cases on sale (the server's list; empty until the Tokens are known).</summary>
     public List<CaseInfo> Cases { get; private set; } = new List<CaseInfo>();
     public AdventInfo Advent { get; private set; }
@@ -231,6 +270,13 @@ public class OnlineClient : MonoBehaviour
     /// <summary>A skin's price in Tokens (the server's, else <paramref name="fallback"/>, skin.json's).</summary>
     public int PriceOf(string weapon, string skin, int fallback) => skinPrices.TryGetValue(weapon + "/" + skin, out int price) ? price : fallback;
 
+    /// <summary>Whether the account has this item up for sale on the market: it is still theirs (nobody sells it to them
+    /// again), but not to use until the sale is cancelled (online-server/market.py).</summary>
+    public bool IsSelling(string kind, string id) => selling.Contains(kind + "/" + id);
+
+    /// <summary>The same for an item as the market names it ("ak47/Riptide").</summary>
+    public bool IsSelling(string item) => item != null && selling.Contains(item);
+
     void UseTokens(string text)
     {
         var answer = JsonUtility.FromJson<TokensAnswer>(text);
@@ -241,6 +287,20 @@ public class OnlineClient : MonoBehaviour
         foreach (var owned in answer.owned) ownedSkins.Add(owned);
         // The Ice gloves may have come (a case, an admin) or become known (just logged in): the hands are built again.
         if (ownedChanged) GloveSkins.OwnershipChanged();
+        if (ownedChanged || OwnedItems.Count != ownedSkins.Count)
+        {
+            OwnedItems.Clear();
+            OwnedItems.AddRange(ownedSkins);
+            OwnedItems.Sort(StringComparer.Ordinal);
+            MarketRevision++;
+        }
+        // What is up for sale (1.22.8 servers). An answer without the list (an older server) leaves it as it was.
+        if (text.Contains(SellingKey) && !selling.SetEquals(answer.selling ?? new List<string>()))
+        {
+            selling.Clear();
+            if (answer.selling != null) foreach (var item in answer.selling) selling.Add(item);
+            MarketRevision++;
+        }
         skinPrices.Clear();
         foreach (var item in answer.shop) skinPrices[item.weapon + "/" + item.skin] = item.price;
         if (answer.cases != null) Cases = answer.cases;
@@ -352,6 +412,103 @@ public class OnlineClient : MonoBehaviour
             busy--;
             done?.Invoke(message);
         });
+    }
+
+    // ----------------------------------------------------------------- the market (online-server/market.py, 1.22.8)
+
+    /// <summary>The player market: its rules, every item up for sale and the account's last sales; null until GET /market
+    /// has answered for this account.</summary>
+    public MarketInfo Market { get; private set; }
+    /// <summary>Goes up whenever the market, the account's items or what it sells change (screens make their lists again).</summary>
+    public int MarketRevision { get; private set; }
+
+    /// <summary>The market's cut of a sale at this price, as the server works it out: the percent, rounded up to whole
+    /// Tokens, so every sale pays at least 1 (100 -> 10, 15 -> 2, 10 -> 1). The seller gets the price less this.</summary>
+    public static int MarketTax(int price, int percent) => price <= 0 ? 0 : (int)(((long)price * percent + 99) / 100);
+
+    /// <summary>Asks for the market (and the Tokens with it). False when it does not ask now: not logged in, already
+    /// asking, or a sale or purchase under way (its answer brings the market). Else <paramref name="done"/> is called
+    /// once, with what went wrong or null.</summary>
+    public bool RefreshMarket(Action<string> done = null)
+    {
+        if (!LoggedIn || Busy || asking.Contains("market")) return false;
+        int revision = tokenRevision;
+        string account = User.id;
+        Ask("market", "GET", "/market", null, text =>
+        {
+            try
+            {
+                // A sale, a cancel or a purchase since: its own answer is newer than this one.
+                if (revision == tokenRevision && User?.id == account)
+                {
+                    UseTokens(text);
+                    UseMarket(text);
+                }
+            }
+            finally
+            {
+                done?.Invoke(null);
+            }
+        }, (code, message) => done?.Invoke(User?.id != account ? null
+                                            : code == 404 ? "This online server has no market yet." : message));   // one before 1.22.8
+        return true;
+    }
+
+    /// <summary>Puts one of the account's items up for sale at this price (it leaves the account's items until it is sold
+    /// or the sale is cancelled). <paramref name="done"/> gets what went wrong, or null.</summary>
+    public void SellOnMarket(string item, int price, Action<string> done) =>
+        MarketPost("/market/sell", new SellBody { item = item, price = price }, answer => done?.Invoke(null), done);
+
+    /// <summary>Takes the account's own sale back: the item is theirs to use again.</summary>
+    public void CancelSale(int id, Action<string> done) =>
+        MarketPost("/market/cancel", new SaleBody { id = id }, answer => done?.Invoke(null), done);
+
+    /// <summary>Buys a sale for its price. <paramref name="done"/> gets the item bought and null, or null and what went
+    /// wrong ("That item was sold already.").</summary>
+    public void BuyOnMarket(int id, Action<string, string> done) =>
+        MarketPost("/market/buy", new SaleBody { id = id }, answer => done?.Invoke(answer.bought, null), problem => done?.Invoke(null, problem));
+
+    // A market request that changes the account: the answer brings the Tokens, the items and the market as they are now.
+    // A refusal asks for the market again (it may have changed: a sale sold meanwhile).
+    void MarketPost(string path, object body, Action<MarketAnswer> ok, Action<string> fail)
+    {
+        string account = User?.id;
+        if (account == null)
+        {
+            fail?.Invoke("Log in online to use the market.");
+            return;
+        }
+        tokenRevision++;   // a balance or a market asked for before this must not hide what it did
+        busy++;
+        Ask(null, "POST", path, body, text =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            UseTokens(text);
+            var answer = UseMarket(text);
+            Debug.Log($"[Online] Market: {path} {JsonUtility.ToJson(body)} done{(answer.bought != null ? ", got " + answer.bought : "")} (now {Tokens} Tokens)");
+            ok?.Invoke(answer);
+        }, (code, message) =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            Debug.Log($"[Online] Market: {path} refused ({code}): {message}");
+            RefreshMarket();
+            fail?.Invoke(message);
+        });
+    }
+
+    MarketAnswer UseMarket(string text)
+    {
+        var answer = JsonUtility.FromJson<MarketAnswer>(text);
+        if (answer.market != null && answer.market.listings != null && text.Contains(MarketKey))
+        {
+            answer.market.sold ??= new List<MarketSale>();
+            Market = answer.market;
+            MarketRevision++;
+        }
+        if (string.IsNullOrEmpty(answer.bought)) answer.bought = null;
+        return answer;
     }
 
     // An online room's match is paid by the API when its game host reports the end: a few seconds after the match,
@@ -753,6 +910,9 @@ public class OnlineClient : MonoBehaviour
         LinkSource = localBefore ?? Accounts.LastLocalName;
         syncedProfile = JsonUtility.ToJson(CurrentProfile());
         nextPresence = nextRooms = nextFriends = 0f;
+        Market = null;   // another account's market ("mine") until this one's comes
+        selling.Clear();
+        MarketRevision++;
         RefreshTokens();
         Debug.Log($"[Online] Logged in as {user.nick}");
     }
@@ -800,6 +960,10 @@ public class OnlineClient : MonoBehaviour
         Advent = null;
         if (ownedSkins.Count > 0) GloveSkins.OwnershipChanged();   // the Ice gloves come off with the account
         ownedSkins.Clear();
+        OwnedItems.Clear();
+        selling.Clear();
+        Market = null;
+        MarketRevision++;
         AskLink = false;
         if (Accounts.IsOnline) Accounts.LogOut();
         if (wasIn) Debug.Log("[Online] Logged out" + (why != null ? ": " + why : ""));

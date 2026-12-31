@@ -3,7 +3,8 @@
 A small Counter-Strike-style shooter made in Unity 6.3 (built-in render pipeline, no extra packages or assets).
 Terrorists vs SWAT, round-based, with a buy menu and bots. The maps include **de_dune**, a desert map with a Dust-2-style
 layout (outside long, long doors, long A, catwalk/short A, mid doors, upper and lower tunnels to B), and three maps
-made in Blender, including **Village** and **Industrial** (crane, containers, warehouse). The Advent build hides Halloween from map selection.
+made in Blender, including **Village** and **Industrial** (crane, containers, warehouse), and since 1.22.8 **Christmas**
+(Village's layout as a snowy Christmas village at night, with a market and a big tree). The Advent build hides Halloween from map selection.
 
 **Website: [happzgirafe.github.io/DesertStrike](https://happzgirafe.github.io/DesertStrike/)** (in English,
 Ukrainian, German, French, Italian and Spanish). Its pages are built from
@@ -114,8 +115,10 @@ since 1.22.5 (the server checks that the match could have happened). They buy th
 | Every weapon: Neon Cyan, Neon Pink, Neon Green, Neon Yellow | 90 each, the knife's 100 |
 | Every weapon: Gold, Pink Scribble | 75 each, the knife's 100 |
 | Pump Shotgun: Candy Cane Shotgun | 1500, or the December 24 Advent reward |
+| MP5: Indigo Paisley, USP: Ink Riot, Glock-18: Deep Contour, Glock-18: Synthwave (since 1.22.8) | 350, 400, 300 and 450 |
 | Sticker letters A–Z | 10 per letter unlock |
 | The Ice case: a character, the M4A1 Ice skin, the Ice gloves or Tokens (see below) | 700 per opening |
+| The Knife box, the Glove box, the White box, the LS box (since 1.22.8, see below) | 600, 500, 500 and 400 per opening |
 
 In **Inventory > People**, select **Terrorist Skin** or **SWAT Skin** to choose a character for that team. Since
 1.22.7 the characters (Santa Claus, Christmas Elf, Grinch and the Ice Mummy) are not sold: they come out of the **Ice
@@ -134,6 +137,14 @@ not got yet (the dearer a skin, the rarer it is):
 | --- | --- | --- |
 | Neon case | 85 | any neon wrap (all 56) |
 | Old case | 120 | AWPOLD, karambit, nogektestskin, digle, and every Gold and Pink Scribble skin |
+| Knife box (since 1.22.8) | 600 | every knife model: karambit, Balisong, Gold Karambit, Gold Balisong, nogektestskin, and the Bayonet, the Kukri, the Crimson Karambit and the Crimson Balisong, which only this box gives |
+| Glove box (since 1.22.8) | 500 | three pairs of gloves, Shadow, Skull Wraps and Teal Rider, which only this box gives |
+
+For a player with none of its knives, the Knife box gives the karambit 25.4% of the time, the Balisong 13.6%, the Gold
+Karambit, Gold Balisong and nogektestskin 10.2% each, the Bayonet and the Kukri 8.5% each, and the Crimson
+Karambit and Crimson Balisong 6.8% each (the weight of each knife is 1 / its price: 400, 750, 1000, 1000, 1000,
+1200, 1200, 1500, 1500). The Glove box works the same way: Shadow 40.0%, Skull Wraps 33.3%, Teal Rider 26.7%. What you
+have (or have up for sale on the market) never comes out again, and once you have everything in a box it does not open.
 
 The **Ice case** (since 1.22.7, a blue ice chest) costs **700 Tokens**; its card shows its chances, and each opening
 gives one of these:
@@ -153,6 +164,36 @@ for the 1% Ice Mummy, violet under 5%, blue for the rest, grey for Tokens. The c
 Ice gloves are not sold (`NOT_SOLD` in `online-server/tokens.py`; an admin can still give them). Games before 1.22.7
 neither list nor open the Ice case. The case's picture is `Assets/Resources/Cases/IceCase.png`; without it the game
 draws a case, like the others'.
+
+Since 1.22.8 two more boxes work like the Ice case: one prize per opening, at these chances (`ODDS_CASES` in
+`online-server/tokens.py`), and a prize you have already (or have up for sale on the market) becomes Tokens, rolled
+again among the box's Token prizes at their own chances:
+
+| White box (500 Tokens) | Chance | | LS box (400 Tokens) | Chance |
+| --- | --- | --- | --- | --- |
+| M4A1: Whiteout | 12% | | LS gloves | 10% |
+| Desert Eagle: Whiteout | 12% | | AK-47: Riptide | 20% |
+| USP: Whiteout | 14% | | 100 Tokens | 38% |
+| AWP: Whiteout | 6% | | 250 Tokens | 22% |
+| AK-47: Porcelain | 10% | | 500 Tokens | 8% |
+| White gloves | 10% | | 1000 Tokens | 2% |
+| Tokens: 100, 250, 500 or 1000 | 22%, 10%, 3% and 1% (36% in all) | | | |
+
+The fifteen new items (the two Crimson knives, the Bayonet and the Kukri, the four Whiteout skins, the Porcelain and
+Riptide AK-47s, the White and LS gloves, the Glove box's three pairs) come only out of their box: they are in `SHOP` (nominal prices, so an admin can give them: Crimson Karambit and
+Crimson Balisong 1500 each, Bayonet and Kukri 1200 each, M4A1 Whiteout 1200, Desert Eagle Whiteout 1000, USP Whiteout 900, AWP Whiteout 1500,
+Porcelain 1200, White gloves 1000, Riptide 1200, LS gloves 1500, Shadow 1000, Skull Wraps 1200, Teal Rider 1500) and in `NOT_SOLD`. Games before 1.22.8 neither list
+nor open the four boxes (the server answers "Update Low Strike to open the Knife box." and so on), and their shop list
+does not name the new items; everything else they get is as before.
+
+**The market** (since 1.22.8) lets players sell their items to each other for Tokens. You put an item up for sale at
+the price you choose, **10 to 100,000 Tokens**, with at most **30 items up at once**. While it is up it leaves your
+inventory but is still yours: the shop does not sell it to you again, a case does not give it to you, and you can take
+the sale back at any time (the item comes back as it was). A buyer pays the price; the seller gets it **less a 10% tax**,
+rounded up to whole Tokens, so every sale pays at least 1 (100 -> 10 tax -> 90 for the seller, 15 -> 2 -> 13,
+10 -> 1 -> 9). The tax goes to nobody. You cannot buy your own sale, nor an item you have. The server
+(`online-server/market.py`) does each sale in one step, so two buyers can never both get the same item, and it keeps
+your last sales. Games before 1.22.8 cannot use the market ("Update Low Strike to use the market.").
 
 The Halloween skins (AK-47 and M4A1 Halloween 150, Knife: Classic Halloween 500, RPG: Web 400) are **not sold any
 more** since 1.22.6 (the Halloween case went in 1.22.5). Whoever bought one keeps it, and an admin can still give them;
@@ -430,12 +471,21 @@ A skin folder can hold any of these:
 | `grip.png` | Texture for the grip, stock or handle |
 | `detail.png` | Texture for the rest: barrel, magazine, scope, guard, silencer |
 | `model.fbx` | A model that replaces the weapon's own (like the knife skin) |
-| `projectile.fbx` | RPG only: what the skin fires instead of the rocket (the Web skin's spinning spider-web net), with `projectile_parts.json` |
-| `skin.json` | Optional settings, e.g. `{ "name": "Gold", "main": "#D4AF37", "grip": "#141414", "detail": "#8A6E22", "smoothness": 0.75, "metallic": 0.9 }`; `"mainGlow"`, `"gripGlow"`, `"detailGlow"` (`"#RRGGBB"`) make that part glow where its picture is bright, as the neon wraps do |
+| `projectile.fbx` | RPG only: what the skin fires instead of the rocket (the Web skin's spinning spider-web net, the Birthday skin's bitcoin), with `projectile_parts.json` |
+| `skin.json` | Optional settings, e.g. `{ "name": "Gold", "main": "#D4AF37", "grip": "#141414", "detail": "#8A6E22", "smoothness": 0.75, "metallic": 0.9 }`; `"mainGlow"`, `"gripGlow"`, `"detailGlow"` (`"#RRGGBB"`) make that part glow where its picture is bright, as the neon wraps do; `"party": true` (RPG only) makes what it fires fly like the Birthday skin's bitcoin (below) |
 
 `skin.json` can also turn a skin's own model in the hand: `"rotation": [x, y, z]` in degrees, around the grip
 (the karambit uses `[0, 0, 180]`). The game first points every model's blade or barrel forward by itself, then adds this turn.
 A rifle or launcher turned this way still takes the weapon's usual place (the RPG's Web skin uses `[0, 180, 0]`).
+
+**The Birthday RPG** (since 1.22.9; free, in the inventory) is a party popper with a cake on top that shoots bitcoins: the
+coin flips through the air with a trail of confetti, and bursts into confetti and small coins that bounce and lie on the
+floor for a moment (`PartyRocket.cs`, `PartyCoin.cs`, `Confetti.cs`; fewer pieces on Medium, Low and phones). That is only
+for show: it flies, hits and hurts exactly like the plain RPG, whose explosion stays too. Games before 1.22.9 show another
+player's launcher and its coin, without the confetti. The coin in the launcher's mouth (the part "Loaded" in `parts.json`)
+is gone once it is fired and comes back halfway through the reload; that works for any skin with a part of that role.
+`Tools/make_birthday_rpg.py` makes both models (`RPG_Birthday.blend`, `RPG_Bitcoin.blend`); after a change there, run
+`Tools/export_models.ps1`.
 
 Colors in `skin.json` tint the texture of that part, or paint it when there is no texture. Parts with neither
 keep their normal look. The weapon folder must be named like the weapon in the shop (`AK-47`, `Glock-18`,
@@ -643,7 +693,8 @@ All in `Assets/Scripts`:
 Test options for the built game: `-ds-perf` logs FPS, CPU/GPU time, draw batches and how many players in view were
 drawn every 5 s, `-ds-nocull` turns the wall culling off for comparing, `-ds-quality low|medium|high`,
 `-ds-fps <limit>` and `-ds-scale <0.25-1>` set graphics for one run without saving, `-ds-autostart -ds-side spectate`
-starts a bots-only match, `-ds-map <dune|village|halloween|industrial>` plays that map (not saved),
+starts a bots-only match, `-ds-map <dune|village|christmas|industrial|bone>` plays that map (not saved; a hidden one such as halloween only in a
+build that has its files),
 `-ds-radar-png <file>` saves the map's radar picture, `-ds-view "x,y,z,tx,ty,tz;..."` shows the map from these
 camera spots (looking at the second point, 2 s each, without the menu; one screenshot each with `-ds-capture`),
 `-ds-pose-gallery` puts a row of figures in every pose (stand, walk, crouch, jump, dying, dead) in the sky over the

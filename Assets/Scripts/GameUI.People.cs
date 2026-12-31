@@ -56,7 +56,8 @@ public partial class GameUI
         for (int i = 0; i < CharacterSkins.All.Length; i++)
         {
             string id = CharacterSkins.All[i];
-            string state = id == equipped ? "EQUIPPED" : CharacterSkins.CanUse(id) ? "OWNED" : "Ice case";
+            string state = id == equipped ? "EQUIPPED" : CharacterSkins.CanUse(id) ? "OWNED"
+                         : Accounts.IsOnline && Online.IsSelling(CharacterSkins.ShopId, id) ? "On the market" : "Ice case";
             var row = new Rect(listX, top + i * step, listWidth, step - 12f);
             if (Button(row, $"{id}\n{state}", id == (peopleChoice ?? equipped), true, 22)) peopleChoice = id;
         }
@@ -68,13 +69,16 @@ public partial class GameUI
         Label(new Rect(view.x, view.yMax + 5f, view.width, 46f), selected, 27, Color.white, TextAnchor.MiddleCenter);
 
         bool owned = CharacterSkins.CanUse(selected);
-        string action = selected == equipped ? "EQUIPPED" : owned ? "EQUIP" : "GET IT FROM THE ICE CASE";
+        // Up for sale on the market: still the account's, back in use once the sale is cancelled (SELLING).
+        bool onMarket = !owned && Accounts.IsOnline && Online.IsSelling(CharacterSkins.ShopId, selected);
+        string action = selected == equipped ? "EQUIPPED" : owned ? "EQUIP" : onMarket ? "ON THE MARKET" : "GET IT FROM THE ICE CASE";
         bool enabled = selected != equipped;
         if (Button(new Rect(listX, top + 377f, listWidth, 64f), action, enabled, enabled, 22))
         {
             if (!owned)
             {
-                OpenCasesOrLogIn();
+                if (onMarket) OpenMarket(MarketTab.Selling);
+                else OpenCasesOrLogInAt("ice");
                 return;
             }
             if (CharacterSkins.Equip(peopleTeam, selected)) SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.6f, 1f, false);

@@ -11,6 +11,13 @@ public static class SoundFX
     public static AudioClip Shot, KnifeSwing, Reload, Step, HitMarker, Headshot, Hurt, Buy, RoundStart, DryFire,
                             RocketLaunch, Explosion, Beep, PlantStart, PlantDone, DefuseStart, DefuseDone;
 
+    // The knives in the player's own hand: the balisong's handles and latch (Balisong), and the whoosh of a knife spun or
+    // tossed fast (Balisong, KarambitSpin; see Whooshes).
+    public static AudioClip BalisongClick, BalisongClack, BalisongLatch, Whoosh;
+
+    // The party skins' (PartyRocket): the popper with its horn as the launcher fires, coins falling where it explodes.
+    public static AudioClip PartyPop, CoinJingle;
+
     static readonly System.Random noise = new System.Random(7);
 
     public static void Init()
@@ -40,6 +47,20 @@ public static class SoundFX
         PlantDone = Make("Plant Done", 0.47f, 0.8f, t => Pulse(t, 0f, 900f) + Pulse(t, 0.18f, 1450f));
         DefuseStart = Make("Defuse Start", 0.54f, 0.55f, t => Pulse(t, 0f, 430f) + Pulse(t, 0.27f, 380f) + Noise() * Click(t, 0.12f) * 0.32f);
         DefuseDone = Make("Defuse Done", 0.51f, 0.8f, t => Pulse(t, 0f, 1100f) + Pulse(t, 0.15f, 810f) + Pulse(t, 0.3f, 540f));
+        // A balisong handle reaching its stop: a light, bright metal tick.
+        BalisongClick = Make("Balisong Click", 0.07f, 0.85f, t => Noise() * Mathf.Exp(-t * 900f) * 0.45f
+            + Ring(t, 3200f, 110f, 0.26f) + Ring(t, 5150f, 150f, 0.17f) + Ring(t, 7400f, 210f, 0.1f));
+        // Its two handles slapping together (opened or closed): a louder, fuller clack.
+        BalisongClack = Make("Balisong Clack", 0.14f, 0.6f, t => Noise() * Mathf.Exp(-t * 480f) * 0.7f
+            + Ring(t, 1250f, 45f, 0.3f) + Ring(t, 1930f, 60f, 0.22f) + Ring(t, 2870f, 80f, 0.15f) + Ring(t, 420f, 70f, 0.2f));
+        // Its latch snapping in: a click, and the spring's smaller one just after.
+        BalisongLatch = Make("Balisong Latch", 0.1f, 0.75f, t => Noise() * (Click(t, 0f) + 0.6f * Click(t, 0.022f)) * 0.6f
+            + Ring(t, 2450f, 70f, 0.2f) + Ring(t - 0.022f, 4100f, 130f, 0.14f));
+        // A knife spun or tossed past: air rushing by, rising and falling in pitch.
+        Whoosh = Make("Whoosh", 0.3f, 0.5f, Swish(0.3f));
+        PartyPop = Make("Party Pop", 0.5f, 0.5f, t => Noise() * Mathf.Exp(-t * 75f) * 0.9f
+            + Mathf.Sin(t * TwoPi * 170f) * Mathf.Exp(-t * 38f) * 0.55f + Toot(t - 0.05f, 0.4f) * 0.34f);
+        CoinJingle = Make("Coin Jingle", 1.2f, 0.9f, Jingle);
     }
 
     public static void PlayShot(WeaponData weapon, Vector3 position, bool own)
@@ -88,6 +109,89 @@ public static class SoundFX
     {
         float elapsed = t - at;
         return elapsed < 0f ? 0f : 0.32f * Mathf.Sin(elapsed * TwoPi * frequency) * Mathf.Exp(-elapsed * 25f);
+    }
+
+    // A struck metal part ringing at `frequency`, dying away `decay` per second (silent before t = 0).
+    static float Ring(float t, float frequency, float decay, float amount) =>
+        t < 0f ? 0f : Mathf.Sin(t * TwoPi * frequency) * Mathf.Exp(-t * decay) * amount;
+
+    // A paper party horn: a buzzing reed whose note slides up as it unrolls.
+    static float Toot(float t, float seconds)
+    {
+        if (t < 0f || t > seconds) return 0f;
+        // The note's phase: 330 Hz sliding to 470 Hz over its first 0.14 s.
+        const float Slide = 0.14f, From = 330f, To = 470f;
+        float s = Mathf.Min(t, Slide);
+        float phase = TwoPi * (From * s + (To - From) * s * s / (2f * Slide) + To * (t - s));
+        float reed = 0f;
+        for (int k = 1; k <= 7; k++) reed += Mathf.Sin(phase * k) / k;
+        float rasp = 0.75f + 0.25f * Mathf.Sin(t * TwoPi * 41f);
+        return reed * rasp * Mathf.Min(1f, t * 45f) * Mathf.Min(1f, (seconds - t) * 16f);
+    }
+
+    // Coins hitting the floor one after another: each a few of a small bell's notes, the later ones softer.
+    static readonly float[] CoinAt = { 0f, 0.07f, 0.12f, 0.21f, 0.28f, 0.4f, 0.49f, 0.62f, 0.78f };
+    static readonly float[] CoinNote = { 2093f, 2637f, 3136f, 2349f, 2794f, 3520f, 2489f, 3136f, 3729f };
+
+    static float Jingle(float t)
+    {
+        float sum = 0f;
+        for (int i = 0; i < CoinAt.Length; i++)
+        {
+            float since = t - CoinAt[i];
+            if (since < 0f || since > 0.42f) continue;
+            float loud = 1f - 0.07f * i;
+            sum += loud * (Ring(since, CoinNote[i], 12f, 0.17f) + Ring(since, CoinNote[i] * 2.76f, 24f, 0.08f)
+                           + Ring(since, CoinNote[i] * 4.1f, 40f, 0.05f));
+        }
+        return sum;
+    }
+
+    // Noise through a band-pass (a state-variable filter) whose middle rises and falls with the loudness, which swells
+    // quickly and dies away more slowly: the whoosh of something swung past. Make asks for the samples in order, so the
+    // filter keeps its state between them.
+    static Func<float, float> Swish(float seconds)
+    {
+        float low = 0f, band = 0f;
+        return t =>
+        {
+            float swell = Mathf.Sin(Mathf.PI * Mathf.Pow(Mathf.Clamp01(t / seconds), 0.7f));
+            swell *= swell;
+            float tune = 2f * Mathf.Sin(Mathf.PI * (450f + 1500f * swell) / SampleRate);
+            low += tune * band;
+            float high = Noise() - low - 0.9f * band;
+            band += tune * high;
+            return band * swell * 0.6f;
+        };
+    }
+
+    /// <summary>
+    /// The whoosh of a knife spun or tossed fast in the player's own hand (the balisong's tricks, the karambit's spins).
+    /// Told each frame how fast the knife turns, it plays one whoosh a turn while that is fast, the first soon after the
+    /// knife speeds up; faster is louder and higher. Not spatial: only the first-person knife has one.
+    /// </summary>
+    public sealed class Whooshes
+    {
+        const float Fast = 420f;     // degrees a second from which a turn is heard
+        const float Lead = 250f;     // a fast spin's first whoosh comes after 360 - Lead degrees of it
+        float turned = Lead;         // degrees turned fast since the last whoosh
+        float quietUntil;            // Time.time before which no other whoosh plays
+
+        public void Turn(float degreesPerSecond, float deltaTime)
+        {
+            float speed = Mathf.Abs(degreesPerSecond);
+            if (speed < Fast)
+            {
+                turned = Lead;
+                return;
+            }
+            turned += speed * deltaTime;
+            if (turned < 360f || Time.time < quietUntil) return;
+            turned = 0f;
+            quietUntil = Time.time + 0.16f;
+            float fast = Mathf.InverseLerp(Fast, 1500f, speed);
+            Play(Whoosh, Vector3.zero, Mathf.Lerp(0.26f, 0.46f, fast), Mathf.Lerp(0.88f, 1.22f, fast) * Random.Range(0.95f, 1.05f), false);
+        }
     }
 
     static AudioClip Make(string name, float seconds, float lowpass, Func<float, float> wave)

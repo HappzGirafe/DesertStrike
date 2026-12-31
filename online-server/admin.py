@@ -6,7 +6,8 @@ to create such an account, take its name off the list first, sign up, and put it
 
     GET  /admin/player?nick=   one player's account: {nick, created_at, played, tokens, today, day_limit, owned, shop}
     POST /admin/tokens         {nick, amount}: gives tokens (a negative amount takes them; never below 0)
-    POST /admin/skins          {nick, weapon, skin, owned}: gives a skin of the shop, or takes it back
+    POST /admin/skins          {nick, weapon, skin, owned}: gives a skin of the shop, or takes it back (one the player
+                               has up for sale on the market is theirs: giving it does nothing, taking it ends the sale)
     GET  /admin/log            the last 40 things admins did
     POST /admin/lan-pass       an admin's pass for LAN games (an hour): their game gives it to the LAN host it joins
     POST /admin/lan-pass/check {pass}: {admin, nick}; the LAN host asks before it carries out a guest's cheats
@@ -100,11 +101,19 @@ def install(app, s, tokens_module, token_view):
             raise HTTPException(404, "That skin is not for sale.")
         with s.Transaction() as con:
             row = target(con, body.nick)
+            # An item the player has up for sale on the market (market.py) is theirs already: giving it changes nothing,
+            # and taking it ends its sale too.
+            selling = (body.weapon, body.skin) in tokens_module.for_sale(con, row["id"])
             if body.owned:
-                added = con.execute("INSERT OR IGNORE INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, 0, ?)",
-                                    (row["id"], body.weapon, body.skin, s.now())).rowcount
+                added = 0 if selling else con.execute(
+                    "INSERT OR IGNORE INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, 0, ?)",
+                    (row["id"], body.weapon, body.skin, s.now())).rowcount
                 if added:
                     log(con, user, row, f"gave {body.weapon}/{body.skin}")
+            elif selling:
+                con.execute("DELETE FROM market_listings WHERE seller_id = ? AND weapon = ? AND skin = ?",
+                            (row["id"], body.weapon, body.skin))
+                log(con, user, row, f"took {body.weapon}/{body.skin} (it was up for sale)")
             elif con.execute("DELETE FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?",
                              (row["id"], body.weapon, body.skin)).rowcount:
                 log(con, user, row, f"took {body.weapon}/{body.skin}")

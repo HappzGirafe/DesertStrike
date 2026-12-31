@@ -56,6 +56,10 @@ public static class StickerSearch
         ["rpg|Models/RPG/model|0.0000,0.0000,0.0000|0.0000,0.0000,0.0000"] = new Rules { ZFrom = -0.07f, ZTo = 0.105f, AnyPart = true, Size = 0.035f },
         // The Web RPG: on its wooden heat shield too, not on the pumpkin warhead (over its carved face).
         ["rpg|Skins/RPG/Web/model|0.0000,180.0000,0.0000|0.0000,0.0000,0.0000"] = new Rules { ZFrom = -0.05f, ZTo = 0.24f, AnyPart = true },
+        // The Birthday RPG: on its heat shield (the white part with the sprinkles), as on the plain RPG; its Main part, the
+        // striped tube, has the cake on it. Above the shield's middle: it is round and thick, and seen from above, so
+        // letters any lower would show only their edges.
+        ["rpg|Skins/RPG/Birthday/model|0.0000,0.0000,0.0000|0.0000,0.0000,0.0000"] = new Rules { ZFrom = -0.2f, ZTo = 0.004f, YShift = 0.03f, AnyPart = true, Size = 0.035f },
         // The Halloween M4A1: bones lie across its receiver and a claw and a knuckle on its handguard, so no row of the
         // usual size sits flat anywhere; smaller stickers on the clear stretch between the last bone and the stock.
         ["m4a1|Skins/M4A1/Halloween/model|0.0000,0.0000,0.0000|0.0000,0.0000,0.0000"] = new Rules { ZFrom = -0.03f, ZTo = 0.08f, Size = 0.022f },

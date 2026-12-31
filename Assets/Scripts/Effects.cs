@@ -271,6 +271,7 @@ public static class Effects
     public static void ClearDecals()
     {
         while (bulletHoles.Count > 0) EffectPool.Return(bulletHoles.Dequeue(), "hole");
+        Confetti.Clear();
     }
 
     public static void Explosion(Vector3 position, float radius)

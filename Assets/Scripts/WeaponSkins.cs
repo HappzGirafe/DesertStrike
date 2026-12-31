@@ -19,6 +19,8 @@ public class SkinInfo
     public float[] offset;            // [x, y, z] metres: moves a pistol's or knife's model in the hand after its turn
                                       // (x right, y up, z forward), e.g. to show more of a knife held side-on
     public float[] projectileRotation; // [x, y, z] degrees: turns the skin's projectile (projectile.fbx) in flight
+    public bool party;                // true: its projectile flips through the air, trails confetti and bursts into confetti
+                                      // and small copies of itself (PartyRocket)
     public bool locked;               // true: only a logged-in player can use it (see Accounts)
     public bool exclusive;            // true: a small violet EXCLUSIVE before its name in the inventory
     public int tokens;                // its price in Tokens (online-server/tokens.py has the real one); 0: free
@@ -120,6 +122,7 @@ public class WeaponSkin
     public Vector3 Offset;                                 // then moved in the hand (metres; pistols and knives)
     public string Projectile;                              // Resources path of the skin's own projectile model, or null
     public Vector3 ProjectileRotation;
+    public bool Party;                                     // its projectile flies as PartyRocket does it (skin.json "party")
     public bool Locked;                                    // only with an account (skin.json "locked": true)
     public bool Exclusive;                                 // marked EXCLUSIVE in the inventory (skin.json "exclusive")
     public int TokenPrice;                                 // bought with Tokens (skin.json "tokens"); 0: free
@@ -436,6 +439,11 @@ public static class WeaponSkins
         return material;
     }
 
+    /// <summary>What a menu's small swatch shows for a part: the skin's colour or picture. A skin that is a model of its own
+    /// has none (its picture is the whole gun laid out flat), but a party skin's parts have plain patterns, which do.</summary>
+    public static Material Swatch(WeaponSkin skin, SkinPart part) =>
+        MaterialFor(skin, part) ?? (skin != null && skin.Party ? OwnLook(skin.Model, part.ToString()) : null);
+
     /// <summary>
     /// A part's own look from Blender (its texture or colour, listed in parts.json next to the model), used where
     /// the skin leaves the part alone. Null when the model has no parts.json or does not list the part.
@@ -489,6 +497,7 @@ public static class WeaponSkins
             };
             if (info.rotation != null && info.rotation.Length == 3) skin.Rotation = new Vector3(info.rotation[0], info.rotation[1], info.rotation[2]);
             if (info.offset != null && info.offset.Length == 3) skin.Offset = new Vector3(info.offset[0], info.offset[1], info.offset[2]);
+            skin.Party = info.party;
             skin.Locked = info.locked;
             skin.Exclusive = info.exclusive;
             skin.TokenPrice = info.tokens;

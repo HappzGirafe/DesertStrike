@@ -47,6 +47,7 @@ import uvicorn
 import admin
 import bot_knowledge
 import living_world
+import market
 import recovery
 import reviews
 import tactics
@@ -71,7 +72,11 @@ SLOT_LOST_SECONDS = 45        # a room whose host has been silent this long is c
 INVITE_SECONDS = 30 * 60
 PLAYED_GAP = 20               # seconds between two presence asks that still count as time in the game
 TICKET_SECONDS = 120
-MAPS = ("dune", "village", "industrial", "bone")
+MAPS = ("dune", "village", "industrial", "bone", "christmas")
+# A map that came in a later game than the others: its name and the first version that has it. A game (or game host)
+# before that does not have its files: it neither makes a room on it nor joins one, and a room moves onto it only when
+# everyone in it and its game host have it (1.22.8: the Christmas map, made in November 2026 and hidden until then).
+MAP_FROM = {"christmas": ("Christmas", (1, 22, 8))}
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Extreme")
 ROUNDS = (3, 5, 8, 16)
 TEAMS = ("t", "swat", "spectator")
@@ -326,6 +331,12 @@ MIGRATIONS = [
     recovery.SCHEMA,        # 10: each account's email, and the codes that confirm it or reset a forgotten password
     tactics.SCHEMA,         # 11: how each player plays each map, for the bots that copy real players
     tokens.ADVENT_SCHEMA,  # 12: Advent claims, one per account and calendar day
+    market.SCHEMA,          # 13: the market: items up for sale, and the sales made
+    # 14: the game each member joined a room with (X-Game-Version), so a room moves onto a newer map (MAP_FROM) only when
+    # all of them have it; members from before are ''
+    """
+    ALTER TABLE room_members ADD COLUMN game_version TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 
@@ -468,7 +479,7 @@ def current_user(request: Request) -> sqlite3.Row:
 
 def release_of(version: str) -> list:
     """1.21.1 -> [1, 21]: a fix (or a beta like "1.20.1") keeps its release's protocol, so it plays with that release."""
-    return [int(p) if p.isdigit() else 0 for p in version.split(".")][:2]
+    return [int(p) if p.isdecimal() else 0 for p in version.split(".")][:2]   # isdecimal: int() refuses "²"
 
 
 def check_version(request: Request):
@@ -478,7 +489,7 @@ def check_version(request: Request):
     if theirs and release_of(theirs) == release_of(CONFIG.game_version):
         return   # the server's version, or a fix of it (the game host's Hello still checks the protocol)
     if theirs != CONFIG.game_version:
-        newer = [int(p) if p.isdigit() else 0 for p in theirs.split(".")] > [int(p) if p.isdigit() else 0 for p in CONFIG.game_version.split(".")]
+        newer = [int(p) if p.isdecimal() else 0 for p in theirs.split(".")] > [int(p) if p.isdecimal() else 0 for p in CONFIG.game_version.split(".")]
         if theirs and newer:   # a test version, newer than the server's
             raise HTTPException(426, f"The online server still runs Low Strike {CONFIG.game_version}; this game is {theirs}. "
                                      "Online play needs the same version.")
@@ -577,6 +588,28 @@ def slot_config(slot_id: str) -> Optional[dict]:
 def slot_alive(slot_id: str) -> bool:
     state = SLOTS.get(slot_id)
     return state is not None and time.monotonic() - state["at"] < SLOT_ALIVE_SECONDS
+
+
+def host_version(slot_id: str) -> Optional[tuple]:
+    """The version of the game host on that slot, as its last report said ("version"), or None."""
+    return tokens.parse_version(SLOTS.get(slot_id, {}).get("version", ""))
+
+
+def game_of(request: Request) -> str:
+    """The version the calling game says it is (X-Game-Version), as text: a room member is kept with it."""
+    return request.headers.get("x-game-version", "")[:32]
+
+
+def has_map(map_id: str, version: Optional[tuple]) -> bool:
+    """Whether a game (or game host) of this version has the map: every one has the first maps; one of MAP_FROM needs
+    at least its version (a request without a version counts as an older game)."""
+    needed = MAP_FROM.get(map_id)
+    return needed is None or (version is not None and version >= needed[1])
+
+
+def map_update(map_id: str) -> HTTPException:
+    """What a game too old for the map is told (426, as check_version does)."""
+    return HTTPException(426, f"Update Low Strike to play on the {MAP_FROM[map_id][0]} map.")
 
 
 def open_room(con, room_id: str):
@@ -1045,6 +1078,9 @@ def create_room(body: RoomSettings, request: Request, user=Depends(current_user)
     check_version(request)
     limit(request, "create-room", 10, 600, user["id"])
     values = check_settings(body, partial=False)
+    game = game_of(request)
+    if not has_map(values["map"], tokens.parse_version(game)):
+        raise map_update(values["map"])   # a game that does not have the map (MAP_FROM)
     with Transaction() as con:
         for row in con.execute("SELECT room_id FROM room_members WHERE user_id = ?", (user["id"],)).fetchall():
             leave_room(con, row["room_id"], user["id"])   # one room at a time
@@ -1054,6 +1090,9 @@ def create_room(body: RoomSettings, request: Request, user=Depends(current_user)
             if not any(slot_alive(s["id"]) for s in CONFIG.slots):
                 raise HTTPException(503, "The game servers are offline right now. Try again later.")
             raise HTTPException(503, "All rooms are busy. Join a room or try again later.")
+        free = [s for s in free if has_map(values["map"], host_version(s["id"]))]   # a game host that has the map
+        if not free:
+            raise HTTPException(503, f"The game servers do not have the {MAP_FROM[values['map']][0]} map yet. Pick another map.")
         room_id = str(uuid.uuid4())
         t = now()
         con.execute("INSERT INTO rooms (id, slot_id, name, owner_id, map, team_size, terrorists, swat, difficulty, rounds, friendly_fire, "
@@ -1064,7 +1103,8 @@ def create_room(body: RoomSettings, request: Request, user=Depends(current_user)
                      values["private"], new_code(con), t, t, values["closed_site"]))
         room = open_room(con, room_id)
         team = pick_team(con, room, body.team or "t", user["id"])
-        con.execute("INSERT INTO room_members (room_id, user_id, team, joined_at) VALUES (?, ?, ?, ?)", (room_id, user["id"], team, t))
+        con.execute("INSERT INTO room_members (room_id, user_id, team, joined_at, game_version) VALUES (?, ?, ?, ?, ?)",
+                    (room_id, user["id"], team, t, game))
         print(f"[rooms] {user['nick']} made room {values['name']!r} on {free[0]['id']}")
         return join_info(con, room, user, team)
 
@@ -1082,8 +1122,10 @@ def get_room(room_id: str, user=Depends(current_user)):
 
 
 @app.patch("/rooms/{room_id}")
-def change_room(room_id: str, body: RoomSettings, user=Depends(current_user)):
+def change_room(room_id: str, body: RoomSettings, request: Request, user=Depends(current_user)):
     values = check_settings(body, partial=True)
+    if "map" in values and not has_map(values["map"], tokens.game_version(request)):
+        raise map_update(values["map"])
     with Transaction() as con:
         room = open_room(con, room_id)
         if room is None:
@@ -1092,6 +1134,13 @@ def change_room(room_id: str, body: RoomSettings, user=Depends(current_user)):
             raise HTTPException(403, "Only the room's owner can change it.")
         if room["status"] != "waiting":
             raise HTTPException(409, "Wait until the match is over.")
+        if values.get("map") in MAP_FROM:   # a newer map: everyone in the room and its game host must have it
+            name, needed = MAP_FROM[values["map"]]
+            if not has_map(values["map"], host_version(room["slot_id"])):
+                raise HTTPException(409, f"This room's game server does not have the {name} map yet.")
+            if any(not has_map(values["map"], tokens.parse_version(m["game_version"])) for m in members_of(con, room_id)):
+                raise HTTPException(409, f"Everyone in the room needs Low Strike {'.'.join(str(n) for n in needed)} or newer "
+                                         f"to play on the {name} map.")
         if "terrorists" in values or "swat" in values:
             terrorists, swat = team_sizes(room)
             values.setdefault("terrorists", terrorists)
@@ -1119,7 +1168,9 @@ def delete_room(room_id: str, user=Depends(current_user)):
     return {"ok": True}
 
 
-def join_room(con, room, user, wanted_team: str, code: str = "") -> dict:
+def join_room(con, room, user, wanted_team: str, code: str = "", game: str = "") -> dict:
+    """A player joins the room (or, a member already, asks again: a new ticket) with the game `game` (X-Game-Version),
+    which must have the room's map; the member is kept with that game's version (a newer map needs it, MAP_FROM)."""
     member = con.execute("SELECT * FROM room_members WHERE room_id = ? AND user_id = ?", (room["id"], user["id"])).fetchone()
     if member is None:
         invited = con.execute("SELECT 1 FROM invites WHERE room_id = ? AND to_id = ? AND status = 'pending' AND expires_at > ?",
@@ -1127,18 +1178,24 @@ def join_room(con, room, user, wanted_team: str, code: str = "") -> dict:
         code = re.sub(r"[^A-Za-z0-9]", "", code or "").upper()
         if room["private"] and not invited and not hmac.compare_digest(code, room["code"]):
             raise HTTPException(403, "This room is private: you need its code or an invitation.")
+        if not has_map(room["map"], tokens.parse_version(game)):
+            raise map_update(room["map"])
         if not slot_alive(room["slot_id"]):
             raise HTTPException(503, "This room's game server is not answering right now.")
         for row in con.execute("SELECT room_id FROM room_members WHERE user_id = ? AND room_id != ?", (user["id"], room["id"])).fetchall():
             leave_room(con, row["room_id"], user["id"])
         team = pick_team(con, room, wanted_team, user["id"])
-        con.execute("INSERT INTO room_members (room_id, user_id, team, joined_at) VALUES (?, ?, ?, ?)", (room["id"], user["id"], team, now()))
+        con.execute("INSERT INTO room_members (room_id, user_id, team, joined_at, game_version) VALUES (?, ?, ?, ?, ?)",
+                    (room["id"], user["id"], team, now(), game))
         con.execute("UPDATE invites SET status = 'accepted' WHERE room_id = ? AND to_id = ? AND status = 'pending'", (room["id"], user["id"]))
     else:
+        if not has_map(room["map"], tokens.parse_version(game)):   # the same account, now from an older game
+            raise map_update(room["map"])
         team = member["team"]
         if wanted_team in TEAMS and wanted_team != team and room["status"] == "waiting" and team_has_room(con, room, wanted_team, user["id"]):
             team = wanted_team
             con.execute("UPDATE room_members SET team = ? WHERE room_id = ? AND user_id = ?", (team, room["id"], user["id"]))
+        con.execute("UPDATE room_members SET game_version = ? WHERE room_id = ? AND user_id = ?", (game, room["id"], user["id"]))
     return join_info(con, room, user, team)
 
 
@@ -1150,7 +1207,7 @@ def join_room_by_id(room_id: str, body: JoinRequest, request: Request, user=Depe
         room = open_room(con, room_id)
         if room is None:
             raise HTTPException(404, "This room was closed.")
-        return join_room(con, room, user, body.team, body.code or "")
+        return join_room(con, room, user, body.team, body.code or "", game_of(request))
 
 
 @app.post("/rooms/code/{code}/join")
@@ -1162,7 +1219,7 @@ def join_room_by_code(code: str, body: JoinRequest, request: Request, user=Depen
         room = con.execute("SELECT * FROM rooms WHERE code = ? AND status != 'closed'", (code,)).fetchone()
         if room is None:
             raise HTTPException(404, "No open room has that code.")
-        return join_room(con, room, user, body.team, room["code"])
+        return join_room(con, room, user, body.team, room["code"], game_of(request))
 
 
 @app.post("/rooms/{room_id}/leave")
@@ -1228,7 +1285,7 @@ def accept_invite(invite_id: str, request: Request, body: Optional[JoinRequest] 
         room = open_room(con, row["room_id"])
         if room is None:
             raise HTTPException(404, "This room was closed.")
-        return join_room(con, room, user, body.team if body else "t")
+        return join_room(con, room, user, body.team if body else "t", game=game_of(request))
 
 
 @app.post("/invites/{invite_id}/decline")
@@ -1478,6 +1535,7 @@ WORLD = {}
 KNOWLEDGE = {}
 REVIEWS = {}
 TOKENS = {}
+MARKET = {}
 ADMIN = {}
 RECOVERY = {}
 WEBROOMS = {}
@@ -1593,6 +1651,7 @@ def main():
     TACTICS.update(tactics.install(app, internal, sys.modules[__name__]))
     REVIEWS.update(reviews.install(app, sys.modules[__name__]))
     TOKENS.update(tokens.install(app, sys.modules[__name__]))
+    MARKET.update(market.install(app, sys.modules[__name__], TOKENS["view"]))   # players sell to each other (1.22.8)
     ADMIN.update(admin.install(app, sys.modules[__name__], tokens, TOKENS["view"]))
     RECOVERY.update(recovery.install(app, sys.modules[__name__]))
     WEBROOMS.update(webrooms.install(app, sys.modules[__name__], SITE_ORIGINS))

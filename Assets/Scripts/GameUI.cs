@@ -134,6 +134,7 @@ public partial class GameUI : MonoBehaviour
         }
         OpenTestGloveInventory(args);
         OpenTestPeople(args);
+        OpenTestMarket(args);
         // -ds-sticker-picker <1-4> [letter]: with -ds-inventory, the sticker picker open on that place, and that letter
         // tried on as if pointed at (screenshots).
         int picker = Array.IndexOf(args, "-ds-sticker-picker");
@@ -794,6 +795,7 @@ public partial class GameUI : MonoBehaviour
         "console" => "CONSOLE",
         "admin-nick" => "Player's nickname",
         "admin-amount" => "Amount",
+        "market-price" => "Price",
         _ when id.EndsWith("-t") => "Terrorists",
         _ when id.EndsWith("-swat") => "SWAT",
         _ => "",
@@ -965,6 +967,11 @@ public partial class GameUI : MonoBehaviour
             DrawCases();
             return;
         }
+        if (marketOpen)
+        {
+            DrawMarket();
+            return;
+        }
         if (peopleOpen)
         {
             DrawPeople();
@@ -1001,15 +1008,26 @@ public partial class GameUI : MonoBehaviour
         float w = 1240f, h = 820f, x = (width - w) / 2f, y = (RefHeight - h) / 2f;
         Panel(new Rect(x, y, w, h));
         Label(new Rect(x, y + 15f, w, 60f), "INVENTORY", 48, Gold, TextAnchor.MiddleCenter);
-        if (Button(new Rect(x + 30f, y + 22f, 124f, 50f), "CASES", true, true, 22)) OpenCases();
-        if (Button(new Rect(x + 164f, y + 22f, 124f, 50f), "GLOVE"))
+        // CASES, GLOVE, PEOPLE and MARKET, left of the title: as wide as they were (124) while that leaves the title clear.
+        float titleHalf = Style(48, TextAnchor.MiddleCenter).CalcSize(new GUIContent(Loc.T("INVENTORY"))).x / 2f;
+        float hw = Mathf.Clamp((w / 2f - titleHalf - 20f - 30f - 3f * 10f) / 4f, 84f, 124f), hs = 22f;
+        foreach (string name in new[] { "CASES", "GLOVE", "PEOPLE", "MARKET" })
+            hs = Mathf.Min(hs, FitSize(Loc.T(name), 22, hw - 14f));
+        int headerSize = Mathf.RoundToInt(hs);
+        if (Button(new Rect(x + 30f, y + 22f, hw, 50f), "CASES", true, true, headerSize)) OpenCases();
+        if (Button(new Rect(x + 30f + (hw + 10f), y + 22f, hw, 50f), "GLOVE", false, true, headerSize))
         {
             OpenGloveInventory();
             return;
         }
-        if (Button(new Rect(x + 298f, y + 22f, 124f, 50f), "PEOPLE"))
+        if (Button(new Rect(x + 30f + 2f * (hw + 10f), y + 22f, hw, 50f), "PEOPLE", false, true, headerSize))
         {
             OpenPeople();
+            return;
+        }
+        if (Button(new Rect(x + 30f + 3f * (hw + 10f), y + 22f, hw, 50f), "MARKET", false, true, headerSize))
+        {
+            OpenMarket();
             return;
         }
         if (Button(new Rect(x + w - 348f, y + 22f, 166f, 50f), "ADVENT", false, true, 21))
@@ -1060,13 +1078,16 @@ public partial class GameUI : MonoBehaviour
             bool gone = locked && skin.TokenPrice > 0 && skin.Retired;   // not sold any more, not (known to be) theirs
             bool forTokens = locked && skin.TokenPrice > 0 && !gone;      // sold for Tokens, not bought yet
             bool fromCase = locked && skin.FromCase != null;               // only out of a case (the Ice M4A1)
+            // Up for sale on the market: still the account's, back in use once the sale is cancelled.
+            bool onMarket = locked && Accounts.IsOnline && Online.IsSelling(skin.WeaponId, skin.Id);
             if (locked && Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition))
             {
                 Event.current.Use();
                 // One not sold any more has nothing to buy. Who bought it before has it only once logged in online
                 // (until then this game cannot know it is theirs), so a player who is not is offered the log-in.
-                if (skin.AdventReward) OpenAdvent();
-                else if (fromCase) OpenCasesOrLogIn();
+                if (onMarket) OpenMarket(MarketTab.Selling);
+                else if (skin.AdventReward) OpenAdvent();
+                else if (fromCase) OpenCasesOrLogInAt(skin.FromCase);
                 else if (gone)
                 {
                     if (!Accounts.IsOnline) OpenAccount("No longer sold. If you bought it, log in online to use it.", online: true);
@@ -1081,7 +1102,8 @@ public partial class GameUI : MonoBehaviour
                 return;
             }
             // Logged in online but the account's skins not known yet: no "No longer sold" on what may be theirs.
-            string under = isEquipped ? "EQUIPPED" : locked && skin.AdventReward ? "Advent reward" : fromCase ? "Ice case"
+            string under = isEquipped ? "EQUIPPED" : onMarket ? "On the market" : locked && skin.AdventReward ? "Advent reward"
+                         : fromCase ? CaseNames.Of(skin.FromCase)
                          : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens"
                          : gone && !(Accounts.IsOnline && Online.Tokens < 0) ? "No longer sold" : null;
             string text = under != null ? $"{skin.Name}\n{under}" : skin.Name;
@@ -1096,8 +1118,8 @@ public partial class GameUI : MonoBehaviour
             }
             float middle = row.y + rowHeight / 2f;
             if (locked) DrawLock(row.xMax - 32f, middle - 10f, forTokens ? Pumpkin : gone ? GoneLockColor : LockColor);
-            DrawSwatch(new Rect(row.x + 10f, middle - 13f, 26f, 26f), WeaponSkins.MaterialFor(skin, SkinPart.Main));
-            DrawSwatch(new Rect(row.x + 40f, middle - 13f, 26f, 26f), WeaponSkins.MaterialFor(skin, SkinPart.Grip));
+            DrawSwatch(new Rect(row.x + 10f, middle - 13f, 26f, 26f), WeaponSkins.Swatch(skin, SkinPart.Main));
+            DrawSwatch(new Rect(row.x + 40f, middle - 13f, 26f, 26f), WeaponSkins.Swatch(skin, SkinPart.Grip));
             rowY += step;
         }
 
@@ -1125,6 +1147,8 @@ public partial class GameUI : MonoBehaviour
         peopleOpen = false;
         adventOpen = false;
         glovesOpen = false;
+        marketOpen = false;
+        marketAsk = MarketAsk.None;
         previewGlove = null;
         previewSkin = null;
         stickerSlot = -1;

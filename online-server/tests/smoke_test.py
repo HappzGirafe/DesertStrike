@@ -1,6 +1,7 @@
 """Starts the online server with a throw-away database and checks the whole API over HTTP: accounts, friends,
 presence, rooms, tickets, invites, the game hosts' reports, the bots' knowledge, reviews, Tokens, the admin
-panel, limits and account deletion.
+panel, limits and account deletion; the 1.22.8 boxes, the market and the Christmas map's rooms (a third run, as a
+1.22 server).
 
 Run:  python tests/smoke_test.py      (from online-server/, with the requirements installed)
 """
@@ -75,12 +76,12 @@ def main():
     auth_secret = secrets.token_urlsafe(48)
     logs = []
 
-    def serve(admins, then):
-        """Starts the server (ADMIN_NICKS=admins) on the test database, runs the checks, stops it."""
+    def serve(admins, then, build="1.19"):
+        """Starts the server (ADMIN_NICKS=admins, GAME_BUILD_VERSION=build) on the test database, runs the checks, stops it."""
         env_file = work / "test.env"
         env_file.write_text("\n".join([
             "API_HOST=127.0.0.1", f"API_PORT={PORT}", f"INTERNAL_PORT={INTERNAL}", f"DATABASE_PATH={work / 'test.sqlite3'}",
-            f"AUTH_SECRET={auth_secret}", f"GAME_JOIN_SECRET={join_secret}", "GAME_BUILD_VERSION=1.19",
+            f"AUTH_SECRET={auth_secret}", f"GAME_JOIN_SECRET={join_secret}", f"GAME_BUILD_VERSION={build}",
             "REVIEW_ORIGINS=https://lowstrike.lokvetia.com", f"ADMIN_NICKS={admins}", f"MAIL_DIR={MAIL_DIR}",
             'ROOM_SLOTS_JSON=[{"id":"room-1","local_udp_port":27015,"public_udp_host":"test.example","public_udp_port":40000}]',
         ]), encoding="utf-8")
@@ -108,7 +109,10 @@ def main():
 
     serve("ghost_admin", lambda: run(join_secret))
     serve("alice,ghost_admin", run_admin)   # the same database: Alice (made in the first run) is now an admin
+    serve("ghost_admin", run_christmas, build="1.22")   # 1.22.7 and 1.22.8 games play on one 1.22 server
     text = "".join(log.read_text() for log in logs)
+    check("the server log has the market's sale", "[market] dave bought knife/karambit from carol for 1000 (tax 100, carol got 900; sale"
+          in text and "[market] carol put knife/karambit up for sale for 1000" in text)
     check("the server log holds no password", "secret-pass" not in text and "Hunter2hunter" not in text and "carol-pass" not in text
           and "brand-new-pass" not in text and "admin-given-pass" not in text)
     check("nor a recovery code", not any(code in text for code in CODES_SEEN), CODES_SEEN)
@@ -116,10 +120,10 @@ def main():
     sys.exit(1 if failures else 0)
 
 
-def beat(room_id="", state="lobby", players=(), key=None, match=0, difficulty=""):
+def beat(room_id="", state="lobby", players=(), key=None, match=0, difficulty="", version="1.19"):
     internal_key = key or hmac.new(JOIN_SECRET.encode(), b"lowstrike-internal", hashlib.sha256).hexdigest()
     return call("POST", "/internal/slots/room-1/heartbeat", {
-        "room_id": room_id, "state": state, "protocol": 5, "version": "1.19", "match_number": match, "terrorist_wins": 8,
+        "room_id": room_id, "state": state, "protocol": 5, "version": version, "match_number": match, "terrorist_wins": 8,
         "swat_wins": 3, "map": "dune", "difficulty": difficulty,
         "players": [{"user_id": p[0], "team": p[1], "connected": True, "kills": p[2] if len(p) > 2 else 0} for p in players]},
         base=CONTROL, headers={"X-Internal-Key": internal_key})
@@ -184,6 +188,9 @@ def run(join_secret):
     check("old game version told to update", status == 426 and "Update" in body["detail"], body)
     status, body = call("POST", "/rooms", settings, a, headers={"X-Game-Version": "1.20"})
     check("a newer release is told the server is older", status == 426 and "still runs" in body["detail"], body)
+    status, body = call("POST", "/rooms", dict(settings, map="christmas"), a, headers={"X-Game-Version": "1.19.1"})
+    check("a game before 1.22.8 cannot make a room on the Christmas map", status == 426
+          and body["detail"] == "Update Low Strike to play on the Christmas map.", body)
     status, joined = call("POST", "/rooms", settings, a, headers={"X-Game-Version": "1.19.1"})   # a fix plays with its release
     check("Alice creates a room", status == 200 and joined["udp_host"] == "test.example" and joined["udp_port"] == 40000, joined)
     room = joined["room"]
@@ -203,6 +210,8 @@ def run(join_secret):
     check("the room shows site B closed", call("GET", f"/rooms/{room['id']}", token=a)[1]["closed_site"] == "B")
     check("the owner opens the whole map", call("PATCH", f"/rooms/{room['id']}", {"closed_site": "off"}, a)[1]["closed_site"] == "OFF")
     check("and closes site B again", call("PATCH", f"/rooms/{room['id']}", {"closed_site": "B"}, a)[1]["closed_site"] == "B")
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"map": "christmas"}, a)
+    check("nor can it move a room there", status == 426 and body["detail"] == "Update Low Strike to play on the Christmas map.", body)
     shown = call("GET", f"/rooms/{room['id']}", token=a)[1]
     check("an older game's team_size sets both teams", shown["terrorists"] == 2 and shown["swat"] == 2 and shown["max_players"] == 4, shown)
     status, changed = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 1, "swat": 7}, a)
@@ -601,6 +610,101 @@ def run_admin():
           and opened["won"] in paid and opened["prize"] == paid[opened["won"]] and opened["duplicate"] in six + [""]
           and opened["tokens"] == mine["tokens"] - 700 + opened["prize"] and opened["owned"] == mine["owned"], opened)
 
+    print("the 1.22.8 boxes: the Knife box, the White box, the LS box, the Glove box; the shop's 1.22.8 skins")
+    box_game = {"X-Game-Version": "1.22.8"}
+    knives = ["knife/karambit", "knife/Balisong", "knife/Gold Karambit", "knife/Gold Balisong", "knife/nogektestskin",
+              "knife/Crimson Karambit", "knife/Crimson Balisong", "knife/Bayonet", "knife/Kukri"]
+    gloves = ["glove/shadow", "glove/skulls", "glove/rider"]
+    new_items = {("knife", "Crimson Karambit"): 1500, ("knife", "Crimson Balisong"): 1500, ("m4a1", "Whiteout"): 1200,
+                 ("deagle", "Whiteout"): 1000, ("usp", "Whiteout"): 900, ("awp", "Whiteout"): 1500, ("ak47", "Porcelain"): 1200,
+                 ("glove", "white"): 1000, ("ak47", "Riptide"): 1200, ("glove", "ls"): 1500, ("knife", "Bayonet"): 1200,
+                 ("knife", "Kukri"): 1200, ("glove", "shadow"): 1000, ("glove", "skulls"): 1200, ("glove", "rider"): 1500}
+    new_skins = {("mp5", "Indigo Paisley"): 350, ("usp", "Ink Riot"): 400, ("glock", "Deep Contour"): 300,
+                 ("glock", "Synthwave"): 450}
+    status, mine = call("GET", "/tokens", token=c, headers=box_game)
+    boxes = {k["id"]: k for k in mine["cases"]}
+    check("a 1.22.8 game is offered the Knife box (600, no odds), the Glove box (500, no odds), the White box (500) and the LS box (400)",
+          list(boxes) == ["neon", "old", "knife", "gloves", "ice", "white", "ls"] and boxes["knife"]["items"] == knives
+          and boxes["gloves"]["items"] == gloves and "odds" not in boxes["knife"] and "odds" not in boxes["gloves"]
+          and [boxes[k]["price"] for k in ("knife", "gloves", "white", "ls")] == [600, 500, 500, 400]
+          and all(abs(sum(boxes[k]["odds"]) - 100) < 1e-9 for k in ("white", "ls")), boxes)
+    prices = {(i["weapon"], i["skin"]): i["price"] for i in mine["shop"]}
+    check("and the boxes' fifteen new items' prices, and the four new skins'",
+          all(prices.get(item) == price for item, price in {**new_items, **new_skins}.items()), prices)
+    older = call("GET", "/tokens", token=c, headers=ice_game)[1]
+    check("a 1.22.7 game gets what it got before: no box, none of their items, none of the new skins",
+          [k["id"] for k in older["cases"]] == ["neon", "old", "ice"]
+          and not any((i["weapon"], i["skin"]) in {**new_items, **new_skins} for i in older["shop"]), older["cases"])
+    for key, name in (("knife", "Knife box"), ("white", "White box"), ("ls", "LS box"), ("gloves", "Glove box")):
+        status, body = call("POST", "/tokens/open", {"case": key}, c, headers=ice_game)
+        check(f"a 1.22.7 game cannot open the {name}", status == 426 and body["detail"] == f"Update Low Strike to open the {name}.", body)
+    check("the boxes' items are not sold", all(call("POST", "/tokens/buy", {"weapon": w, "skin": k}, c, headers=box_game)[0] == 404
+                                                for w, k in new_items))
+    status, body = call("POST", "/tokens/buy", {"weapon": "glock", "skin": "Deep Contour"}, c, headers=ice_game)
+    check("a 1.22.7 game cannot buy a new skin", status == 426 and body["detail"] == "Update Low Strike to buy this skin.", body)
+    call("POST", "/admin/tokens", {"nick": "carol", "amount": 2300}, a)
+    status, shop = call("POST", "/tokens/buy", {"weapon": "glock", "skin": "Deep Contour"}, c, headers=box_game)
+    check("a 1.22.8 game buys it for 300", status == 200 and "glock/Deep Contour" in shop["owned"], shop)
+    had = call("GET", "/tokens", token=c)[1]
+    status, from_box = call("POST", "/tokens/open", {"case": "knife"}, c, headers=box_game)
+    knife = from_box.get("won", "")
+    check("carol opens the Knife box for 600: a knife she had not got", status == 200 and knife in knives and knife not in had["owned"]
+          and knife in from_box["owned"] and from_box["tokens"] == had["tokens"] - 600, from_box)
+    status, white = call("POST", "/tokens/open", {"case": "white"}, c, headers=box_game)
+    check("the White box for 500: one of its prizes", status == 200 and white["won"] in boxes["white"]["items"]
+          and white["tokens"] == from_box["tokens"] - 500 + white["prize"], white)
+    status, ls = call("POST", "/tokens/open", {"case": "ls"}, c, headers=box_game)
+    check("the LS box for 400", status == 200 and ls["won"] in boxes["ls"]["items"] and ls["tokens"] == white["tokens"] - 400 + ls["prize"], ls)
+    status, pair = call("POST", "/tokens/open", {"case": "gloves"}, c, headers=box_game)
+    check("the Glove box for 500: a pair she had not got", status == 200 and pair["won"] in gloves and pair["won"] in pair["owned"]
+          and pair["won"] not in ls["owned"] and pair["tokens"] == ls["tokens"] - 500, pair)
+
+    print("the market (1.22.8)")
+    status, body = call("GET", "/market", token=c, headers=ice_game)
+    check("a 1.22.7 game is told to update", status == 426 and body["detail"] == "Update Low Strike to use the market.", body)
+    check("and so is an older one", call("POST", "/market/sell", {"item": "knife/karambit", "price": 1000}, c)[0] == 426)
+    status, body = call("POST", "/market/sell", {"item": "knife/karambit", "price": 9}, c, headers=box_game)
+    check("a price under 10 is refused", status == 422 and body["detail"] == "The price must be between 10 and 100000 Tokens.", body)
+    check("a price as text or a fraction is not understood", [call("POST", "/market/sell", {"item": "knife/karambit", "price": p}, c,
+                                                                   headers=box_game)[0] for p in ("1000", 999.5)] == [422, 422])
+    status, body = call("POST", "/market/sell", {"item": "awp/Whiteout", "price": 900}, dave, headers=box_game)
+    check("dave cannot sell what he has not got", status == 404 and body["detail"] == "You do not have that item.", body)
+    status, put = call("POST", "/market/sell", {"item": "knife/karambit", "price": 1000}, c, headers=box_game)
+    sale = put.get("listed")
+    check("carol puts her karambit up for sale for 1000", status == 200 and "knife/karambit" not in put["owned"]
+          and put["selling"] == ["knife/karambit"]
+          and put["market"]["listings"] == [{"id": sale, "item": "knife/karambit", "price": 1000, "seller": "carol", "mine": True}], put)
+    check("an older game's GET /tokens says so too", call("GET", "/tokens", token=c)[1]["selling"] == ["knife/karambit"])
+    status, body = call("POST", "/tokens/buy", {"weapon": "knife", "skin": "karambit"}, c, headers=box_game)
+    check("the shop does not sell it to her meanwhile", status == 409
+          and body["detail"] == "You are selling that on the market. Cancel the sale to get it back.", body)
+    status, seen = call("GET", "/market", token=dave, headers=box_game)
+    check("dave sees it, with the tax and the limits", status == 200 and [(l["item"], l["price"], l["seller"], l["mine"]) for l in
+          seen["market"]["listings"]] == [("knife/karambit", 1000, "carol", False)] and {k: seen["market"][k] for k in
+          ("tax_percent", "min_price", "max_price", "max_listings")} == {"tax_percent": 10, "min_price": 10, "max_price": 100000,
+                                                                       "max_listings": 30}, seen.get("market"))
+    status, body = call("POST", "/market/buy", {"id": sale}, dave, headers=box_game)
+    check("dave has not got 1000 Tokens", status == 409 and body["detail"] == "Not enough Tokens.", body)
+    status, body = call("POST", "/market/buy", {"id": sale}, c, headers=box_game)
+    check("carol cannot buy her own sale", status == 409 and body["detail"] == "That is your own sale.", body)
+    call("POST", "/admin/tokens", {"nick": "dave", "amount": 1000}, a)
+    carol_had, dave_had = call("GET", "/tokens", token=c)[1]["tokens"], call("GET", "/tokens", token=dave)[1]["tokens"]
+    status, bought = call("POST", "/market/buy", {"id": sale}, dave, headers=box_game)
+    check("dave buys it: 1000 from him, 900 to carol (the 10% tax goes to nobody)", status == 200 and bought["bought"] == "knife/karambit"
+          and "knife/karambit" in bought["owned"] and bought["tokens"] == dave_had - 1000
+          and call("GET", "/tokens", token=c)[1]["tokens"] == carol_had + 900, bought)
+    status, body = call("POST", "/market/buy", {"id": sale}, a, headers=box_game)
+    check("a second buyer: it was sold already", status == 404 and body["detail"] == "That item was sold already.", body)
+    status, body = call("POST", "/market/cancel", {"id": sale}, c, headers=box_game)
+    check("and carol cannot take it back now", status == 404 and body["detail"] == "That sale is over.", body)
+    status, mine = call("GET", "/market", token=c, headers=box_game)
+    check("carol's last sales", status == 200 and [{k: s[k] for k in ("item", "price", "tax", "got", "buyer")} for s in mine["market"]["sold"]]
+          == [{"item": "knife/karambit", "price": 1000, "tax": 100, "got": 900, "buyer": "dave"}], mine.get("market"))
+    check("a sale id too big for the database is not understood", call("POST", "/market/buy", {"id": 2 ** 63}, dave, headers=box_game)[0] == 422)
+    status, put = call("POST", "/market/sell", {"item": knife, "price": 5000}, c, headers=box_game)
+    status, back = call("POST", "/market/cancel", {"id": put.get("listed", 0)}, c, headers=box_game)
+    check("carol takes a sale back: the knife is hers again", status == 200 and knife in back["owned"] and back["selling"] == [], back)
+
 
     print("password recovery by email")
     check("an email needs the password", call("POST", "/me/email", {"email": "carol@example.com", "password": "x"}, c)[0] == 401)
@@ -654,6 +758,53 @@ def run_admin():
     entries = call("GET", "/admin/log", token=a)[1]["entries"]
     check("the admin log says a code was made (not which)", entries[0]["action"] == "made a recovery code" and entries[0]["target"] == "carol"
           and made["code"] not in str(entries), entries[0])
+
+
+def run_christmas():
+    print("the Christmas map's rooms (1.22.8; the server started again as a 1.22 server, for 1.22.7 and 1.22.8 games)")
+    new, old = {"X-Game-Version": "1.22.8"}, {"X-Game-Version": "1.22.7"}
+    a = call("POST", "/auth/login", {"nick": "Alice", "password": "new-secret-pass"})[1]["token"]
+    c = call("POST", "/auth/login", {"nick": "carol", "password": "admin-given-pass"})[1]["token"]
+    d = call("POST", "/auth/login", {"nick": "dave", "password": "dave-pass"})[1]["token"]
+    settings = {"name": "Snow room", "map": "christmas", "team_size": 2, "difficulty": "Normal", "rounds": 5, "friendly_fire": False,
+                "private": True, "team": "t"}
+    beat(version="1.22.7")
+    status, body = call("POST", "/rooms", settings, a, headers=old)
+    check("a 1.22.7 game cannot make a room on the Christmas map", status == 426
+          and body["detail"] == "Update Low Strike to play on the Christmas map.", body)
+    status, body = call("POST", "/rooms", settings, a, headers=new)
+    check("nor a 1.22.8 game while the game host is 1.22.7", status == 503
+          and body["detail"] == "The game servers do not have the Christmas map yet. Pick another map.", body)
+    beat(version="1.22.8")
+    status, joined = call("POST", "/rooms", settings, a, headers=new)
+    room = joined.get("room", {})
+    check("a 1.22.8 game makes one when the game host is 1.22.8 too", status == 200 and room["map"] == "christmas", joined)
+    status, answer = beat(version="1.22.8")
+    check("the game host is told the map", answer["has_room"] and answer["room"]["map"] == "christmas", answer)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "t"}, c, headers=old)
+    check("a 1.22.7 game cannot join it", status == 426 and body["detail"] == "Update Low Strike to play on the Christmas map.", body)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "t"}, c, headers=new)
+    check("a 1.22.8 game can", status == 200 and body["room"]["players"] == 2, body)
+    status, body = call("POST", f"/rooms/{room['id']}/join", {"team": "t", "code": room["code"]}, c, headers=old)
+    check("nor can a member ask again from a 1.22.7 game", status == 426, body)
+    check("back to Dune", call("PATCH", f"/rooms/{room['id']}", {"map": "dune"}, a, headers=new)[0] == 200)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "swat"}, d, headers=old)
+    check("a 1.22.7 game joins it on Dune", status == 200, body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"map": "christmas"}, a, headers=new)
+    check("the room cannot move to the Christmas map while a 1.22.7 game is in it", status == 409
+          and body["detail"] == "Everyone in the room needs Low Strike 1.22.8 or newer to play on the Christmas map.", body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"map": "christmas"}, a, headers=old)
+    check("nor can a 1.22.7 game move it there", status == 426, body)
+    call("POST", f"/rooms/{room['id']}/leave", token=d, headers=old)
+    beat(version="1.22.7")   # the game host started again from an older build
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"map": "christmas"}, a, headers=new)
+    check("nor while its game host is 1.22.7", status == 409 and body["detail"] == "This room's game server does not have the Christmas map yet.", body)
+    beat(version="1.22.8")
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"map": "christmas"}, a, headers=new)
+    check("everyone on 1.22.8: it moves there", status == 200 and body["map"] == "christmas", body)
+    check("the Christmas map has the bots' knowledge and styles", call("GET", "/bot-knowledge/christmas")[0] == 200
+          and call("GET", "/tactics/christmas")[0] == 200)
+    check("the room closes", call("DELETE", f"/rooms/{room['id']}", token=a, headers=new)[0] == 200)
 
 
 MAIL_DIR = None

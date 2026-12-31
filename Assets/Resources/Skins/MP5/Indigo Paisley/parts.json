@@ -1,0 +1,125 @@
+{
+  "parts": [
+    {
+      "name": "Detail",
+      "texture": "",
+      "color": "#2B2D31",
+      "metallic": 0.5,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#111318",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main",
+      "texture": "MP5_IndigoPaisley",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.41,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "MP5_IndigoPaisley",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.41,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main.001",
+      "texture": "MP5_IndigoPaisley",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.41,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main.002",
+      "texture": "MP5_IndigoPaisley",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.41,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.002",
+      "texture": "MP5_IndigoPaisley",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.41,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip.001",
+      "texture": "",
+      "color": "#151B3D",
+      "metallic": 0.0,
+      "smoothness": 0.33,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.003",
+      "texture": "",
+      "color": "#111318",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.004",
+      "texture": "",
+      "color": "#111318",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.005",
+      "texture": "",
+      "color": "#111318",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}

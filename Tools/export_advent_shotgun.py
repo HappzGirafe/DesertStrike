@@ -49,11 +49,15 @@ for obj in parts:
             raise ValueError(f"{obj.name} has no active UV layer")
         world = evaluated.matrix_world
         normal_matrix = world.to_3x3().inverted().transposed()
+        # Swapping Blender's Y and Z reverses each triangle's winding (and the barrel sign may undo it). A part with a
+        # negative scale (the stock, grip, receiver, pump and trigger guard are mirrored in X) reverses it once more:
+        # without this they were inside out in the game (1.22.7: the pump was invisible and the stock looked hollow).
+        reverse = (forward > 0) != (world.determinant() < 0)
         for triangle in mesh.loop_triangles:
             index = triangle.material_index
             group = groups[material_kind(mesh.materials[index] if index < len(mesh.materials) else None)]
             a, b, c = triangle.loops
-            for corner in ((a, c, b) if forward > 0 else (a, b, c)):
+            for corner in ((a, c, b) if reverse else (a, b, c)):
                 point = world @ mesh.vertices[mesh.loops[corner].vertex_index].co
                 normal = (normal_matrix @ mesh.corner_normals[corner].vector).normalized()
                 u, v = uv.data[corner].uv

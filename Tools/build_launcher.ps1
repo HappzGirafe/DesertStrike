@@ -5,9 +5,10 @@
 # unpacks to its own folder (%LOCALAPPDATA%\LowStrikeDemo), apart from the game's.
 # -WithHands: package "Low Strike > Build Windows Hands Beta" into Builds/Beta 1.22.6 With Hands.
 # -Advent: package "Low Strike > Build Windows Advent Beta" into Builds/Beta 1.22.6 Advent.
-param([switch] $Demo, [switch] $WithHands, [switch] $Advent)
+# -CharacterHands: package "Low Strike > Build Windows Character Hands Beta" into Builds/Beta 1.22.7 Character Hands.
+param([switch] $Demo, [switch] $WithHands, [switch] $Advent, [switch] $CharacterHands)
 $ErrorActionPreference = "Stop"
-if (@($Demo, $WithHands, $Advent | Where-Object { $_ }).Count -gt 1) { throw "Choose only one build option." }
+if (@($Demo, $WithHands, $Advent, $CharacterHands | Where-Object { $_ }).Count -gt 1) { throw "Choose only one build option." }
 $project = Split-Path $PSScriptRoot -Parent
 if ($Advent) {
     $game = Join-Path $project "Logs\WindowsAdvent"
@@ -19,6 +20,11 @@ if ($Advent) {
     $work = Join-Path $project "Logs\launcher-hands"
     $output = Join-Path $project "Builds\Beta 1.22.6 With Hands\LowStrike-1.22.6-beta-With-Hands-Windows.exe"
     $define = "/define:HANDS_BETA"
+} elseif ($CharacterHands) {
+    $game = Join-Path $project "Logs\WindowsCharacterHands"
+    $work = Join-Path $project "Logs\launcher-character-hands"
+    $output = Join-Path $project "Builds\Beta 1.22.7 Character Hands\LowStrike-1.22.7-beta-Character-Hands-Windows.exe"
+    $define = "/define:CHARACTER_HANDS_BETA"
 } else {
     $game = Join-Path $project $(if ($Demo) { "Builds\WindowsDemo" } else { "Builds\Windows" })
     $work = Join-Path $project $(if ($Demo) { "Logs\launcher-demo" } else { "Logs\launcher" })

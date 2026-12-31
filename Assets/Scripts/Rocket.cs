@@ -15,6 +15,7 @@ public class Rocket : MonoBehaviour
     float explodeAt;
     bool visualOnly;
     Transform spinning;   // a skin's projectile turns while it flies
+    WeaponSkin party;     // a party skin's (the Birthday RPG's bitcoin): PartyRocket flies it, and its burst has confetti
 
     public static void Launch(Combatant shooter, Vector3 position, Vector3 direction, WeaponData weapon, bool visualOnly = false)
     {
@@ -23,11 +24,17 @@ public class Rocket : MonoBehaviour
         var go = new GameObject("Rocket");
         go.transform.SetPositionAndRotation(position, Quaternion.LookRotation(direction));
         // A skin can bring its own projectile (the Web skin fires a spider-web net instead of a rocket).
-        var projectile = WeaponModels.BuildProjectile(WeaponSkins.SkinOf(shooter, weapon), go.transform);
+        var skin = WeaponSkins.SkinOf(shooter, weapon);
+        var projectile = WeaponModels.BuildProjectile(skin, go.transform);
         if (projectile != null)
         {
             var spinner = go.AddComponent<Rocket>();
-            spinner.spinning = projectile;
+            if (skin.Party)
+            {
+                spinner.party = skin;
+                PartyRocket.Attach(go, projectile, shooter, direction);
+            }
+            else spinner.spinning = projectile;
             spinner.Setup(shooter, weapon, direction, visualOnly);
             return;
         }
@@ -65,18 +72,19 @@ public class Rocket : MonoBehaviour
         Vector3 step = velocity * Time.deltaTime;
         if (Ballistics.FirstHit(transform.position, velocity.normalized, step.magnitude, shooter, out var hit))
         {
-            Explode(hit.point + hit.normal * 0.2f);
+            Explode(hit.point + hit.normal * 0.2f, hit.normal);
             return;
         }
         transform.position += step;
-        if (Time.time >= explodeAt) Explode(transform.position);
+        if (Time.time >= explodeAt) Explode(transform.position, Vector3.up);
     }
 
-    void Explode(Vector3 point)
+    void Explode(Vector3 point, Vector3 normal)
     {
         Destroy(gameObject);
         Effects.Explosion(point, weapon.BlastRadius);
         SoundFX.Play(SoundFX.Explosion, point, 1f, Random.Range(0.9f, 1.05f), true, 150f);
+        if (party != null) PartyRocket.Burst(party, point, normal);
         // Visual-only (network client), or the match was restarted while the rocket was in the air.
         if (visualOnly || shooter == null) return;
 

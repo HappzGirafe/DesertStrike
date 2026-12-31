@@ -6,7 +6,7 @@ using UnityEngine;
 /// one turn as it comes out, and on F it is lifted into view, spun twice and caught. It turns the model about the ring's
 /// middle and its hole (measured from the model's ring part), turned to face the camera while it is lifted so the spin
 /// is seen flat on whatever the held pose, and every spin starts and ends in the held pose skin.json gives it. Only the first-person view model gets one (PlayerController.BuildViewModel): the body and the menus keep it
-/// still.
+/// still. Its fast spins whoosh (<see cref="SoundFX.Whooshes"/>), not spatial: a first-person sound.
 /// </summary>
 public class KarambitSpin : MonoBehaviour, IViewModelMoves
 {
@@ -73,6 +73,7 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
     Quaternion faceCamera = Quaternion.identity;   // turns the ring's hole from the held pose's way to point at the camera
     Key[] spin;                       // playing, or null
     float time, angle, lift, startAngle, startLift;
+    readonly SoundFX.Whooshes whooshes = new SoundFX.Whooshes();   // the spins whoosh (only this view model has one)
 
     internal Vector3 RingAtRest => centre;
     internal Vector3 FingerPosition => RingAtRest + Raise * lift;
@@ -164,8 +165,11 @@ public class KarambitSpin : MonoBehaviour, IViewModelMoves
         var to = spin[i];
         float u = Mathf.Clamp01((time - from.Time) / Mathf.Max(to.Time - from.Time, 0.0001f));
         float eased = ViewModelInspect.Eased(to.Ease, u);
+        float before = angle;
         Turn(Mathf.LerpUnclamped(i == 1 ? startAngle : from.Angle, to.Angle, eased),
              Mathf.LerpUnclamped(i == 1 ? startLift : from.Lift, to.Lift, eased));
+        // The spins whoosh. DeltaAngle: a spin started again mid-way (F) drops whole turns, which is no turn at all.
+        if (Time.deltaTime > 0f) whooshes.Turn(Mathf.DeltaAngle(before, angle) / Time.deltaTime, Time.deltaTime);
     }
 
     // Turns the model `degrees` about the finger in the ring from its held pose, lifted `raised` of the way up. As it is

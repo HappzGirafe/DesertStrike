@@ -1,0 +1,136 @@
+{
+  "parts": [
+    {
+      "name": "Detail",
+      "texture": "bday_cake",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.15,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Loaded",
+      "texture": "bday_coin",
+      "color": "",
+      "metallic": 0.15,
+      "smoothness": 0.33,
+      "emission": "#4A4A4A",
+      "emissionTexture": "bday_coin",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.001",
+      "texture": "",
+      "color": "#FFC24A",
+      "metallic": 0.0,
+      "smoothness": 0.0,
+      "emission": "#FFC24A",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.002",
+      "texture": "",
+      "color": "#5631B4",
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.003",
+      "texture": "",
+      "color": "#F5B731",
+      "metallic": 0.25,
+      "smoothness": 0.39,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Grip",
+      "texture": "",
+      "color": "#5631B4",
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.004",
+      "texture": "bday_hat",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.18,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.005",
+      "texture": "bday_palette",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.18,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.006",
+      "texture": "bday_popper",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.27,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.007",
+      "texture": "bday_coin",
+      "color": "",
+      "metallic": 0.15,
+      "smoothness": 0.33,
+      "emission": "#4A4A4A",
+      "emissionTexture": "bday_coin",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Detail.008",
+      "texture": "bday_sprinkles",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.24,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Main",
+      "texture": "bday_stripes",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.27,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    }
+  ]
+}
