@@ -109,7 +109,8 @@ def main():
 
     serve("ghost_admin", lambda: run(join_secret))
     serve("alice,ghost_admin", run_admin)   # the same database: Alice (made in the first run) is now an admin
-    serve("ghost_admin", run_christmas, build="1.22")   # 1.22.7 and 1.22.8 games play on one 1.22 server
+    serve("ghost_admin", lambda: (run_christmas(), run_modes()), build="1.22")   # 1.22.7 to 1.22.11 games play on one 1.22 server
+    serve("alice,ghost_admin", run_big_teams, build="1.22")   # Alice is an admin again
     text = "".join(log.read_text() for log in logs)
     check("the server log has the market's sale", "[market] dave bought knife/karambit from carol for 1000 (tax 100, carol got 900; sale"
           in text and "[market] carol put knife/karambit up for sale for 1000" in text)
@@ -120,12 +121,13 @@ def main():
     sys.exit(1 if failures else 0)
 
 
-def beat(room_id="", state="lobby", players=(), key=None, match=0, difficulty="", version="1.19"):
+def beat(room_id="", state="lobby", players=(), key=None, match=0, difficulty="", version="1.19", mode=""):
     internal_key = key or hmac.new(JOIN_SECRET.encode(), b"lowstrike-internal", hashlib.sha256).hexdigest()
     return call("POST", "/internal/slots/room-1/heartbeat", {
         "room_id": room_id, "state": state, "protocol": 5, "version": version, "match_number": match, "terrorist_wins": 8,
-        "swat_wins": 3, "map": "dune", "difficulty": difficulty,
-        "players": [{"user_id": p[0], "team": p[1], "connected": True, "kills": p[2] if len(p) > 2 else 0} for p in players]},
+        "swat_wins": 3, "map": "dune", "difficulty": difficulty, "mode": mode,
+        "players": [dict({"user_id": p[0], "team": p[1], "connected": True, "kills": p[2] if len(p) > 2 else 0},
+                         **({"won": p[3]} if len(p) > 3 else {})) for p in players]},
         base=CONTROL, headers={"X-Internal-Key": internal_key})
 
 
@@ -521,6 +523,35 @@ def run_admin():
     check("a made-up pass is no admin", call("POST", "/admin/lan-pass/check", {"pass": "made-up"})[1]["admin"] is False)
     check("not an admin: no pass", call("POST", "/admin/lan-pass", token=c)[0] == 403)
 
+    print("promo codes (1.22.19)")
+    check("only admins make them", call("POST", "/admin/promo", {"code": "merryxmas", "gives": "tokens/200"}, c)[0] == 403)
+    check("only admins see them", call("GET", "/admin/promo", token=c)[0] == 403 and call("GET", "/admin/promo")[0] == 401)
+    status, codes = call("POST", "/admin/promo", {"code": "merryxmas", "gives": "tokens/200"}, a)
+    check("Alice makes merryxmas: 200 Tokens", status == 200 and [(p["code"], p["gives"], p["used"], p["most"], p["by"]) for p in codes["codes"]]
+          == [("merryxmas", "tokens/200", 0, 0, "Alice")] and "ak47/Neon Cyan" in codes["items"], codes)
+    before = call("GET", "/tokens", token=c)[1]["tokens"]
+    check("no account, no present", call("POST", "/promo/use", {"code": "merryxmas"})[0] == 401)
+    status, used = call("POST", "/promo/use", {"code": " MerryXmas "}, c)
+    check("carol types it in: 200 Tokens", status == 200 and used["tokens"] == before + 200 and used["won"] == "tokens/200" and used["prize"] == 200, used)
+    status, again = call("POST", "/promo/use", {"code": "merryxmas"}, c)
+    check("once", status == 409 and again["detail"] == "You have used this promo code already."
+          and call("GET", "/tokens", token=c)[1]["tokens"] == before + 200, again)
+    check("no such code", call("POST", "/promo/use", {"code": "merry"}, c) == (404, {"detail": "There is no such promo code."}))
+    check("not understood: 422", call("POST", "/promo/use", {"code": ["merryxmas"]}, c)[0] == 422)
+    status, codes = call("POST", "/admin/promo", {"code": "wrap", "gives": "awp/Neon Cyan", "most": 1}, a)
+    check("a wrap for one player", status == 200 and codes["codes"][0]["code"] == "wrap" and codes["codes"][1]["used"] == 1, codes)
+    status, used = call("POST", "/promo/use", {"code": "wrap"}, c)
+    check("carol has it", status == 200 and "awp/Neon Cyan" in used["owned"] and used["prize"] == 0, used)
+    check("nobody else gets it", call("POST", "/promo/use", {"code": "wrap"}, a) == (410, {"detail": "This promo code is used up."}))
+    status, left = call("POST", "/admin/promo/remove", {"id": codes["codes"][1]["id"]}, a)
+    check("Alice ends merryxmas", status == 200 and [p["code"] for p in left["codes"]] == ["wrap"], left)
+    check("it does not work any more", call("POST", "/promo/use", {"code": "merryxmas"}, a)[0] == 404)
+    check("the panel's log has it all", [(e["target"], e["action"]) for e in call("GET", "/admin/log", token=a)[1]["entries"][:3]] == [
+        ("merryxmas", "removed the promo code (used 1 time)"), ("wrap", "made a promo code: awp/Neon Cyan, for 1 player"),
+        ("merryxmas", "made a promo code: 200 tokens")])
+    call("POST", "/admin/skins", {"nick": "carol", "weapon": "awp", "skin": "Neon Cyan", "owned": False}, a)   # as she was, for what follows
+    call("POST", "/admin/tokens", {"nick": "carol", "amount": -200}, a)
+
     print("buying skins")
     call("POST", "/admin/tokens", {"nick": "carol", "amount": 1000}, a)
     status, bought = call("POST", "/tokens/buy", {"weapon": "ak47", "skin": "Gold"}, c)
@@ -659,6 +690,39 @@ def run_admin():
     check("the Glove box for 500: a pair she had not got", status == 200 and pair["won"] in gloves and pair["won"] in pair["owned"]
           and pair["won"] not in ls["owned"] and pair["tokens"] == ls["tokens"] - 500, pair)
 
+    print("every case with its chances, and Tokens in it (1.22.10)")
+    odds_game = {"X-Game-Version": "1.22.10"}
+    mine = call("GET", "/tokens", token=c, headers=odds_game)[1]
+    listed = {k["id"]: k for k in mine["cases"]}
+    check("a 1.22.10 game is told every case's chances, 100% each, with Tokens in every one, for the same prices",
+          list(listed) == list(boxes) and all(len(k["odds"]) == len(k["items"]) and abs(sum(k["odds"]) - 100) < 1e-9
+                                              and sum(i.startswith("tokens/") for i in k["items"]) == 4 for k in listed.values())
+          and {k: v["price"] for k, v in listed.items()} == {k: v["price"] for k, v in boxes.items()}, mine["cases"])
+    check("the same skins as before are in the four cases that had no chances", all([i for i in listed[k]["items"] if not i.startswith("tokens/")]
+          == boxes[k]["items"] or sorted(i for i in listed[k]["items"] if not i.startswith("tokens/")) == sorted(boxes[k]["items"])
+          for k in ("neon", "old", "knife", "gloves")), listed)
+    check("a 1.22.9 game still gets them without", call("GET", "/tokens", token=c, headers={"X-Game-Version": "1.22.9"})[1]["cases"]
+          == list(boxes.values()))
+    call("POST", "/admin/tokens", {"nick": "carol", "amount": 5000}, a)
+
+    def counts(answer):   # how many of each item a 1.22.10 game is told the account has
+        return {**{item: 1 for item in answer["owned"]}, **{entry["item"]: entry["count"] for entry in answer["copies"]}}
+
+    for key in ("neon", "old", "knife", "gloves"):
+        had = call("GET", "/tokens", token=c, headers=odds_game)[1]
+        status, got = call("POST", "/tokens/open", {"case": key}, c, headers=odds_game)
+        won, now = got.get("won", ""), counts(had)
+        if not won.startswith("tokens/"):
+            now[won] = now.get(won, 0) + 1
+        check(f"carol opens the {listed[key]['name']} for {listed[key]['price']}: a skin (one more, if she has it), or Tokens", status == 200
+              and won in listed[key]["items"] and got["tokens"] == had["tokens"] - listed[key]["price"] + got["prize"]
+              and got["prize"] == (int(won.split("/")[1]) if won.startswith("tokens/") else 0) and counts(got) == now
+              and got["duplicate"] == "", got)
+    check("an older game is not told how many", "copies" not in call("GET", "/tokens", token=c, headers={"X-Game-Version": "1.22.9"})[1])
+    # Whatever knives the boxes gave: one karambit for the market below, as she had before them.
+    for owned in (False, True):
+        call("POST", "/admin/skins", {"nick": "carol", "weapon": "knife", "skin": "karambit", "owned": owned}, a)
+
     print("the market (1.22.8)")
     status, body = call("GET", "/market", token=c, headers=ice_game)
     check("a 1.22.7 game is told to update", status == 426 and body["detail"] == "Update Low Strike to use the market.", body)
@@ -704,6 +768,24 @@ def run_admin():
     status, put = call("POST", "/market/sell", {"item": knife, "price": 5000}, c, headers=box_game)
     status, back = call("POST", "/market/cancel", {"id": put.get("listed", 0)}, c, headers=box_game)
     check("carol takes a sale back: the knife is hers again", status == 200 and knife in back["owned"] and back["selling"] == [], back)
+
+    print("an item more than once (1.22.10)")
+    karambit = {"weapon": "knife", "skin": "karambit"}
+    had = call("GET", "/tokens", token=c)[1]["tokens"]
+    status, one = call("POST", "/tokens/buy", karambit, c, headers=odds_game)
+    status, same = call("POST", "/tokens/buy", karambit, c, headers=odds_game)
+    check("the shop sells carol a karambit for 400, and the same request again costs nothing", status == 200
+          and one["tokens"] == same["tokens"] == had - 400 and counts(same)["knife/karambit"] == 1, same)
+    status, two = call("POST", "/tokens/buy", {**karambit, "another": True}, c, headers=odds_game)
+    check("asked for another, it sells her a second one", status == 200 and two["tokens"] == had - 800 and counts(two)["knife/karambit"] == 2, two)
+    status, put = call("POST", "/market/sell", {"item": "knife/karambit", "price": 500}, c, headers=odds_game)
+    check("she sells one of the two and keeps the other", status == 200 and counts(put)["knife/karambit"] == 1
+          and put["selling"] == ["knife/karambit"], put)
+    call("POST", "/admin/tokens", {"nick": "dave", "amount": 500}, a)
+    status, body = call("POST", "/market/buy", {"id": put["listed"]}, dave, headers=box_game)
+    check("dave has one: his 1.22.8 game is told so", status == 409 and body["detail"] == "You have that item already.", body)
+    status, bought = call("POST", "/market/buy", {"id": put["listed"]}, dave, headers=odds_game)
+    check("and with 1.22.10 he buys a second one", status == 200 and bought["bought"] == "knife/karambit" and counts(bought)["knife/karambit"] == 2, bought)
 
 
     print("password recovery by email")
@@ -805,6 +887,151 @@ def run_christmas():
     check("the Christmas map has the bots' knowledge and styles", call("GET", "/bot-knowledge/christmas")[0] == 200
           and call("GET", "/tactics/christmas")[0] == 200)
     check("the room closes", call("DELETE", f"/rooms/{room['id']}", token=a, headers=new)[0] == 200)
+
+
+def run_modes():
+    print("Deathmatch, hide and seek (1.22.11) and the Street map (the bigger one, 1.22.18; on the same 1.22 server)")
+    new, old, street = {"X-Game-Version": "1.22.11"}, {"X-Game-Version": "1.22.10"}, {"X-Game-Version": "1.22.18"}
+    logins = [call("POST", "/auth/login", {"nick": nick, "password": word})[1]
+              for nick, word in (("Alice", "new-secret-pass"), ("carol", "admin-given-pass"), ("dave", "dave-pass"))]
+    a, c, d = (answer["token"] for answer in logins)
+    a_id, c_id = (call("GET", "/me", token=token)[1]["id"] for token in (a, c))
+    settings = {"name": "Many kills", "map": "dune", "team_size": 3, "difficulty": "Normal", "rounds": 5, "friendly_fire": False,
+                "private": True, "team": "t", "mode": "deathmatch"}
+    beat(version="1.22.10")
+    status, body = call("POST", "/rooms", settings, a, headers=old)
+    check("a 1.22.10 game cannot make a Deathmatch room", status == 426 and body["detail"] == "Update Low Strike to play Deathmatch.", body)
+    status, body = call("POST", "/rooms", settings, a, headers=new)
+    check("nor a 1.22.11 game while the game host is 1.22.10", status == 503
+          and body["detail"] == "The game servers do not have Deathmatch yet. Pick another mode.", body)
+    check("an unknown mode is refused", call("POST", "/rooms", dict(settings, mode="race"), a, headers=new)[0] == 422)
+    status, answer = beat(version="1.22.11")
+    status, joined = call("POST", "/rooms", settings, a, headers=new)
+    room = joined.get("room", {})
+    check("a 1.22.11 game makes one", status == 200 and room["mode"] == "deathmatch" and room["map"] == "dune", joined)
+    status, answer = beat(version="1.22.11")
+    check("the game host is told the mode", answer["has_room"] and answer["room"]["mode"] == "deathmatch", answer)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "swat"}, c, headers=old)
+    check("a 1.22.10 game cannot join it", status == 426 and body["detail"] == "Update Low Strike to play Deathmatch.", body)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "swat"}, c, headers=new)
+    check("a 1.22.11 game can", status == 200 and body["room"]["players"] == 2 and body["room"]["mode"] == "deathmatch", body)
+    had = {nick: call("GET", "/tokens", token=token)[1]["tokens"] for nick, token in (("a", a), ("c", c))}
+    beat(room["id"], "over", [(a_id, "t", 30, True), (c_id, "swat", 20, False)], match=1, difficulty="Normal", version="1.22.11", mode="deathmatch")
+    got = {nick: call("GET", "/tokens", token=token)[1]["tokens"] - had[nick] for nick, token in (("a", a), ("c", c))}
+    per_win = got["a"] - 15
+    check("a kill in Deathmatch pays half a Token, and the winner's win", got["c"] == 10 and per_win > 0, got)
+    beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.11")
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"mode": "hideseek", "rounds": 2}, a, headers=new)
+    check("it changes to hide and seek, first to 2 points", status == 200 and body["mode"] == "hideseek" and body["rounds"] == 2, body)
+    had = {nick: call("GET", "/tokens", token=token)[1]["tokens"] for nick, token in (("a", a), ("c", c))}
+    beat(room["id"], "over", [(a_id, "t", 0, False), (c_id, "t", 2, True)], match=2, difficulty="Normal", version="1.22.11", mode="hideseek")
+    got = {nick: call("GET", "/tokens", token=token)[1]["tokens"] - had[nick] for nick, token in (("a", a), ("c", c))}
+    check("there the game host says who won, whatever their team", got == {"a": 0, "c": 2 + per_win}, got)
+    beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.11")
+    bomb = {"mode": "bomb", "map": "street"}
+    status, body = call("PATCH", f"/rooms/{room['id']}", bomb, a, headers=new)
+    check("a 1.22.11 game cannot move it to Street, which is another one since 1.22.18", status == 426
+          and body["detail"] == "Update Low Strike to play on the Street map.", body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", bomb, a, headers={"X-Game-Version": "1.22.17"})
+    check("nor a 1.22.17 game: its Street is the small one", status == 426
+          and body["detail"] == "Update Low Strike to play on the Street map.", body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", bomb, a, headers=street)
+    check("nor a 1.22.18 game while the game host is 1.22.11", status == 409
+          and body["detail"] == "This room's game server does not have the Street map yet.", body)
+    beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.18")
+    status, body = call("PATCH", f"/rooms/{room['id']}", bomb, a, headers=street)
+    check("nor while 1.22.11 games are in the room", status == 409
+          and body["detail"] == "Everyone in the room needs Low Strike 1.22.18 or newer to play on the Street map.", body)
+    for token, team in ((a, "t"), (c, "swat")):
+        check("they come back with 1.22.18", call("POST", f"/rooms/code/{room['code']}/join", {"team": team}, token, headers=street)[0] == 200)
+    status, body = call("PATCH", f"/rooms/{room['id']}", bomb, a, headers=street)
+    check("then it moves to the bomb on Street", status == 200 and body["mode"] == "bomb" and body["map"] == "street", body)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "t"}, d, headers=new)
+    check("a 1.22.11 game cannot join it there", status == 426 and body["detail"] == "Update Low Strike to play on the Street map.", body)
+    check("what bots learn there is kept apart from the small Street's, which older games still ask for",
+          all(call("GET", f"/{what}/{name}")[0] == 200 for what in ("bot-knowledge", "tactics") for name in ("street", "street_x2"))
+          and call("GET", "/bot-knowledge/street_x2")[1]["map"] == "street_x2" and call("GET", "/bot-knowledge/dune_x2")[0] == 404)
+    check("back to Dune", call("PATCH", f"/rooms/{room['id']}", {"map": "dune"}, a, headers=new)[0] == 200)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "t"}, d, headers=old)
+    check("with the bomb on Dune a 1.22.10 game joins", status == 200, body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"mode": "hideseek"}, a, headers=new)
+    check("then the mode cannot change", status == 409
+          and body["detail"] == "Everyone in the room needs Low Strike 1.22.11 or newer to play Hide and seek.", body)
+    check("the room closes", call("DELETE", f"/rooms/{room['id']}", token=a, headers=new)[0] == 200)
+    long = {"kills": 140, "won": True, "rounds": 1, "seconds": 500, "difficulty": "Normal"}
+    status, body = call("POST", "/tokens/match", dict(long, mode="deathmatch"), a, headers=new)
+    check("140 kills alone in Deathmatch: paid for 60 of them", status == 200 and body["earned"] == 30 + per_win, body)
+    check("140 kills with the bomb cannot have happened", call("POST", "/tokens/match", long, a, headers=new)[0] == 422)
+
+
+def run_big_teams():
+    print("An admin's room without the player limit (1.22.17: up to 99 in a team, 1.22.18: any number)")
+    new, old = {"X-Game-Version": "1.22.17"}, {"X-Game-Version": "1.22.16"}
+    logins = [call("POST", "/auth/login", {"nick": nick, "password": word})[1]
+              for nick, word in (("Alice", "new-secret-pass"), ("carol", "admin-given-pass"), ("dave", "dave-pass"))]
+    a, c, d = (answer["token"] for answer in logins)
+    a_id, c_id = (call("GET", "/me", token=token)[1]["id"] for token in (a, c))
+    settings = {"name": "Big match", "map": "dune", "terrorists": 30, "swat": 25, "difficulty": "Normal", "rounds": 5,
+                "friendly_fire": False, "private": True, "team": "t", "mode": "bomb"}
+    too_big = "The game servers cannot hold more than 10 players in a team yet."
+    update = "This room has more than 10 players in a team: update Low Strike to join."
+    beat(version="1.22.16")
+    status, body = call("POST", "/rooms", settings, c, headers=new)
+    check("not an admin: 10 in a team at most", status == 422 and body["detail"] == "Players in a team: 1 to 10.", body)
+    status, body = call("POST", "/rooms", settings, a, headers=old)
+    check("an admin needs a 1.22.17 game for more", status == 426 and body["detail"] == update, body)
+    status, body = call("POST", "/rooms", settings, a, headers=new)
+    check("and a 1.22.17 game host", status == 503 and body["detail"] == too_big, body)
+    status, joined = call("POST", "/rooms", dict(settings, terrorists=5, swat=5), a, headers=new)
+    room = joined.get("room", {})
+    check("with 5 against 5 the older game host is good enough", status == 200, joined)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 40}, a, headers=new)
+    check("it cannot grow there", status == 409 and body["detail"] == too_big, body)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "swat"}, c, headers=old)
+    check("a 1.22.16 game joins the small room", status == 200, body)
+    beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.17")
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 40}, a, headers=new)
+    check("nor while that game is in it", status == 409
+          and body["detail"] == "Everyone in the room needs Low Strike 1.22.17 or newer for more than 10 players in a team.", body)
+    check("that player comes back with 1.22.17", call("POST", f"/rooms/code/{room['code']}/join", {"team": "swat"}, c, headers=new)[0] == 200)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 40, "swat": 99}, a, headers=new)
+    check("then it does: 40 against 99", status == 200 and body["terrorists"] == 40 and body["swat"] == 99 and body["max_players"] == 139, body)
+    status, answer = beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.17")
+    check("the game host is told so", answer["room"]["terrorists"] == 40 and answer["room"]["swat"] == 99 and answer["room"]["team_size"] == 99, answer)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "t"}, d, headers=old)
+    check("a 1.22.16 game cannot join it", status == 426 and body["detail"] == update, body)
+    any_number = {"X-Game-Version": "1.22.18"}
+    update_99 = "This room has more than 99 players in a team: update Low Strike to join."
+    too_big_99 = "The game servers cannot hold more than 99 players in a team yet."
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"swat": 100}, a, headers=new)
+    check("100 needs a 1.22.18 game", status == 426 and body["detail"] == update_99, body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"swat": 100}, a, headers=any_number)
+    check("and a 1.22.18 game host", status == 409 and body["detail"] == too_big_99, body)
+    beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.18")
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"swat": 100}, a, headers=any_number)
+    check("and from everyone in the room", status == 409
+          and body["detail"] == "Everyone in the room needs Low Strike 1.22.18 or newer for more than 99 players in a team.", body)
+    check("both come back with 1.22.18", all(call("POST", f"/rooms/code/{room['code']}/join", {"team": side}, token, headers=any_number)[0] == 200
+                                             for side, token in (("t", a), ("swat", c))))
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 2500, "swat": 1000000}, a, headers=any_number)
+    check("then there is no most: 2,500 against 1,000,000", status == 200 and body["terrorists"] == 2500 and body["swat"] == 1000000
+          and body["max_players"] == 1002500, body)
+    status, answer = beat(room["id"], "lobby", [(a_id, "t"), (c_id, "swat")], version="1.22.18")
+    check("the game host is told that too", answer["room"]["terrorists"] == 2500 and answer["room"]["swat"] == 1000000, answer)
+    status, body = call("POST", f"/rooms/code/{room['code']}/join", {"team": "t"}, d, headers=new)
+    check("a 1.22.17 game cannot join it", status == 426 and body["detail"] == update_99, body)
+    check("nobody is not a team", call("PATCH", f"/rooms/{room['id']}", {"swat": 0}, a, headers=any_number)[0] == 422)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 40, "swat": 99}, a, headers=any_number)
+    check("and back to 40 against 99", status == 200 and body["max_players"] == 139, body)
+    check("Alice leaves: carol owns the room now", call("POST", f"/rooms/{room['id']}/leave", token=a, headers=new)[0] == 200
+          and call("GET", f"/rooms/{room['id']}", token=c)[1]["is_owner"] is True)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 40, "swat": 99, "difficulty": "Hard"}, c, headers=new)
+    check("it keeps its size when carol changes something else", status == 200 and body["swat"] == 99 and body["difficulty"] == "Hard", body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"terrorists": 10, "swat": 10}, c, headers=new)
+    check("or makes it small", status == 200 and body["max_players"] == 20, body)
+    status, body = call("PATCH", f"/rooms/{room['id']}", {"swat": 11}, c, headers=new)
+    check("then it stays so", status == 422 and body["detail"] == "Players in a team: 1 to 10.", body)
+    check("the room closes", call("DELETE", f"/rooms/{room['id']}", token=c, headers=new)[0] == 200)
 
 
 MAIL_DIR = None

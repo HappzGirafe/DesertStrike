@@ -2,11 +2,13 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// CASES (inventory, and the main menu's bar): cases bought with Tokens. A skin case's card shows the case, its price and
-/// how many of its skins the account still lacks; OPEN asks the server (online-server/tokens.py picks the skin), then a
-/// strip of the case's skins rolls past a gold line and slows down on the one won, which can be put on the gun at once.
-/// A case with odds (the Ice case, 1.22.7) shows its picture (Resources/Cases/IceCase) and its chances instead, and gives
-/// a character, gloves, a skin or Tokens; a prize the account has already becomes Tokens. Its strip rolls by the chances.
+/// CASES (inventory, and the main menu's bar): cases bought with Tokens. OPEN asks the server (online-server/tokens.py picks
+/// the prize), then a strip of the case's items rolls past a gold line and slows down on the one won, which can be put on at
+/// once. A case with odds (the Ice case since 1.22.7, every case since 1.22.10) shows its chances on its card, under its
+/// picture (Resources/Cases/IceCase), and gives a character, gloves, a skin or Tokens; one the account has already comes
+/// once more (its count shows under the prize, and the spare one can be sold on the market). Its strip rolls by the chances.
+/// A server from before 1.22.10 turns such a prize into Tokens, and has skin cases without odds too: their card shows how
+/// many of the skins the account still lacks, and they give one of those.
 /// </summary>
 public partial class GameUI
 {
@@ -131,7 +133,9 @@ public partial class GameUI
                 return;
             }
         }
-        Label(new Rect(x, y + 80f, w, 30f), cases.Exists(HasOdds)
+        Label(new Rect(x, y + 80f, w, 30f), cases.Count > 0 && cases.TrueForAll(HasOdds)
+              ? "Every case shows its chances. You can win the same skin more than once and sell the spare ones."
+              : cases.Exists(HasOdds)
               ? "A skin case gives a skin you have not got yet (the dearer, the rarer); other cases show their chances."
               : "Every case gives a skin you have not got yet; the dearer a skin, the rarer it is.", 19, Dim, TextAnchor.MiddleCenter);
         if (cases.Count == 0)
@@ -325,30 +329,40 @@ public partial class GameUI
     {
         public string Kind, First;   // the items' kind, and the first item (it names the line and gives its colour)
         public float Each, Percent;  // the first item's chance, and the whole line's
+        public bool Look;            // one look on several guns ("Neon Cyan skins")
         public readonly List<string> Ids = new List<string>();
     }
 
-    // A case's chances in short lines: an item a line, but all the Token prizes on one ("Tokens 54%") and, in the Ice
-    // case, characters with the same chance on one ("Grinch, Santa or Elf 10%": it gives one of the three).
+    // A case's chances in short lines: an item a line, but all the Token prizes on one ("Tokens 54%"), in the Ice case
+    // characters with the same chance on one ("Grinch, Santa or Elf 10%": it gives one of the three), and in a case of many
+    // skins one look on all the guns ("Neon Cyan skins 16%": the Neon case has 56 skins in four colours).
     static List<OddsLine> OddsLines(CaseInfo info)
     {
         var lines = new List<OddsLine>();
-        bool together = info.id == "ice";
+        bool together = info.id == "ice", looks = GroupsLooks(info);
         for (int i = 0; i < info.items.Count; i++)
         {
-            string item = info.items[i], kind = KindOf(item);
+            string item = info.items[i], kind = KindOf(item), id = IdOf(item);
             float chance = info.odds[i];
-            var line = lines.Find(l => l.Kind == kind && (kind == TokensKind
-                                       || together && kind == CharacterSkins.ShopId && Mathf.Abs(l.Each - chance) < 0.01f));
+            bool skin = IsSkinKind(kind);
+            var line = lines.Find(l => skin ? looks && IsSkinKind(l.Kind) && l.Ids[0] == id
+                                       : l.Kind == kind && (kind == TokensKind
+                                         || together && kind == CharacterSkins.ShopId && Mathf.Abs(l.Each - chance) < 0.01f));
             if (line == null) lines.Add(line = new OddsLine { Kind = kind, First = item, Each = chance });
+            else if (skin) line.Look = true;
             line.Percent += chance;
-            line.Ids.Add(IdOf(item));
+            line.Ids.Add(id);
         }
         return lines;
     }
 
+    static bool GroupsLooks(CaseInfo info) => info.items.Count > 12;
+
+    static bool IsSkinKind(string kind) =>
+        kind != TokensKind && kind != CharacterSkins.ShopId && kind != GloveSkins.ShopId && kind != StickerKind;
+
     // What a line of chances says: "Tokens", a character ("Ice Mummy"), or several ("Grinch, Santa or Elf"), "Ice gloves",
-    // or a skin ("Ice M4A1").
+    // a look on many guns ("Gold skins"), a knife ("Kukri"), or a skin ("Ice M4A1").
     static string OddsName(OddsLine line)
     {
         if (line.Kind == TokensKind) return "Tokens";
@@ -360,25 +374,33 @@ public partial class GameUI
         }
         if (line.Kind == GloveSkins.ShopId) return ItemName(line.First);
         var skin = SkinOfItem(line.First, out var weapon);
-        return weapon != null ? $"{skin?.Name ?? line.Ids[0]} {weapon.Name}" : line.First;
+        string name = skin?.Name ?? line.Ids[0];
+        if (line.Look) return $"{name} skins";
+        // A knife of its own shape says what it is ("Kukri", "Balisong"); a look on the plain knife (Gold) does not.
+        bool ownShape = weapon != null && weapon.IsMelee && skin != null && (skin.Model != null || Balisong.IsBalisong(weapon, skin));
+        return weapon == null ? line.First : ownShape ? name : $"{name} {weapon.Name}";
     }
 
     // The chances on a case's card: a dot in each line's colour, its name and its percent. Up to five lines as the Ice
-    // case has them; more (the White box has seven) get a little more room and a smaller font.
+    // case has them; more (the White box has seven) get a little more room and a smaller font, and more than seven (the
+    // Knife box has ten) go in two columns.
     void DrawCaseOdds(CaseInfo info, Rect area)
     {
         var lines = OddsLines(info);
-        if (lines.Count > 5) area = new Rect(area.x, area.y - 4f, area.width, area.height + 10f);
-        float height = Mathf.Min(22f, area.height / Mathf.Max(1, lines.Count));
-        int size = lines.Count > 5 ? Mathf.Max(13, Mathf.RoundToInt(height - 2.5f)) : 18;
+        int columns = lines.Count > 7 ? 2 : 1, rows = (lines.Count + columns - 1) / columns;
+        if (columns == 2) area = new Rect(area.x - 20f, area.y - 2f, area.width + 40f, area.height + 4f);
+        else if (rows > 5) area = new Rect(area.x, area.y - 4f, area.width, area.height + 10f);
+        float height = Mathf.Min(22f, area.height / Mathf.Max(1, rows)), across = (area.width - 16f * (columns - 1)) / columns;
+        int size = columns == 2 ? 15 : rows > 5 ? Mathf.Max(13, Mathf.RoundToInt(height - 2.5f)) : 18;
+        float percent = columns == 2 ? 38f : 70f;
         for (int i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
-            var color = ChanceColor(line.First, line.Each);
-            var rect = new Rect(area.x, area.y + i * height, area.width, height);
+            var color = ChanceColor(line.First, line.Look ? line.Percent : line.Each);
+            var rect = new Rect(area.x + i / rows * (across + 16f), area.y + i % rows * height, across, height);
             Round(new Rect(rect.x, rect.center.y - 5f, 10f, 10f), color, 5f);
-            FitLabel(new Rect(rect.x + 18f, rect.y, rect.width - 90f, rect.height), OddsName(line), size, Color.white);
-            Text(new Rect(rect.xMax - 70f, rect.y, 70f, rect.height), PercentText(line.Percent), size, color, TextAnchor.MiddleRight);
+            FitLabel(new Rect(rect.x + (columns == 2 ? 15f : 18f), rect.y, rect.width - percent - (columns == 2 ? 15f : 20f), rect.height), OddsName(line), size, Color.white);
+            Text(new Rect(rect.xMax - percent, rect.y, percent, rect.height), PercentText(line.Percent), size, color, TextAnchor.MiddleRight);
         }
     }
 
@@ -400,7 +422,15 @@ public partial class GameUI
     {
         if (KindOf(item) == TokensKind) return TokenGrey;
         int at = info != null && HasOdds(info) ? info.items.IndexOf(item) : -1;
-        return at >= 0 ? ChanceColor(item, info.odds[at]) : RarityColor(PriceOfItem(item));
+        if (at < 0) return RarityColor(PriceOfItem(item));
+        float chance = info.odds[at];
+        if (GroupsLooks(info) && IsSkinKind(KindOf(item)))   // a look on many guns: as common as all of them, as on its card
+        {
+            chance = 0f;
+            for (int i = 0; i < info.items.Count; i++)
+                if (IsSkinKind(KindOf(info.items[i])) && IdOf(info.items[i]) == IdOf(item)) chance += info.odds[i];
+        }
+        return ChanceColor(item, chance);
     }
 
     // ----------------------------------------------------------------- opening
@@ -525,6 +555,8 @@ public partial class GameUI
         Label(new Rect(x, ry, w, 40f), "YOU GOT", 28, Gold, TextAnchor.MiddleCenter);
         string title = kind == TokensKind ? $"+{(caseWin.Prize > 0 ? caseWin.Prize.ToString() : id)} Tokens" : ItemName(won);
         Label(new Rect(x, ry + 40f, w, 40f), title, 32, ItemColor(openingCase, won), TextAnchor.MiddleCenter);
+        int copies = Online.CopiesOf(won);
+        if (copies > 1) Label(new Rect(x, previewRect.yMax + 18f, w, 30f), $"You have {copies} of these", 21, Color.white, TextAnchor.MiddleCenter);
 
         int buttons = equip != null ? 3 : 2;
         float bw = 280f, bx = x + w / 2f - (bw * buttons + 20f * (buttons - 1)) / 2f, by = y + h - 84f;
@@ -672,7 +704,7 @@ public partial class GameUI
         return slash > 0 ? item.Substring(slash + 1) : "";
     }
 
-    /// <summary>An item as the game names it: "M4A1 | Ice", "Grinch", "Ice gloves", "Sticker A", "+250 Tokens". One this
+    /// <summary>An item as the game names it: "M4A1 | Ice", "Grinch", "Ice gloves", "Sticker A", "+250 Tokens", "Gold wrap". One this
     /// game does not know shows as the server names it ("rpg/Future"), or with the id for the name it lacks.</summary>
     static string ItemName(string item)
     {
@@ -681,6 +713,7 @@ public partial class GameUI
         if (kind == CharacterSkins.ShopId) return id;
         if (kind == GloveSkins.ShopId) return $"{GloveName(id)} gloves";
         if (kind == TokensKind) return $"+{id} Tokens";
+        if (kind == WrapKind) return $"{id} wrap";
         if (kind == StickerKind) return IsStickerLetter(id) ? $"Sticker {id}" : item;
         var skin = SkinOfItem(item, out var weapon);
         return weapon != null ? $"{weapon.Name} | {(skin != null ? skin.Name : id)}" : item;

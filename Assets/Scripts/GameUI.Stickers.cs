@@ -12,13 +12,21 @@ public partial class GameUI
 
     int stickerSlot = -1;             // the place whose letter is being picked (0: the front one); -1: no picker
     char stickerTryOn;                // -ds-sticker-picker <place> <letter>: that letter shown as if pointed at (screenshots)
+    bool stickerHeldClose;            // -ds-sticker-close: the camera stays close to it, as while it is turned (screenshots)
     float stickerScreenAt = -10f;     // when the picker last opened or closed (unscaled time)
     Vector2 stickerPointerAt;         // where the pointer was when the picker opened or a letter was picked
     bool stickerPointerMoved;         // it has moved since then: only now does pointing at a letter try it on
-    float stickerYaw = 270f, stickerPitch;
+    int stickerSide;                  // the side of the gun the editor shows (StickerSides)
     bool stickerDragging;
-    string stickerDragChoice;
+    float stickerLook;                // how the sticker dragged is turned on the screen: that stays, whatever it is dragged onto
+    float stickerCloseUntil = -1f;    // it was turned or sized a moment ago: the camera is close to it until then (unscaled time)
+    bool stickerClose;
+    string stickerDragChoice;         // the stickers while one is dragged, or turned or sized with a slider: saved when let go
     string stickerError;
+
+    // Which way the gun is turned to show each of its sides (SkinPreview.PoseStickerEditor).
+    static readonly (string Name, float Yaw, float Roll)[] StickerSides =
+        { ("LEFT", 270f, 0f), ("TOP", 270f, 90f), ("RIGHT", 90f, 0f), ("BOTTOM", 270f, -90f) };
 
     // -ds-sticker-spots [folder]: every gun model's places, found and logged once at the start (tests).
     void Start()
@@ -48,14 +56,32 @@ public partial class GameUI
     // (the screens line up), so nothing there is tried on or clicked until the pointer moves and a moment has passed.
     void OpenStickerPicker(int slot)
     {
-        stickerSlot = slot;
-        stickerYaw = 270f;
-        stickerPitch = 0f;
-        stickerError = null;
         stickerDragging = false;
         stickerDragChoice = null;
         stickerScreenAt = Time.unscaledTime;
+        PickStickerPlace(slot, WeaponStickers.Chosen(inventoryWeapon));
         PointerSettles();
+    }
+
+    // Another place: the gun shows the side its letter is on.
+    void PickStickerPlace(int slot, string letters)
+    {
+        stickerSlot = slot;
+        stickerError = null;
+        stickerSide = SideOf(WeaponStickers.AtPlacement(letters, slot));
+        stickerCloseUntil = -1f;
+    }
+
+    // The side of the gun a sticker is on (StickerSides).
+    static int SideOf(WeaponStickers.Placement placement) =>
+        !placement.OnSurface ? 0 : placement.Normal.y > 0.8f ? 1 : placement.Normal.y < -0.8f ? 3 : placement.Normal.x > 0f ? 2 : 0;
+
+    // A sticker turned or sized: kept until the slider is let go, and shown from near.
+    string ChangePlacement(string letters, WeaponStickers.Placement placement)
+    {
+        stickerSide = SideOf(placement);
+        stickerCloseUntil = Time.unscaledTime + 1.5f;
+        return stickerDragChoice = WeaponStickers.WithPlacement(letters, stickerSlot, placement);
     }
 
     // Letters are tried on again once the pointer moves away from here (see StickerStill).
@@ -91,7 +117,7 @@ public partial class GameUI
     }
 
     // The letter picker: the gun close up on its stickers' side, with its 4 places beside it (the one being picked in
-    // gold; clicking another picks that one), the 26 letters in rows of 9, 9 and 8, REMOVE and DONE. Pointing at a
+    // gold; clicking another picks that one), its turn and size, the 26 letters in rows of 9, 9 and 8, REMOVE and DONE. Pointing at a
     // letter tries it on the gun in that place; a click puts it there (see PutSticker for when the picker moves on to
     // the next place). Escape closes only the picker.
     void DrawStickerPicker()
@@ -111,6 +137,7 @@ public partial class GameUI
         HoldClicksWhileStickerScreenChanges();
         if (!stickerPointerMoved && (Event.current.mousePosition - stickerPointerAt).sqrMagnitude > StickerStill * StickerStill)
             stickerPointerMoved = true;
+        if (Event.current.type == EventType.Layout && !stickerDragging && GUIUtility.hotControl == 0) CommitStickerDrag();   // a slider let go
         string letters = stickerDragChoice ?? WeaponStickers.Chosen(weapon);
         char current = WeaponStickers.At(letters, stickerSlot);
 
@@ -130,29 +157,38 @@ public partial class GameUI
             var rect = new Rect(rowLeft + slot * (StickerCell + StickerGap), previewRect.y + 10f, StickerCell, StickerCell);
             if (StickerPlace(rect, letters, slot, slot == stickerSlot))
             {
-                stickerSlot = slot;
-                stickerError = null;
+                PickStickerPlace(slot, letters);
                 return;
             }
         }
 
         var placement = WeaponStickers.AtPlacement(letters, stickerSlot);
         float size = placement.Size > 0f ? placement.Size : 1f;
-        stickerYaw = StickerSlider(rowLeft, previewRect.y + 132f, rowWidth, "TURN", stickerYaw, 0f, 360f, true);
-        stickerPitch = StickerSlider(rowLeft, previewRect.y + 174f, rowWidth, "TILT", stickerPitch, -90f, 90f, true);
-        float newSize = StickerSlider(rowLeft, previewRect.y + 216f, rowWidth, $"SIZE  {size:0.00}×", size, 0.5f, 2f, current != '\0');
-        newSize = Mathf.Round(newSize * 20f) / 20f;
-        if (current != '\0' && !Mathf.Approximately(newSize, size))
+        float turn = placement.Turn >= 180f ? placement.Turn - 360f : placement.Turn;   // upright in the middle of the slider
+        float newTurn = StickerSlider(rowLeft, previewRect.y + 124f, rowWidth, $"TURN  {turn:0}°", turn, -180f, 174f, current != '\0');
+        float newSize = StickerSlider(rowLeft, previewRect.y + 160f, rowWidth, $"SIZE  {size:0.00}×", size, 0.5f, 2f, current != '\0');
+        if (current != '\0' && (!Mathf.Approximately(newTurn, turn) || !Mathf.Approximately(newSize, size)))
         {
-            placement.Size = newSize;
-            letters = WeaponStickers.WithPlacement(letters, stickerSlot, placement);
-            WeaponStickers.Choose(weapon, letters);
+            if (!Mathf.Approximately(newTurn, turn)) placement.Turn = Mathf.Repeat(SnapTurn(newTurn), 360f);
+            if (!Mathf.Approximately(newSize, size)) placement.Size = Mathf.Round(newSize * 20f) / 20f;
+            letters = ChangePlacement(letters, placement);
         }
-        if (Button(new Rect(rowLeft, previewRect.y + 256f, rowWidth, 36f), "RESET PLACEMENT", false,
-                   current != '\0' && (placement.OnSurface || !Mathf.Approximately(size, 1f)), 16))
+        // The gun stands still: these turn it to its other sides, for a letter to be put there.
+        float sideWidth = (rowWidth - 3f * StickerGap) / 4f;
+        for (int side = 0; side < StickerSides.Length; side++)
+            if (Button(new Rect(rowLeft + side * (sideWidth + StickerGap), previewRect.y + 200f, sideWidth, 44f), StickerSides[side].Name, side == stickerSide, true, 15))
+            {
+                stickerSide = side;
+                stickerCloseUntil = -1f;
+            }
+        if (Button(new Rect(rowLeft, previewRect.y + 256f, rowWidth, 40f), "RESET PLACEMENT", false,
+                   current != '\0' && (placement.OnSurface || placement.Turn != 0f || !Mathf.Approximately(size, 1f)), 16))
         {
             letters = WeaponStickers.WithPlacement(letters, stickerSlot, default);
+            stickerDragChoice = null;
             WeaponStickers.Choose(weapon, letters);
+            stickerSide = 0;   // where it is again
+            stickerCloseUntil = -1f;
         }
 
         char pointed = stickerTryOn;
@@ -179,18 +215,36 @@ public partial class GameUI
         // The gun as it would look with the letter pointed at (as skins are tried on in the inventory), held on its
         // stickers' side while the picker is open, frame by frame, so slow frames do not turn it away.
         preview.Show(weapon, previewSkin ?? WeaponSkins.Equipped(weapon), !stickerDragging && pointed != '\0' ? WeaponStickers.With(letters, stickerSlot, pointed) : letters);
-        preview.PoseStickerEditor(stickerYaw, stickerPitch);
+        if (!stickerDragging) stickerClose = Time.unscaledTime < stickerCloseUntil || stickerHeldClose;   // it stays as it is under a finger
+        preview.PoseStickerEditor(StickerSides[stickerSide].Yaw, StickerSides[stickerSide].Roll, stickerClose ? stickerSlot : -1);
         GUI.DrawTexture(previewRect, preview.Texture);
         MoveStickerOnPreview(previewRect, weapon, letters);
 
         // In a match the first-person view shows the stickers' side only at a slant; inspecting the gun turns it.
-        string seeThem = GameInput.Touch ? "In a match, inspect your gun to look at them (add INSPECT in Settings > TOUCH CONTROLS)."
+        string seeThem = GameInput.Touch ? "In a match, tap the eye to look at them on your gun."
                                          : "In a match, press F (inspect) to look at them.";
+        string turnIt = GameInput.Touch ? "Drag it on the gun to place it, turn it with TURN."
+                                        : "Drag it on the gun to place it, turn it with TURN or the mouse wheel.";
         WrapLabel(new Rect(x + 50f, y + h - 138f, w - 100f, 50f),
-                  stickerError ?? ("Unlock each letter for 10 Tokens. Drag to place it, turn the gun to reach other sides.\n" + Loc.T(seeThem)), 16, stickerError != null ? Danger : Dim);
+                  stickerError ?? (Loc.T("Unlock each letter for 10 Tokens.") + " " + Loc.T(turnIt) + "\n" + Loc.T(seeThem)), 16, stickerError != null ? Danger : Dim);
         float by = y + h - 82f, bw = (w - 120f) / 2f;
         if (Button(new Rect(x + 40f, by, bw, 62f), "REMOVE", false, current != '\0', 24)) PutSticker(weapon, letters, '\0');
         if (Button(new Rect(x + 80f + bw, by, bw, 62f), "DONE", true, true, 24)) CloseStickerPicker();
+    }
+
+    // In steps of 3 degrees; near upright and near a quarter turn it is exactly that.
+    static float SnapTurn(float degrees)
+    {
+        float quarter = Mathf.Round(degrees / 90f) * 90f;
+        return Mathf.Abs(degrees - quarter) < 5f ? quarter : Mathf.Round(degrees / 3f) * 3f;
+    }
+
+    // Where the top of a letter that is not turned points in the picture, to a quarter turn: 0 up, 90 right, 180 down.
+    float StickerLean(WeaponStickers.Placement placement)
+    {
+        if (!placement.OnSurface || preview.InPicture(placement.Normal).z > -0.35f) return 0f;   // it is not on the side shown
+        Vector3 up = preview.InPicture(StickerSurface.Axes(placement.Normal).Up);
+        return Mathf.Round(Mathf.Atan2(up.x, up.y) * Mathf.Rad2Deg / 90f) * 90f;
     }
 
     float StickerSlider(float x, float y, float w, string label, float value, float min, float max, bool enabled)
@@ -210,7 +264,20 @@ public partial class GameUI
         bool down = e.type == EventType.MouseDown && e.button == 0 || e.type == EventType.TouchDown;
         bool moved = e.type == EventType.MouseDrag || e.type == EventType.TouchMove;
         bool up = e.type == EventType.MouseUp && e.button == 0 || e.type == EventType.TouchUp;
-        if (down && inside && WeaponStickers.At(letters, stickerSlot) != '\0') stickerDragging = true;
+        bool there = WeaponStickers.At(letters, stickerSlot) != '\0';
+        if (e.type == EventType.ScrollWheel && inside && there && !stickerDragging)
+        {
+            var turned = WeaponStickers.AtPlacement(letters, stickerSlot);
+            turned.Turn = Mathf.Repeat(turned.Turn + Mathf.Clamp(e.delta.y, -1f, 1f) * 15f, 360f);
+            ChangePlacement(letters, turned);
+            e.Use();
+        }
+        if (down && inside && there)
+        {
+            var placed = WeaponStickers.AtPlacement(letters, stickerSlot);
+            stickerLook = placed.Turn + StickerLean(placed);
+            stickerDragging = true;
+        }
         if (!stickerDragging) return;
         if (inside && (down || moved))
         {
@@ -219,6 +286,7 @@ public partial class GameUI
             if (preview.PickStickerSurface(viewport, out var hit))
             {
                 hit.Size = WeaponStickers.AtPlacement(letters, stickerSlot).Size;
+                hit.Turn = Mathf.Repeat(stickerLook - StickerLean(hit), 360f);
                 stickerDragChoice = WeaponStickers.WithPlacement(letters, stickerSlot, hit);
             }
             e.Use();
@@ -252,7 +320,7 @@ public partial class GameUI
         }
         int slot = stickerSlot;
         string account = Accounts.CurrentId;
-        Online.BuySkin("sticker", letter.ToString(), problem =>
+        Online.BuySkin("sticker", letter.ToString(), false, problem =>
         {
             if (inventoryWeapon != weapon || stickerSlot != slot || Accounts.CurrentId != account) return;
             stickerError = problem;

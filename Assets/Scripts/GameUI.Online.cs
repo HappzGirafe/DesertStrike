@@ -15,6 +15,7 @@ public partial class GameUI
     bool onlineAccountOpen;       // ACCOUNT (online): email, password, deleting the account
     bool friendsLan;              // the friends screen shows the LAN friends instead of the online ones
     bool accountOnline;           // the log-in screen logs in online (not only on this computer)
+    bool accountTabAuto;          // nobody has picked that yet: online where there is an online server
     int onlineTeam;               // 0 Terrorists, 1 SWAT, 2 watching: for joining and creating rooms
     bool onlinePrivate;
     bool roomEditing;             // the room's owner is changing its settings
@@ -27,8 +28,10 @@ public partial class GameUI
     Vector2 roomsScroll, onlineFriendsScroll, inviteScroll;
 
     OnlineClient Online => gm.Online;
+    /// <summary>There is an online server, or the website is still being asked for it (the first seconds of the very first start).</summary>
+    bool OnlineExpected => Online.ApiUrl != null || Online.State == OnlineClient.Service.Checking;
     const string BrowserNoLan = "LAN games need the downloaded game: a browser cannot reach other computers on the WiFi.";
-    string testScreen;   // -ds-online-screen <login|forgot|rooms|create|friends|account|admin|...>: opens it once logged in (screenshots)
+    string testScreen;   // -ds-online-screen <login|forgot|rooms|create|friends|account|admin|promo|...>: opens it once logged in (screenshots)
 
     void OpenTestScreen()
     {
@@ -52,8 +55,19 @@ public partial class GameUI
             OpenOnline();
             onlineCreating = testScreen == "create";
         }
+        else if (testScreen == "room-edit")   // the settings of the room it is in (once it is)
+        {
+            if (Online.Room == null) return;
+            roomEditing = true;
+        }
         else if (testScreen == "friends") friendsOpen = true;
         else if (testScreen == "account") onlineAccountOpen = true;
+        else if (testScreen == "promo") OpenTestPromo(false);
+        else if (testScreen == "admin-promo")
+        {
+            if (!Online.IsAdmin) return;
+            OpenTestPromo(true);
+        }
         else if (testScreen == "admin" || testScreen == "admin-give" || testScreen == "admin-code")
         {
             // "admin-give": also gives the admin 50 tokens and the Halloween AK-47, the way its buttons do;
@@ -63,7 +77,7 @@ public partial class GameUI
             if (testScreen == "admin-give")
             {
                 AdminChangeTokens(Online.User.nick, 50);
-                AdminChangeSkin(Online.User.nick, new ShopItem { weapon = "ak47", skin = "Halloween" }, true);
+                AdminChangeItem(Online.User.nick, "ak47/Halloween", 5);
             }
             if (testScreen == "admin-code")
             {
@@ -73,14 +87,15 @@ public partial class GameUI
                              problem != null));
             }
         }
-        else if (testScreen == "inventory" || testScreen == "buy")
+        else if (testScreen == "inventory" || testScreen == "buy" || testScreen == "buy-now")
         {
             // The AK-47 page of the inventory; "buy": asking to buy its Gold skin (once the tokens are known; the
             // Halloween one is not sold any more).
             if (Online.Tokens < 0) return;
             inventoryOpen = true;
             inventoryWeapon = WeaponData.Find("ak47");
-            if (testScreen == "buy") buying = WeaponSkins.Find(inventoryWeapon, "Gold");
+            if (testScreen != "inventory") buying = WeaponSkins.Find(inventoryWeapon, "Gold");
+            if (testScreen == "buy-now") BuyAsked();   // as its BUY button: the first one, or one more
         }
         testScreen = "";
     }
@@ -93,7 +108,7 @@ public partial class GameUI
     {
         if (Edition.Demo)
         {
-            DemoToast("Not in the demo: get the full game");
+            ShowToast("Not in the demo: get the full game");
             return;
         }
         onlineOpen = true;
@@ -210,7 +225,7 @@ public partial class GameUI
                 Label(new Rect(16f, ry + 4f, rw - 220f, 32f), room.name, 22, Color.white);
                 string state = !room.server_online ? "server offline" : room.status == "playing" ? "Playing" : "Waiting";
                 FitLabel(new Rect(16f, ry + 34f, rw - 220f, 28f),
-                      $"{MapName(room.map)}  ·  {room.players}/{room.max_players} players{(room.spectators > 0 ? $" + {room.spectators} watching" : "")}  ·  " +
+                      $"{MapName(room.map)}  ·  {(RoomMode(room) == GameMode.Bomb ? "" : GameManager.ModeNames[(int)RoomMode(room)] + "  ·  ")}{room.players}/{room.max_players} players{(room.spectators > 0 ? $" + {room.spectators} watching" : "")}  ·  " +
                       $"{state}  ·  {RoomBots(room.difficulty)}  ·  host {room.owner}", 16, room.status == "playing" ? InMatchColor : Dim);
                 if (room.@private) DrawLock(rw - 210f, ry + 24f, LockColor);
                 if (Button(new Rect(rw - 170f, ry + 13f, 150f, 44f), full ? "FULL" : "JOIN", false, !full && room.server_online && !online.Busy, 20))
@@ -256,6 +271,7 @@ public partial class GameUI
     }
 
     static string MapName(string id) => MapCatalog.Find(id)?.Name ?? id;
+    static GameMode RoomMode(RoomInfo room) => GameManager.ModeOf(room.mode);
 
     /// <summary>"Hard bots (Tokens ×1.5)": a room's bots and what its matches pay (an Easy room pays nothing).</summary>
     static string RoomBots(string difficulty) =>
@@ -270,7 +286,7 @@ public partial class GameUI
         float leftEnd = PlayersRow(x, y + 105f, column);
         leftEnd = DifficultyRow(x, leftEnd, column);
         leftEnd = OptionRow(x, leftEnd, "Who can join", new[] { "Everyone", "With the code" }, onlinePrivate ? 1 : 0, i => onlinePrivate = i == 1, column);
-        float rightEnd = MapRow(right, y, column);
+        float rightEnd = ModeRow(right, MapRow(right, y, column), column);
         rightEnd = RoundsRow(right, rightEnd, column);
         rightEnd = FriendlyFireAndSiteRow(right, rightEnd, column);
         rightEnd = OptionRow(right, rightEnd, "Your team", new[] { "Terrorists", "SWAT", "Watch" }, onlineTeam, i => onlineTeam = i, column);
@@ -287,11 +303,15 @@ public partial class GameUI
                 name = onlineRoomName.Trim(), map = gm.Map.Id, team_size = gm.TeamSize, terrorists = gm.TerroristCount, swat = gm.SwatCount,
                 difficulty = gm.Difficulty.ToString(),
                 rounds = gm.RoundsToWin, friendly_fire = gm.FriendlyFire, @private = onlinePrivate, team = OnlineTeamKey,
-                closed_site = gm.ClosedSiteSetting,
+                closed_site = gm.ClosedSiteSetting, mode = GameManager.ModeId(gm.Mode),
             }, problem =>
             {
                 ShowOnlineResult(problem);
-                if (problem == null) onlineCreating = false;
+                if (problem != null) return;
+                onlineCreating = false;
+                // An API from before the modes made an ordinary room.
+                if (gm.Mode != GameMode.Bomb && online.Room != null && string.IsNullOrEmpty(online.Room.mode))
+                    ShowOnlineResult("This online server has no game modes yet: the room plays with the bomb.");
             });
         }
         if (!nameOk) Label(new Rect(x, by + 70f, w, 26f), "The room's name needs 3 to 24 characters.", 16, Dim, TextAnchor.MiddleCenter);
@@ -353,13 +373,19 @@ public partial class GameUI
         Label(new Rect(left, y, column, 32f), $"Players {players}/{room.max_players}  (bots fill the free places)", 22, Color.white);
         y += 40f;
         var voice = VoiceChat.Instance;
-        foreach (var m in room.members)
+        bool many = room.members.Count > 9;   // too many for a row each with its buttons: only the names (an admin's big room)
+        if (many) y = DrawNames(left, y, column, 48f, 9, room.members.ConvertAll(m =>
+            ($"{m.nick}{(m.owner ? "  (owner)" : "")}{(m.user_id == online.User.id ? "  (you)" : m.team == "spectator" ? "  (watching)" : "")}",
+             m.team == "spectator" || RoomMode(room) == GameMode.HideAndSeek ? Color.white : TeamColor(m.team == "swat" ? Team.Swat : Team.Terrorists),
+             (Color?)(m.connected ? MoneyGreen : OfflineColor))));
+        else foreach (var m in room.members)
         {
             bool me = m.user_id == online.User.id;
-            Color color = m.team == "spectator" ? Color.white : TeamColor(m.team == "swat" ? Team.Swat : Team.Terrorists);
+            bool hide = RoomMode(room) == GameMode.HideAndSeek;   // no sides there
+            Color color = m.team == "spectator" || hide ? Color.white : TeamColor(m.team == "swat" ? Team.Swat : Team.Terrorists);
             Fill(new Rect(left, y, column, 42f), new Color(1f, 1f, 1f, me ? 0.1f : 0.05f));
             Fill(new Rect(left + 12f, y + 15f, 12f, 12f), m.connected ? MoneyGreen : OfflineColor);
-            string side = m.team == "spectator" ? "watching" : m.team == "swat" ? "SWAT" : "Terrorists";
+            string side = m.team == "spectator" ? "watching" : hide ? "playing" : m.team == "swat" ? "SWAT" : "Terrorists";
             Label(new Rect(left + 34f, y, column - (me || voice == null ? 200f : 350f), 42f),
                   $"{m.nick}{(m.owner ? "  (owner)" : "")}{(me ? "  (you)" : "")}   ·  {side}{(m.connected ? "" : "  ·  not connected")}", 19, color);
             if (!me && voice != null)
@@ -373,7 +399,13 @@ public partial class GameUI
         y += 10f;
         int team = net.PreferSpectator ? 2 : net.PreferredTeam == Team.Swat ? 1 : 0;
         if (!playing)
-            y = OptionRow(left - 40f, y, "Your team", new[] { "Terrorists", "SWAT", "Watch" }, team,
+            y = RoomMode(room) == GameMode.HideAndSeek   // no side to choose: a place on either
+                ? OptionRow(left - 40f, y, "You", new[] { "Play", "Watch" }, team == 2 ? 1 : 0, i =>
+                {
+                    if (i == 1) online.ChooseTeam("spectator");
+                    else if (team == 2) online.ChooseTeam(room.members.FindAll(m => m.team == "t").Count < room.Terrorists ? "t" : "swat");
+                }, column)
+                : OptionRow(left - 40f, y, "Your team", new[] { "Terrorists", "SWAT", "Watch" }, team,
                           i => online.ChooseTeam(i == 1 ? "swat" : i == 2 ? "spectator" : "t"), column);
 
         // Right: the settings (the owner can change them between matches), and inviting friends.
@@ -388,8 +420,7 @@ public partial class GameUI
             if (room.is_owner && !playing && Button(new Rect(right + column - 160f, ry - 2f, 160f, 36f), "CHANGE", false, true, 17)) roomEditing = true;
             ry += 40f;
             WrapLabel(new Rect(right, ry, column, 90f),
-                      $"{MapName(room.map)}  ·  {room.Terrorists}v{room.Swat}  ·  {RoomBots(room.difficulty)}  ·  first to {room.rounds}  ·  " +
-                      $"friendly fire {(room.friendly_fire ? "on" : "off")}" +
+                      $"{MapName(room.map)}  ·  {GameManager.RulesText(RoomMode(room), room.Terrorists, room.Swat, RoomBots(room.difficulty), room.rounds, room.friendly_fire)}" +
                       (Math.Max(room.Terrorists, room.Swat) <= 3 && (room.closed_site == "A" || room.closed_site == "B") ? $"  ·  site {room.closed_site} closed" : ""), 19, Dim);
             ry += 70f;
             ry = DrawInviteList(right, ry, column, bottom - 120f);
@@ -424,24 +455,32 @@ public partial class GameUI
             edit(settings);
             online.ChangeRoom(settings, problem => ShowOnlineResult(problem));
         }
+        if (Button(new Rect(x + column - 160f, y - 2f, 160f, 36f), "DONE", true, true, 17)) roomEditing = false;   // where CHANGE was
         var maps = MapCatalog.Playable;   // not a hidden map
         var names = Array.ConvertAll(maps, m => m.Name);
         y = OptionRow(x - 40f, y, "Map", names, Array.FindIndex(maps, m => m.Id == room.map), i => Change(s => s.map = maps[i].Id), column);
-        y = TeamCountsRow(x - 40f, y, column, "room", room.Terrorists, room.Swat, (t, s) => Change(body => body.SetTeams(t, s)));
+        var mode = RoomMode(room);
+        if (!string.IsNullOrEmpty(room.mode))   // an API from before the modes has only the bomb
+            y = OptionRow(x - 40f, y, "Mode", GameManager.ModeNames, (int)mode, i => Change(s =>
+            {
+                if (s.mode == GameManager.ModeId((GameMode)i)) return;
+                s.mode = GameManager.ModeId((GameMode)i);
+                s.rounds = GameManager.UsualLength((GameMode)i);
+            }), column);
+        y = TeamCountsRow(x - 40f, y, column, "room", room.Terrorists, room.Swat, (t, s) => Change(body => body.SetTeams(t, s)), mode);
         string[] difficulties = { "Easy", "Normal", "Hard", "Extreme" };
         if (Enum.TryParse(room.difficulty, out BotDifficulty roomLevel))   // what the room's matches pay, as in the menus
             Label(new Rect(x, y, column, 34f), $"Tokens ×{TokenRate(roomLevel)}", 18, Pumpkin, TextAnchor.MiddleRight);
         y = OptionRow(x - 40f, y, "Bot difficulty", difficulties, Array.IndexOf(difficulties, room.difficulty), i => Change(s => s.difficulty = difficulties[i]), column);
-        int[] rounds = { 3, 5, 8, 16 };
-        y = OptionRow(x - 40f, y, "Rounds to win", new[] { "3", "5", "8", "16" }, Array.IndexOf(rounds, room.rounds), i => Change(s => s.rounds = rounds[i]), column);
         float half = (column - 20f) / 2f;
-        OptionRow(x - 40f, y, "Friendly fire", new[] { "Off", "On" }, room.friendly_fire ? 1 : 0, i => Change(s => s.friendly_fire = i == 1), half);
-        y = MapCatalog.Find(room.map)?.OneSite == true ? OneSiteRow(x - 20f + half, y, half)
-            : ClosedSiteRow(x - 20f + half, y, half, Math.Max(room.Terrorists, room.Swat), room.closed_site == "OFF" ? null : room.closed_site,
+        LengthRow(x - 40f, y, half, mode, room.rounds, n => Change(s => s.rounds = n));
+        y = OptionRow(x - 20f + half, y, "Who can join", new[] { "Everyone", "With the code" }, room.@private ? 1 : 0, i => Change(s => s.@private = i == 1), half);
+        bool hide = mode == GameMode.HideAndSeek;   // nobody there can hurt a friend
+        if (!hide) OptionRow(x - 40f, y, "Friendly fire", new[] { "Off", "On" }, room.friendly_fire ? 1 : 0, i => Change(s => s.friendly_fire = i == 1), half);
+        float siteX = hide ? x - 40f : x - 20f + half, siteWidth = hide ? column : half;
+        return MapCatalog.Find(room.map)?.OneSite == true ? OneSiteRow(siteX, y, siteWidth)
+            : ClosedSiteRow(siteX, y, siteWidth, Math.Max(room.Terrorists, room.Swat), room.closed_site == "OFF" ? null : room.closed_site,
                             site => Change(s => s.closed_site = site ?? "OFF"));
-        y = OptionRow(x - 40f, y, "Who can join", new[] { "Everyone", "With the code" }, room.@private ? 1 : 0, i => Change(s => s.@private = i == 1), column);
-        if (Button(new Rect(x, y, 200f, 42f), "DONE", true, true, 18)) roomEditing = false;
-        return y + 56f;
     }
 
     // Friends to invite into the room (online ones first); an invitation waits on the server for a friend who is offline.
@@ -623,6 +662,8 @@ public partial class GameUI
                     string nick = f.nick;
                     online.InviteFriend(f.id, problem => ShowOnlineResult(problem, $"Invitation sent to {nick}"));
                 }
+                if (online.Room == null && online.TradeCount >= 0 && Button(new Rect(content.width - 316f, ry + 6f, 150f, 34f), "TRADE", false, !online.Busy, 16))
+                    OpenTrade(f.nick);
                 bool confirm = removeOnline == f.id;
                 if (Button(new Rect(content.width - 156f, ry + 6f, 146f, 34f), confirm ? "REALLY?" : "REMOVE", confirm, true, 16))
                 {
@@ -787,6 +828,13 @@ public partial class GameUI
             foreach (var m in Online.Room.members)
                 if (m.user_id != Online.User.id && !names.Contains(m.nick)) names.Add(m.nick);
         if (names.Count == 0) return;
+        int fit = Mathf.Max(1, (int)((RefHeight - 90f - y) / 46f));
+        if (names.Count > fit)   // whoever is speaking first
+        {
+            var speaking = new List<string>(voice.Speaking());
+            names.Sort((a, b) => speaking.Contains(b).CompareTo(speaking.Contains(a)));
+            names.RemoveRange(fit, names.Count - fit);
+        }
         float w = Mathf.Clamp(width - x - 20f, 440f, 520f);   // narrower beside the pause menu on a 4:3 screen
         Panel(new Rect(x, y, w, 70f + names.Count * 46f));
         Label(new Rect(x, y + 12f, w, 40f), "VOICE", 26, Gold, TextAnchor.MiddleCenter);

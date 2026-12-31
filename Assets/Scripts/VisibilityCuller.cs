@@ -6,7 +6,8 @@ using UnityEngine;
 /// camera to its head, chest, shoulders, hips, feet and gun. Bodies that no line reaches are switched off
 /// for that frame (renderers and shadows); the moment any line gets through they are drawn again — in the
 /// same frame, because the test runs before anything is drawn. Bodies outside the view are left to Unity's
-/// own frustum culling.
+/// own frustum culling. In a crowd (<see cref="GameManager.Crowded"/>) a body that was hidden is looked for with three of the
+/// eight lines in every frame, all of them in turn: a hidden one costs the most, since no line gets through.
 /// </summary>
 public class VisibilityCuller : MonoBehaviour
 {
@@ -60,25 +61,48 @@ public class VisibilityCuller : MonoBehaviour
             // Outside the view nothing is drawn anyway; skipping the lines here is free.
             if (!GeometryUtility.TestPlanesAABB(frustum, body.ViewBounds)) { body.SetCulled(!Disabled); continue; }
             InView++;
-            bool visible = Disabled || CanSee(eye, body);
+            bool wasInView = body.InViewAt == Time.frameCount - 1, wasHidden = wasInView && body.Culled;
+            body.InViewAt = Time.frameCount;
+            // In a crowd those in sight are looked for again in every other frame.
+            if (gm.Crowded && !body.Culled && wasInView && (Time.frameCount + body.Self.NetId) % 2 != 0)
+            {
+                Drawn++;
+                continue;
+            }
+            bool visible = Disabled || (gm.Crowded && wasHidden && !body.IsLying ? SeenInTurn(eye, body) : CanSee(eye, body));
             body.SetCulled(!visible);
             if (visible) Drawn++;
         }
     }
 
+    static bool SeenInTurn(Vector3 eye, CharacterBody body)
+    {
+        var t = body.transform;
+        float size = body.Self.Size, height = body.Self.Height;
+        for (int i = 0; i < 3; i++)
+        {
+            int n = (3 * Time.frameCount + body.Self.NetId + i) % (StandingPoints.Length + 1);
+            Vector3 there = n == StandingPoints.Length ? body.GunTip
+                : t.TransformPoint(new Vector3(StandingPoints[n].x * size, StandingPoints[n].y * height, StandingPoints[n].z * size));
+            if (Ballistics.HasLineOfSight(eye, there)) return true;
+        }
+        return false;
+    }
+
     static bool CanSee(Vector3 eye, CharacterBody body)
     {
         var t = body.transform;
+        float size = body.Self.Size;
         if (body.IsLying)
         {
             foreach (var point in LyingPoints)
-                if (Ballistics.HasLineOfSight(eye, t.TransformPoint(point))) return true;
+                if (Ballistics.HasLineOfSight(eye, t.TransformPoint(point * size))) return true;
             return false;
         }
 
         float height = body.Self.Height;
         foreach (var point in StandingPoints)
-            if (Ballistics.HasLineOfSight(eye, t.TransformPoint(new Vector3(point.x, point.y * height, point.z)))) return true;
+            if (Ballistics.HasLineOfSight(eye, t.TransformPoint(new Vector3(point.x * size, point.y * height, point.z * size)))) return true;
         return Ballistics.HasLineOfSight(eye, body.GunTip);
     }
 }

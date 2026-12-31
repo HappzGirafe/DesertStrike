@@ -285,7 +285,15 @@ public static class Accounts
     public static void ReplaceSkins(List<(string Weapon, string Skin)> skins)
     {
         if (current == null) return;
-        SetSkins(current, skins);
+        var all = new List<(string Weapon, string Skin)>(skins);
+        foreach (var had in current.skins)   // what the account's own kills unlocked stays
+        {
+            if (!FreeSkins.IsKey(had.weapon)) continue;
+            int brought = all.FindIndex(s => s.Weapon == had.weapon);
+            if (brought < 0) all.Add((had.weapon, had.skin));
+            else all[brought] = (had.weapon, FreeSkins.Together(had.skin, all[brought].Skin));
+        }
+        SetSkins(current, all);
         Save();
         Changed?.Invoke();
     }

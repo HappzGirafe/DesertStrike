@@ -89,20 +89,6 @@ public class Rocket : MonoBehaviour
         if (visualOnly || shooter == null) return;
 
         GameManager.Instance.ReportNoise(point, shooter.Team, 60f);
-        foreach (var target in GameManager.Instance.Combatants)
-        {
-            if (!target.IsAlive) continue;
-            float distance = Vector3.Distance(point, target.ChestPosition);
-            if (distance > weapon.BlastRadius) continue;
-            if (!Ballistics.HasLineOfSight(point, target.ChestPosition) && !Ballistics.HasLineOfSight(point, target.HeadPosition)) continue;
-
-            float damage = weapon.Damage * (1f - distance / weapon.BlastRadius);
-            if (target == shooter) damage *= SelfDamageScale;
-            var result = target.TakeExplosion(shooter, weapon, damage);
-            if (result == HitResult.None || target == shooter) continue;
-            Effects.Blood(target.ChestPosition);
-            GameManager.Instance.Net.RecordBlood(target.ChestPosition);
-            GameManager.Instance.ReportHit(shooter, false, result == HitResult.Kill);
-        }
+        Ballistics.Blast(point, shooter, weapon, SelfDamageScale);
     }
 }

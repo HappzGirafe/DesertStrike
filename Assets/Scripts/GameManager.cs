@@ -15,6 +15,7 @@ public class KillFeedEntry
     public Team KillerTeam, VictimTeam;
     public bool Headshot;
     public bool Noscope;
+    public bool Wallbang;   // through a door, a crate's corner...
     public float Time;
 }
 
@@ -25,7 +26,7 @@ public class KillFeedEntry
 /// In a LAN game the host's GameManager runs everything as usual (other players are RemotePlayerControllers);
 /// a client's GameManager runs nothing and only mirrors what the host sends (see NetSession).
 /// </summary>
-public class GameManager : MonoBehaviour
+public partial class GameManager : MonoBehaviour
 {
     public static GameManager Instance { get; private set; }
 
@@ -68,6 +69,13 @@ public class GameManager : MonoBehaviour
     /// <summary>Players in each team (people, and bots for the rest), typed in the menu: the teams may differ.</summary>
     public int TerroristCount = 5, SwatCount = 5;
     public const int MaxPerTeam = 10;
+    /// <summary>Without that limit there is no most (GameManager.Crowd.cs): this is only as many digits as the menu's box has.</summary>
+    public const int AnyNumber = 999_999_999;
+    /// <summary>An admin took the limit of <see cref="MaxPerTeam"/> away (Settings). It counts while they are logged in, and at
+    /// the start until that is known.</summary>
+    public bool PlayerLimitOff => GameSettings.NoPlayerLimit && Online != null && (Online.IsAdmin || Online.Restoring);
+    public int MaxInTeam => PlayerLimitOff ? AnyNumber : MaxPerTeam;
+    bool countsFromTest;   // -ds-players
     /// <summary>The bigger team's size.</summary>
     public int TeamSize => Mathf.Max(TerroristCount, SwatCount);
     public int PlayersOn(Team team) => team == Team.Terrorists ? TerroristCount : SwatCount;
@@ -82,11 +90,11 @@ public class GameManager : MonoBehaviour
     const string ClosedSiteKey = "DesertStrike.closedSite", CloseHalfKey = "DesertStrike.closeHalf";
     const string TerroristCountKey = "DesertStrike.terrorists", SwatCountKey = "DesertStrike.swat";
 
-    /// <summary>How many players each team has (1 to <see cref="MaxPerTeam"/>); saved.</summary>
+    /// <summary>How many players each team has (1 to <see cref="MaxInTeam"/>); saved.</summary>
     public void SetTeamCounts(int terrorists, int swat)
     {
-        TerroristCount = Mathf.Clamp(terrorists, 1, MaxPerTeam);
-        SwatCount = Mathf.Clamp(swat, 1, MaxPerTeam);
+        TerroristCount = Mathf.Clamp(terrorists, 1, MaxInTeam);
+        SwatCount = Mathf.Clamp(swat, 1, MaxInTeam);
         PlayerPrefs.SetInt(TerroristCountKey, TerroristCount);
         PlayerPrefs.SetInt(SwatCountKey, SwatCount);
     }
@@ -99,6 +107,7 @@ public class GameManager : MonoBehaviour
     public Friends Friends { get; private set; }
     public BombManager Bomb { get; private set; }
     public WeaponDrops Drops { get; private set; }
+    public Grenades Grenades { get; private set; }
     public Camera MainCamera { get; private set; }
     public PlayerController Player { get; private set; }
     public Combatant Spectated { get; private set; }
@@ -174,6 +183,8 @@ public class GameManager : MonoBehaviour
     WeaponData giveWeapon;  // -ds-give <weapon>: the player gets this weapon every round
     string testCharacter;   // -ds-character "<name>": the player's character in offline matches (screenshots; not saved)
     bool fireTest;          // -ds-fire-test: the player fires straight ahead every 3 s, with a screenshot just after
+    bool spreadTest;        // -ds-spread-test: the same, but quick shots and rested ones, with their real spread (logged)
+    int spreadShots;
     string radarFile;       // -ds-radar-png <file>: saves the map's radar picture (checking the map's orientation)
     string navMeshFile;     // -ds-navmesh-obj <file>: saves where bots can walk, as an .obj (finding cut-off places)
     string exportClosed;    // -ds-export-closed <folder>: writes the map and its closing walls for Blender, and quits (see MapExport)
@@ -213,6 +224,7 @@ public class GameManager : MonoBehaviour
     {
         Instance = this;
         GameSettings.Load();
+        Application.lowMemory += OnLowMemory;
         SoundFX.Init();
         CreateSun();
         MainCamera = CreateCamera();
@@ -232,13 +244,16 @@ public class GameManager : MonoBehaviour
         gameObject.AddComponent<VoiceChat>();
         Bomb = gameObject.AddComponent<BombManager>();
         Drops = gameObject.AddComponent<WeaponDrops>();
+        Grenades = gameObject.AddComponent<Grenades>();
         gameObject.AddComponent<BotKnowledge>();
         gameObject.AddComponent<PlayerTactics>();
         string savedSite = PlayerPrefs.GetString(ClosedSiteKey, "B");
         ClosedSite = savedSite == "A" ? "A" : "B";
         CloseHalf = PlayerPrefs.GetInt(CloseHalfKey, 1) == 1;
-        TerroristCount = Mathf.Clamp(PlayerPrefs.GetInt(TerroristCountKey, 5), 1, MaxPerTeam);
-        SwatCount = Mathf.Clamp(PlayerPrefs.GetInt(SwatCountKey, 5), 1, MaxPerTeam);
+        int most = GameSettings.NoPlayerLimit ? AnyNumber : MaxPerTeam;   // (StartMatch asks whether they still may)
+        TerroristCount = Mathf.Clamp(PlayerPrefs.GetInt(TerroristCountKey, 5), 1, most);
+        SwatCount = Mathf.Clamp(PlayerPrefs.GetInt(SwatCountKey, 5), 1, most);
+        UseMode((GameMode)Mathf.Clamp(PlayerPrefs.GetInt(ModeKey, 0), 0, ModeIds.Length - 1));
         ReadCommandLine();
         if (siteCheck && views != null) CloseSite(ClosedSite);   // -ds-closed-site with -ds-view: pictures of the wall
         if (exportClosed != null)
@@ -268,6 +283,12 @@ public class GameManager : MonoBehaviour
     {
         if (Net.IsClient) return;
         ClearMatch();
+        if (!ServerMode && !countsFromTest)   // (an online room's sizes were checked by the API)
+        {
+            TerroristCount = Mathf.Min(TerroristCount, MaxInTeam);
+            SwatCount = Mathf.Min(SwatCount, MaxInTeam);
+        }
+        if (Net.IsHost) Net.SendAwayOlderGames();
         CheatsForEveryone = false;   // a new match starts without (an admin turns it on again)
         CloseSite(ActiveClosedSite);
         if (siteCheck && Map.ClosedSite != null) Invoke(nameof(LogSiteCheck), 1.5f);
@@ -289,16 +310,14 @@ public class GameManager : MonoBehaviour
             if (peer.Team == Team.Terrorists) terroristHumans++; else swatHumans++;
         }
 
-        // Bots fill the rest of each team.
-        var terroristNames = new Queue<string>(Shuffled(TerroristNames));
-        var swatNames = new Queue<string>(Shuffled(SwatNames));
-        for (int i = terroristHumans; i < TerroristCount; i++) SpawnBot(Team.Terrorists, BotName(terroristNames, TerroristNames, i));
-        for (int i = swatHumans; i < SwatCount; i++) SpawnBot(Team.Swat, BotName(swatNames, SwatNames, i));
+        CallBots(terroristHumans, swatHumans);
 
         foreach (var c in Combatants) c.Money = startMoney;
-        Debug.Log($"[DesertStrike] Match started on {Map.Name}: {Side}, {TerroristCount}v{SwatCount}, {Difficulty}, first to {RoundsToWin}, friendly fire {(FriendlyFire ? "on" : "off")}, {Net.Peers.Count} remote players");
+        Debug.Log($"[DesertStrike] Match started on {Map.Name}: {Side}, {TerroristCount}v{SwatCount}, {Difficulty}, {ModeNames[(int)Mode]}, first to {RoundsToWin}, friendly fire {(FriendlyFire ? "on" : "off")}, {Net.Peers.Count} remote players");
         matchStartedAt = Time.time;
-        if (noWarmup || Tutorial != null) StartRound();
+        if (Mode == GameMode.Deathmatch) StartDeathmatch();
+        else if (Mode == GameMode.HideAndSeek) StartHideAndSeek();
+        else if (noWarmup || Tutorial != null) StartRound();
         else StartWarmup();
     }
 
@@ -318,9 +337,16 @@ public class GameManager : MonoBehaviour
         Spectated = null;
         Effects.ClearDecals();
         Drops.Clear();
+        Grenades.Clear();
+        DecideGrenades();
         Bomb.Clear();   // no bomb in the warm-up
         respawnAt.Clear();
-        foreach (var c in Combatants) RespawnForWarmup(c);
+        ForgetStarts();
+        var terroristSpawns = Shuffled(Map.TerroristSpawns);
+        var swatSpawns = Shuffled(Map.SwatSpawns);
+        int t = 0, s = 0;
+        foreach (var c in Combatants)
+            RespawnForWarmup(c, c.Team == Team.Terrorists ? StartPlace(terroristSpawns, t++, Map.TerroristBuyZone) : StartPlace(swatSpawns, s++, Map.SwatBuyZone));
         PlayerTactics.Instance.AssignStyles(bots);
         var terroristBots = bots.FindAll(b => b.Self.Team == Team.Terrorists);
         var swatBots = Shuffled(bots.FindAll(b => b.Self.Team == Team.Swat));
@@ -331,14 +357,14 @@ public class GameManager : MonoBehaviour
     }
 
     // Warm-up: back at the team's spawn, with $16000 and a pistol (bots buy at once).
-    void RespawnForWarmup(Combatant c)
+    void RespawnForWarmup(Combatant c, Vector3? place = null)
     {
         c.ResetForRound(false);
         c.Money = WarmupMoney;
         bool terrorist = c.Team == Team.Terrorists;
         var spawns = terrorist ? Map.TerroristSpawns : Map.SwatSpawns;
         c.SpawnCount++;
-        c.GetComponent<ICombatantController>().Respawn(spawns[Random.Range(0, spawns.Count)], terrorist ? Map.TerroristSpawnYaw : Map.SwatSpawnYaw);
+        c.GetComponent<ICombatantController>().Respawn(place ?? spawns[Random.Range(0, spawns.Count)], terrorist ? Map.TerroristSpawnYaw : Map.SwatSpawnYaw);
         var bot = c.GetComponent<BotController>();
         if (bot != null) bot.BuyGear();
         if (c.IsPlayer) Spectated = null;
@@ -399,7 +425,7 @@ public class GameManager : MonoBehaviour
     }
 
     /// <summary>Online game host: the room's settings, from the online API (in the lobby only).</summary>
-    public void ApplyRoomSettings(string mapId, int terrorists, int swat, BotDifficulty difficulty, int roundsToWin, bool friendlyFire, string closedSite)
+    public void ApplyRoomSettings(string mapId, int terrorists, int swat, BotDifficulty difficulty, int roundsToWin, bool friendlyFire, string closedSite, GameMode mode)
     {
         if (closedSite == "A" || closedSite == "B")
         {
@@ -413,9 +439,10 @@ public class GameManager : MonoBehaviour
             MapId = mapId;
             LoadMap(mapId);
         }
-        TerroristCount = Mathf.Clamp(terrorists, 1, MaxPerTeam);
-        SwatCount = Mathf.Clamp(swat, 1, MaxPerTeam);
+        TerroristCount = Mathf.Clamp(terrorists, 1, AnyNumber);   // more than MaxPerTeam only in an admin's room
+        SwatCount = Mathf.Clamp(swat, 1, AnyNumber);
         Difficulty = difficulty;
+        chosenMode = mode;
         RoundsToWin = Mathf.Clamp(roundsToWin, 1, 16);
         FriendlyFire = friendlyFire;
     }
@@ -433,11 +460,10 @@ public class GameManager : MonoBehaviour
     {
         if (Tutorial != null || Net.OnlineClient || Net.OnlineHost || Player == null || Online == null || !Online.LoggedIn) return;
         var me = Player.Self;
-        Team winner = TerroristWins >= RoundsToWin ? Team.Terrorists : Team.Swat;
         // The bots' difficulty multiplies the Tokens: a LAN guest's is the host's (its lobby says; a host before 1.22.5
         // does not, and then it counts as Normal).
         var played = Net.IsClient ? Net.HostDifficulty ?? BotDifficulty.Normal : Difficulty;
-        Online.ReportMatch(me.Kills, me.Team == winner, Round, Time.time - matchStartedAt, played.ToString());
+        Online.ReportMatch(me.Kills, WonMatch(me), Round, Time.time - matchStartedAt, played.ToString(), ModeId(Mode));
     }
 
     /// <summary>The tutorial running now (a practice round), or null.</summary>
@@ -535,6 +561,7 @@ public class GameManager : MonoBehaviour
     void CloseSite(string site)
     {
         LoadMap(Map.Id, MapCatalog.HasClosedVersion(Map.Id, site) ? site : null);
+        Map.FindEdge();
         Map.SetClosedSite(site);
     }
 
@@ -548,6 +575,7 @@ public class GameManager : MonoBehaviour
         {
             Bomb?.Clear();
             Drops?.Clear();
+            Grenades?.Clear();
             Effects.ClearDecals();
             // Hidden at once, so the new map's spawn checks and radar picture do not see it before it is gone.
             if (Map.Root != null) Map.Root.gameObject.SetActive(false);
@@ -615,8 +643,18 @@ public class GameManager : MonoBehaviour
     }
 
     public string MatchDescription() =>
-        $"{Map.Name}  ·  {TerroristCount}v{SwatCount}  ·  {Difficulty} bots  ·  first to {RoundsToWin}  ·  friendly fire {(FriendlyFire ? "on" : "off")}"
+        $"{Map.Name}  ·  {RulesText(Mode, TerroristCount, SwatCount, $"{Difficulty} bots", RoundsToWin, FriendlyFire)}"
         + (ActiveClosedSite != null ? $"  ·  site {ActiveClosedSite} closed" : "");
+
+    /// <summary>"Deathmatch  ·  5v5  ·  Hard bots  ·  first to 50 kills  ·  friendly fire off": a match's rules in a line, its
+    /// parts translated one by one (Loc).</summary>
+    public static string RulesText(GameMode mode, int terrorists, int swat, string bots, int rounds, bool friendlyFire)
+    {
+        string fire = $"friendly fire {(friendlyFire ? "on" : "off")}";
+        return mode == GameMode.HideAndSeek ? $"Hide and seek  ·  {terrorists + swat} players  ·  {bots}  ·  first to {rounds} points"
+             : mode == GameMode.Deathmatch ? $"Deathmatch  ·  {terrorists}v{swat}  ·  {bots}  ·  first to {rounds * 10} kills  ·  {fire}"
+             : $"{terrorists}v{swat}  ·  {bots}  ·  first to {rounds}  ·  {fire}";
+    }
 
     /// <summary>Which bombsite small matches shut ("A" or "B"), or none (null or "OFF": they use the whole map); saved.</summary>
     public void SetClosedSite(string site)
@@ -648,7 +686,11 @@ public class GameManager : MonoBehaviour
         Spectated = null;
         Effects.ClearDecals();
         Drops.Clear();
+        Grenades.Clear();
+        DecideGrenades();
 
+        LetCome(BeforeRound, 5 * Few);
+        ForgetStarts();
         var terroristSpawns = Shuffled(Map.TerroristSpawns);
         var swatSpawns = Shuffled(Map.SwatSpawns);
         int ti = 0, si = 0;
@@ -667,7 +709,7 @@ public class GameManager : MonoBehaviour
                 }
             }
             bool terrorist = c.Team == Team.Terrorists;
-            Vector3 position = terrorist ? terroristSpawns[ti++ % terroristSpawns.Count] : swatSpawns[si++ % swatSpawns.Count];
+            Vector3 position = terrorist ? StartPlace(terroristSpawns, ti++, Map.TerroristBuyZone) : StartPlace(swatSpawns, si++, Map.SwatBuyZone);
             c.SpawnCount++;
             c.GetComponent<ICombatantController>().Respawn(position, terrorist ? Map.TerroristSpawnYaw : Map.SwatSpawnYaw);
         }
@@ -725,7 +767,13 @@ public class GameManager : MonoBehaviour
         }
         else ConsoleOpen = false;
         HandleInput();
-        if (!IsClient) RunRound();
+        if (Player != null && Player.Self.IsAlive) lastAlive = Time.time;
+        if (!IsClient)
+        {
+            RunRound();
+            LetMoreCome();
+        }
+        FreeSkins.SaveSometimes(State);
         UpdateCursor();
         RunAutomation();
         if (perfLog) LogPerformance();
@@ -743,7 +791,14 @@ public class GameManager : MonoBehaviour
                     StateEndsAt = Time.time + RoundTime;
                 }
                 break;
+            case MatchState.Live when Mode == GameMode.Deathmatch:
+                RunDeathmatch();
+                break;
+            case MatchState.Live when Mode == GameMode.HideAndSeek:
+                RunHideAndSeek();
+                break;
             case MatchState.Live when Warmup:
+                if (StillToCome > 0) StateEndsAt = Mathf.Max(StateEndsAt, Time.time + 3f);   // it waits for them all
                 if (Time.time >= StateEndsAt)
                 {
                     EndWarmup();
@@ -775,12 +830,13 @@ public class GameManager : MonoBehaviour
             case MatchState.RoundEnd:
                 if (Time.time >= StateEndsAt)
                 {
-                    if (TerroristWins >= RoundsToWin || SwatWins >= RoundsToWin)
+                    if (MatchDecided)
                     {
                         State = MatchState.MatchOver;
                         Debug.Log($"[DesertStrike] Match over: T {TerroristWins} - {SwatWins} SWAT");
                         OnMatchOver();
                     }
+                    else if (Mode == GameMode.HideAndSeek) StartHideRound();
                     else StartRound();
                 }
                 break;
@@ -795,6 +851,7 @@ public class GameManager : MonoBehaviour
             FreeCam.TurnOff(this);
             OrbitMenuCamera();
         }
+        else if (FreeCam.On && Mode == GameMode.HideAndSeek) FreeCam.TurnOff(this);   // no looking behind the corners
         else if (FreeCam.On) FreeCam.Fly(this);   // "/freecam": the camera flies, alive or watching
         else if (SpectatingNow) FollowSpectated();
     }
@@ -825,8 +882,8 @@ public class GameManager : MonoBehaviour
 
         if (SpectatingNow)
         {
-            if (GameInput.SpectateNextDown) Spectated = NextSpectateTarget(Spectated, 1);
-            if (GameInput.SpectatePreviousDown) Spectated = NextSpectateTarget(Spectated, -1);
+            if (GameInput.SpectateNextDown && !JustFound) Spectated = NextSpectateTarget(Spectated, 1);
+            if (GameInput.SpectatePreviousDown && !JustFound) Spectated = NextSpectateTarget(Spectated, -1);
         }
     }
 
@@ -842,16 +899,16 @@ public class GameManager : MonoBehaviour
         (c.Team == Team.Terrorists ? Map.TerroristBuyZone : Map.SwatBuyZone).Contains(c.transform.position + Vector3.up * 0.5f);
 
     public bool CanBuy(Combatant c) =>
-        c != null && c.IsAlive && (ShopsAnywhere(c) || (InBuyZone(c) || Tutorial != null)   // the tutorial's shop step comes after walking away
+        c != null && c.IsAlive && Mode != GameMode.HideAndSeek && (ShopsAnywhere(c) || (InBuyZone(c) || Tutorial != null)   // the tutorial's shop step comes after walking away
         && (State == MatchState.Freeze || (State == MatchState.Live && BuyTimeLeft > 0f)));
 
     public bool CanSell(Combatant c) =>
-        c != null && c.IsAlive && (ShopsAnywhere(c) || InBuyZone(c)
+        c != null && c.IsAlive && Mode != GameMode.HideAndSeek && (ShopsAnywhere(c) || InBuyZone(c)
         && (State == MatchState.Freeze || (State == MatchState.Live && SellTimeLeft > 0f)));
 
-    /// <summary>Shop anywhere (Cheats): buying and selling all round long, anywhere on the map.</summary>
+    /// <summary>Buying and selling all the time, anywhere on the map: in Deathmatch, and with the cheat (Cheats).</summary>
     public bool ShopsAnywhere(Combatant c) =>
-        Cheats.Has(c, Cheats.ShopFlag) && (State == MatchState.Freeze || State == MatchState.Live);
+        (Mode == GameMode.Deathmatch || Cheats.Has(c, Cheats.ShopFlag)) && (State == MatchState.Freeze || State == MatchState.Live);
 
     /// <summary>The shop (B) is open while you can buy or sell.</summary>
     public bool CanShop(Combatant c) => CanBuy(c) || CanSell(c);
@@ -904,38 +961,49 @@ public class GameManager : MonoBehaviour
         return count;
     }
 
+    /// <summary>What the kill feed says in hide and seek in place of the weapon.</summary>
+    public const string FoundText = "FOUND";
+
     public void OnKilled(Combatant victim, Combatant killer, WeaponData weapon, bool headshot)
     {
         KillFeed.Add(new KillFeedEntry
         {
             Killer = killer != null ? killer.DisplayName : "",
             Victim = victim.DisplayName,
-            Weapon = weapon.Name,
+            Weapon = Mode == GameMode.HideAndSeek ? FoundText : weapon.Name,
             KillerTeam = killer != null ? killer.Team : victim.Team,
             VictimTeam = victim.Team,
-            Headshot = headshot,
+            Headshot = headshot && Mode != GameMode.HideAndSeek,
             // People drop out of the scope only after the shot resolves, so this is the state it was fired in.
             Noscope = weapon.ZoomFov > 0f && killer != null && killer.IsHuman && !killer.Scoped,
+            Wallbang = Ballistics.ThroughWall,
             Time = Time.time,
         });
         if (KillFeed.Count > 6) KillFeed.RemoveAt(0);
 
-        BotKnowledge.Instance.OnKill(victim, killer);
-        PlayerTactics.Instance.OnKill(victim, killer, headshot);
-        Drops.OnDeath(victim);
+        if (Mode == GameMode.Bomb)
+        {
+            // Only this mode's rounds say something about how people play them; and in the others nobody leaves a gun behind.
+            BotKnowledge.Instance.OnKill(victim, killer);
+            PlayerTactics.Instance.OnKill(victim, killer, headshot);
+            Drops.OnDeath(victim);
+        }
         if (killer != null && killer != victim && killer.Team != victim.Team)
         {
             killer.Kills++;
-            AddMoney(killer, weapon.KillReward);
+            if (killer.IsPlayer && Tutorial == null) FreeSkins.OnKill(weapon);
+            if (Mode != GameMode.HideAndSeek) AddMoney(killer, weapon.KillReward);
+            if (Mode == GameMode.Deathmatch) CountDeathmatchKill(killer);
         }
         if (victim.IsPlayer) Spectated = killer != null && killer.IsAlive ? killer : null;
-        Debug.Log($"[DesertStrike] {(killer != null ? killer.DisplayName : "?")} killed {victim.DisplayName} with {weapon.Name}{(headshot ? " (headshot)" : "")}");
+        Debug.Log($"[DesertStrike] {(killer != null ? killer.DisplayName : "?")} killed {victim.DisplayName} with {weapon.Name}{(headshot ? " (headshot)" : "")}{(Ballistics.ThroughWall ? " (wallbang)" : "")}");
+        if (Mode == GameMode.HideAndSeek) OnFound(victim);
         CheckElimination();
     }
 
     void CheckElimination()
     {
-        if (Warmup || (State != MatchState.Live && State != MatchState.Freeze)) return;
+        if (Warmup || Mode != GameMode.Bomb || (State != MatchState.Live && State != MatchState.Freeze)) return;
         if (AliveCount(Team.Swat) == 0) EndRound(Team.Terrorists, "TERRORISTS WIN");
         // With the bomb planted, SWAT still have to defuse it even after killing every Terrorist.
         else if (AliveCount(Team.Terrorists) == 0 && Bomb.State != BombState.Planted) EndRound(Team.Swat, "SWAT WIN");
@@ -964,10 +1032,10 @@ public class GameManager : MonoBehaviour
     /// <summary>Gunshots and running footsteps alert enemy bots within <paramref name="radius"/>.</summary>
     public void ReportNoise(Vector3 position, Team source, float radius)
     {
-        float radiusSqr = radius * radius;
-        foreach (var bot in bots)
-            if (bot.Self.Team != source && (bot.transform.position - position).sqrMagnitude < radiusSqr)
-                bot.HearNoise(position);
+        var others = Everyone.EnemiesOf(source);
+        for (int i = 0; i < others.Count; i++)
+            if ((others.Spots[i].Feet - position).sqrMagnitude < radius * radius && others.Spots[i].Bot != null)
+                others.Spots[i].Bot.HearNoise(position);
     }
 
     /// <summary>A shot or rocket hit someone: show the hit marker to whoever fired it.</summary>
@@ -990,6 +1058,7 @@ public class GameManager : MonoBehaviour
     public Combatant FindByNetId(int netId)
     {
         if (netId == 0) return null;
+        if (Crowded) return FindInCrowd(netId);
         foreach (var c in Combatants)
             if (c.NetId == netId) return c;
         return null;
@@ -1024,7 +1093,7 @@ public class GameManager : MonoBehaviour
         Combatants.Add(combatant);
     }
 
-    void SpawnBot(Team team, string botName)
+    BotController SpawnBot(Team team, string botName)
     {
         var go = new GameObject("Bot " + botName) { layer = Ballistics.CharacterLayer };
         go.transform.position = (team == Team.Terrorists ? Map.TerroristSpawns : Map.SwatSpawns)[0];
@@ -1037,6 +1106,7 @@ public class GameManager : MonoBehaviour
         bot.Setup(Difficulty);
         Combatants.Add(combatant);
         bots.Add(bot);
+        return bot;
     }
 
     /// <summary>Host: give a player on another PC a combatant. Mid-round they wait for the next round.</summary>
@@ -1046,13 +1116,14 @@ public class GameManager : MonoBehaviour
         go.transform.position = (peer.Team == Team.Terrorists ? Map.TerroristSpawns : Map.SwatSpawns)[0];
         var combatant = go.AddComponent<Combatant>();
         combatant.DisplayName = peer.Name;
-        combatant.Team = peer.Team;
+        // Into a running hide and seek: with those who hide (out until the next round).
+        combatant.Team = midRound && Mode == GameMode.HideAndSeek ? Team.Terrorists : peer.Team;
         combatant.IsHuman = true;
         combatant.NetId = nextNetId++;
         combatant.SkinChoices = peer.SkinChoices;
         combatant.ChooseCharacterSkin(peer.CharacterSkinFor(combatant.Team));
         combatant.StickerChoices = peer.StickerChoices;
-        combatant.Money = startMoney;
+        combatant.Money = Mode == GameMode.HideAndSeek ? 0 : startMoney;
         var remote = go.AddComponent<RemotePlayerController>();
         remote.Setup(peer);
         peer.Player = remote;
@@ -1112,7 +1183,8 @@ public class GameManager : MonoBehaviour
         bots.Add(bot);
         bot.TakeOver();
         if (State == MatchState.Freeze && BuyTimeLeft > 0f && InBuyZone(c)) bot.BuyGear();
-        if (State != MatchState.RoundEnd) bot.PlanTakeover(Map, RoundLiveAt);
+        if (Mode != GameMode.Bomb) bot.PlanTakeoverInMode();
+        else if (State != MatchState.RoundEnd) bot.PlanTakeover(Map, RoundLiveAt);
         ShowMessage($"{peer.Name} LEFT: A BOT PLAYS FOR THEM", 3f);
         Debug.Log($"[Net] A bot plays for {peer.Name} ({(bot.Style != null ? "their way" : "no style of theirs yet")})");
         return true;
@@ -1165,6 +1237,7 @@ public class GameManager : MonoBehaviour
             if (c != null) Destroy(c.gameObject);
         Combatants.Clear();
         bots.Clear();
+        ForgetBotsToCome();
         KillFeed.Clear();
         Player = null;
         Spectated = null;
@@ -1172,6 +1245,8 @@ public class GameManager : MonoBehaviour
         Message = null;
         Bomb.Clear();
         Drops.Clear();
+        Grenades.Clear();
+        ForgetModes();
         Effects.ClearDecals();
         SetPaused(false);
     }
@@ -1230,6 +1305,7 @@ public class GameManager : MonoBehaviour
         }
 
         c.DisplayName = s.Name;
+        if (c.Team != s.Team) c.ChangeTeam(s.Team, me ? CharacterSkins.Equipped(s.Team) : s.CharacterSkin);   // hide and seek
         if (!created && !me) c.ChooseCharacterSkin(s.CharacterSkin);
         c.Armor = s.Armor;
         c.Helmet = s.Helmet;
@@ -1252,6 +1328,7 @@ public class GameManager : MonoBehaviour
             if (created || s.SpawnCount != (c.SpawnCount & 0xFF))
             {
                 c.SpawnCount = s.SpawnCount;
+                c.Ready = false;
                 if (c.IsAlive) Player.Respawn(s.Position, s.Yaw);
                 else Player.ForceDead();
             }
@@ -1297,6 +1374,7 @@ public class GameManager : MonoBehaviour
     {
         KillFeed.Clear();
         KillFeed.AddRange(feed);
+        FreeSkins.CountFromHost(Player != null ? Player.Self : null, KillFeed);
     }
 
     // ----------------------------------------------------------------- camera
@@ -1344,13 +1422,15 @@ public class GameManager : MonoBehaviour
 
     void FollowSpectated()
     {
+        if (BotController.WatchReloads && BotController.Watched != null) Spectated = BotController.Watched;
         if (Spectated == null || !Spectated.IsAlive) Spectated = NextSpectateTarget(Spectated, 1);
         if (Spectated == null) return;
 
-        Vector3 pivot = Spectated.transform.position + Vector3.up * 1.7f;
-        Vector3 offset = -Spectated.transform.forward * 3.2f + Vector3.up * 0.9f;
+        float size = Spectated.Size;   // the small ones from nearer
+        Vector3 pivot = Spectated.transform.position + Vector3.up * (1.7f * size);
+        Vector3 offset = (-Spectated.transform.forward * 3.2f + Vector3.up * 0.9f) * size;
         float distance = offset.magnitude;
-        if (Physics.SphereCast(pivot, 0.25f, offset.normalized, out var hit, distance, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore))
+        if (Physics.SphereCast(pivot, 0.25f * size, offset.normalized, out var hit, distance, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore))
             distance = hit.distance;
 
         var t = MainCamera.transform;
@@ -1364,7 +1444,7 @@ public class GameManager : MonoBehaviour
     Combatant NextSpectateTarget(Combatant current, int step)
     {
         var candidates = new List<Combatant>();
-        Team? team = Player != null ? Player.Self.Team : (Team?)null;
+        Team? team = Player == null ? (Team?)null : JustFound ? Team.Swat : Player.Self.Team;
         foreach (var c in Combatants)
             if (c.IsAlive && !c.IsPlayer && (team == null || c.Team == team)) candidates.Add(c);
         if (candidates.Count == 0)
@@ -1433,6 +1513,9 @@ public class GameManager : MonoBehaviour
                     // online game host, started by online-server/ (see OnlineHost).
                     ServerMode = true;
                     Side = PlayerSide.Spectate;
+                    break;
+                case "-ds-mode" when hasValue:   // bomb, deathmatch or hideseek (before -ds-rounds)
+                    UseMode(ModeOf(args[++i]));
                     break;
                 case "-ds-port" when hasValue:
                     OnlineHost.Port = int.Parse(args[++i], CultureInfo.InvariantCulture);
@@ -1575,8 +1658,9 @@ public class GameManager : MonoBehaviour
                 case "-ds-players" when hasValue:
                     // -ds-players <n> or <terrorists>v<swat> ("2v4"): players per team, this run (tests)
                     string[] counts = args[++i].ToLowerInvariant().Split('v');
-                    TerroristCount = Mathf.Clamp(int.Parse(counts[0], CultureInfo.InvariantCulture), 1, MaxPerTeam);
-                    SwatCount = counts.Length > 1 ? Mathf.Clamp(int.Parse(counts[1], CultureInfo.InvariantCulture), 1, MaxPerTeam) : TerroristCount;
+                    TerroristCount = Mathf.Clamp(int.Parse(counts[0], CultureInfo.InvariantCulture), 1, AnyNumber);
+                    SwatCount = counts.Length > 1 ? Mathf.Clamp(int.Parse(counts[1], CultureInfo.InvariantCulture), 1, AnyNumber) : TerroristCount;
+                    countsFromTest = true;
                     break;
                 case "-ds-closed-site" when hasValue:
                     // -ds-closed-site <a|b|off>: the site small matches wall off, or the whole map, this run (tests)
@@ -1589,6 +1673,13 @@ public class GameManager : MonoBehaviour
                     // -ds-attack <a|b>: the Terrorist bots always go for that bombsite (tests)
                     BotController.ForcedSiteA = args[++i].ToLowerInvariant() == "a";
                     break;
+                case "-ds-bot-reloads" when hasValue:
+                    // -ds-bot-reloads <new|old|watch>: logs how the bots reload; old = as before 1.22.10, without cover;
+                    // watch = the spectator's camera goes to one that hides (tests)
+                    BotController.CountReloads = true;
+                    BotController.ReloadInTheOpen = args[++i] == "old";
+                    BotController.WatchReloads = args[i] == "watch";
+                    break;
                 case "-ds-background":
                     keepRunning = true;
                     break;
@@ -1599,10 +1690,13 @@ public class GameManager : MonoBehaviour
                     perfLog = true;
                     break;
                 case "-ds-give" when hasValue:
-                    giveWeapon = WeaponData.Find(args[++i]);
+                    giveWeapon = WeaponData.Find(args[++i]) ?? WeaponData.FindGrenade(args[i]);   // a grenade: another as soon as it is thrown
                     break;
                 case "-ds-fire-test":
                     fireTest = true;
+                    break;
+                case "-ds-spread-test":
+                    fireTest = spreadTest = true;
                     break;
                 case "-ds-pose-gallery":
                     poseGallery = true;
@@ -1648,6 +1742,9 @@ public class GameManager : MonoBehaviour
                     break;
                 case "-ds-quality" when hasValue:
                     if (Enum.TryParse(args[++i], true, out GraphicsQuality quality)) GameSettings.Override(quality, GameSettings.FrameLimit);
+                    break;
+                case "-ds-volume" when hasValue:   // in percent, for this run only
+                    GameSettings.VolumeThisRun(float.Parse(args[++i], CultureInfo.InvariantCulture) / 100f);
                     break;
                 case "-ds-scale" when hasValue:
                     GameSettings.RenderScaleThisRun(float.Parse(args[++i], CultureInfo.InvariantCulture));
@@ -2017,6 +2114,7 @@ public class GameManager : MonoBehaviour
             Player.Self.Equip(giveWeapon.Slot, instant: true);
         }
         if (sellTestStep >= 0 && Player != null && Round == 1) RunSellTest();
+        if (SelfTests.Wanted != null) SelfTests.Update(this);
         if (tutorialTest && Tutorial != null && Player != null) RunTutorialTest();
         if (cheatsTest && Player != null) RunCheatsTest();
         if (freecamTest && Player != null) RunFreecamTest();
@@ -2050,7 +2148,12 @@ public class GameManager : MonoBehaviour
         if (firing && Player != null && Player.Self.IsAlive && State == MatchState.Live && now >= nextTestShot)
         {
             nextTestShot = now + (fireTest ? 3f : 1f);
-            Player.Self.TryFire(Player.transform.forward, 0f);
+            if (spreadTest)   // two quick shots and one after a rest, with the spread they really have
+            {
+                nextTestShot = now + (++spreadShots % 3 == 0 ? 2.3f : 1.1f);
+                Debug.Log($"[Spread] {Player.Self.Current.Data.Name}, {Time.time - Player.Self.Current.LastShotAt:0.0} s after its last shot: {Player.CurrentSpread:0.000} degrees");
+            }
+            Player.Self.TryFire(Player.transform.forward, spreadTest ? Player.CurrentSpread : 0f);
             if (fireTest && captureDirectory != null) nextCaptureAt = now + 0.1f;
         }
         if (views != null && captureDirectory != null)

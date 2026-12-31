@@ -9,11 +9,12 @@
     POST /market/cancel   {id}: takes the player's own sale back; the item comes back with the price and date it had
     POST /market/buy      {id}: buys that sale for its price; the answer adds "bought" (the item)
 
-While an item is up for sale it is out of the seller's items (owned_skins) and kept by its sale (market_listings), but it
-still counts as the seller's (tokens.holdings): the shop does not sell it to them, a skin case does not give it, an odds
-case turns it into Tokens like any duplicate, and nobody sells them another here. Any item of owned_skins can be sold
-(skins, knives, gloves, characters, stickers). The buyer pays the price and the seller gets the price less the tax:
-TAX_PERCENT, rounded up to whole Tokens, so every sale pays at least 1 (tax). The tax goes to nobody: it is gone.
+While an item is up for sale it is out of the seller's items (owned_skins) and kept by its sale (market_listings). Any item
+of owned_skins can be sold (skins, knives, gloves, characters, stickers), one at a time: who has it three times (copies,
+since 1.22.10) can have three sales of it and none left. A buyer who has the item already gets one more of it; a game before
+1.22.10, which knows one of each, is told "You have that item already.", also when theirs is up for sale (tokens.holdings).
+The buyer pays the price and the seller gets the price less the tax: TAX_PERCENT, rounded up to whole Tokens, so every sale
+pays at least 1 (tax). The tax goes to nobody: it is gone.
 
 Each step is one transaction that reads the sale again inside it, so two buyers of one sale cannot both get it, and
 nobody pays Tokens they do not have. Every sale is kept (market_sales) and printed in the server log ("[market] ...").
@@ -53,6 +54,29 @@ CREATE TABLE IF NOT EXISTS market_sales (
     sold_at REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS market_sales_seller ON market_sales(seller_id, sold_at);
+"""
+# Since 1.22.10 an account can have an item more than once: owned_skins counts its copies, and several sales of one item can
+# be open (SQLite cannot drop the UNIQUE key, so market_listings is made again without it; its ids go on where they were).
+COPIES_SCHEMA = """
+ALTER TABLE owned_skins ADD COLUMN copies INTEGER NOT NULL DEFAULT 1 CHECK(copies >= 1);
+CREATE TABLE market_listings_copies (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    weapon TEXT NOT NULL,
+    skin TEXT NOT NULL,
+    price INTEGER NOT NULL CHECK(price BETWEEN 10 AND 100000),
+    bought_price INTEGER NOT NULL,
+    bought_at REAL NOT NULL,
+    listed_at REAL NOT NULL
+);
+INSERT INTO market_listings_copies (id, seller_id, weapon, skin, price, bought_price, bought_at, listed_at)
+    SELECT id, seller_id, weapon, skin, price, bought_price, bought_at, listed_at FROM market_listings;
+DELETE FROM sqlite_sequence WHERE name = 'market_listings_copies';
+INSERT INTO sqlite_sequence (name, seq) SELECT 'market_listings_copies', seq FROM sqlite_sequence WHERE name = 'market_listings';
+DROP TABLE market_listings;
+ALTER TABLE market_listings_copies RENAME TO market_listings;
+CREATE INDEX market_listings_item ON market_listings(weapon, skin, price);
+CREATE INDEX market_listings_seller ON market_listings(seller_id, listed_at);
 """
 # market_listings holds the open sales only: a sale sold or taken back is gone from it (a sold one goes on in
 # market_sales). bought_price and bought_at are the item's own (owned_skins), put back when the sale is taken back. The
@@ -138,18 +162,11 @@ def install(app, s, token_view):
         user_id = user["id"]
         s.limit(request, "market-sell", 60, 3600, key=user_id)
         with s.Transaction() as con:
-            row = con.execute("SELECT price, bought_at FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?",
-                              (user_id, *item)).fetchone()
-            if row is None:   # not theirs, or up for sale already
+            row = tokens.take_item(con, user_id, item)
+            if row is None:   # not theirs, or all of them up for sale already
                 raise HTTPException(404, "You do not have that item.")
-            # Owned AND up for sale can only happen after the server ran older code (a rollback: the old shop or cases
-            # can give an item again while it is for sale); refused here instead of failing on the listings' UNIQUE key.
-            if con.execute("SELECT 1 FROM market_listings WHERE seller_id = ? AND weapon = ? AND skin = ?",
-                           (user_id, *item)).fetchone():
-                raise HTTPException(409, "You are selling that already.")
             if con.execute("SELECT COUNT(*) AS n FROM market_listings WHERE seller_id = ?", (user_id,)).fetchone()["n"] >= MAX_LISTINGS:
-                raise HTTPException(409, f"You can sell at most {MAX_LISTINGS} items at once.")
-            con.execute("DELETE FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?", (user_id, *item))
+                raise HTTPException(409, f"You can sell at most {MAX_LISTINGS} items at once.")   # (the transaction gives it back)
             listed = con.execute("INSERT INTO market_listings (seller_id, weapon, skin, price, bought_price, bought_at, listed_at) "
                                  "VALUES (?, ?, ?, ?, ?, ?, ?)",
                                  (user_id, *item, body.price, row["price"], row["bought_at"], s.now())).lastrowid
@@ -166,8 +183,7 @@ def install(app, s, token_view):
             if sale is None:   # sold meanwhile, taken back already, or not theirs
                 raise HTTPException(404, "That sale is over.")
             con.execute("DELETE FROM market_listings WHERE id = ?", (sale["id"],))
-            con.execute("INSERT OR IGNORE INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, ?, ?)",
-                        (user_id, sale["weapon"], sale["skin"], sale["bought_price"], sale["bought_at"]))
+            tokens.add_item(con, user_id, (sale["weapon"], sale["skin"]), sale["bought_price"], sale["bought_at"])
             print(f"[market] {user['nick']} took {sale['weapon']}/{sale['skin']} off the market (sale {sale['id']})")
             return answer(con, user_id, version)
 
@@ -183,7 +199,7 @@ def install(app, s, token_view):
             item, price = (sale["weapon"], sale["skin"]), sale["price"]
             if sale["seller_id"] == buyer:
                 raise HTTPException(409, "That is your own sale.")
-            if item in tokens.holdings(con, buyer):   # theirs, or up for sale by them
+            if not tokens.knows_copies(version) and item in tokens.holdings(con, buyer):   # theirs, or up for sale by them
                 raise HTTPException(409, "You have that item already.")
             if con.execute("UPDATE users SET halloween_tokens = halloween_tokens - ? WHERE id = ? AND halloween_tokens >= ?",
                            (price, buyer, price)).rowcount != 1:
@@ -192,7 +208,7 @@ def install(app, s, token_view):
                 raise HTTPException(404, "That item was sold already.")   # (the transaction undoes the payment)
             cut, t = tax(price), s.now()
             con.execute("UPDATE users SET halloween_tokens = halloween_tokens + ? WHERE id = ?", (price - cut, sale["seller_id"]))
-            con.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, ?, ?)", (buyer, *item, price, t))
+            tokens.add_item(con, buyer, item, price, t)
             con.execute("INSERT INTO market_sales (listing_id, seller_id, buyer_id, seller, buyer, weapon, skin, price, tax, sold_at) "
                         "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (sale["id"], sale["seller_id"], buyer, sale["nick"], user["nick"],
                                                                    *item, price, cut, t))

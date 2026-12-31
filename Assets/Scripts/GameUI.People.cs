@@ -60,6 +60,7 @@ public partial class GameUI
                          : Accounts.IsOnline && Online.IsSelling(CharacterSkins.ShopId, id) ? "On the market" : "Ice case";
             var row = new Rect(listX, top + i * step, listWidth, step - 12f);
             if (Button(row, $"{id}\n{state}", id == (peopleChoice ?? equipped), true, 22)) peopleChoice = id;
+            DrawCopies(row, CharacterSkins.ShopId + "/" + id);
         }
 
         string selected = peopleChoice ?? equipped;

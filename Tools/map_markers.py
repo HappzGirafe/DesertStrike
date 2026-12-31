@@ -8,9 +8,16 @@ Tools/maps/<map>.json, in the .blend's own coordinates (metres, z up):
     {"areas": {"TSpawn_Tiles": [[x0, y0, x1, y1, z]], "CTSpawn_Tiles": [...], "Site_Tiles": [[...], [...]]},
      "letters": {"Decal_A": [x, y, z], "Decal_B": [x, y, z]},
      "ramps": [{"top": [x, y, z], "bottom": [x, y, z], "width": w, "look": "<object whose material it takes>"}],
-     "settle": {"objects": "<name prefix>", "on": ["<ground or platform object>", ...]}}
+     "settle": {"objects": "<name prefix>", "on": ["<ground or platform object>", ...]},
+     "looks": {"<object>": {"called": "<its name in the game>", "colour": "#RRGGBB"}},
+     "moves": {"<object>": {"at": [x, y, z], "turn": <radians round z>}},
+     "windows": {"<wall>": [[x0, y0, z0, x1, y1, z1], ...]}}
 An area's rectangle is a spawn (its tiles hold the spawn points) or a bombsite; each site belongs to the nearer letter
-(only Decal_A: one bombsite). "settle" puts things that float or sink (Bone's pumpkins) onto the ground under them.
+(only Decal_A: one bombsite). "settle" puts things that float or sink (Bone's pumpkins) onto the ground under them,
+"looks" gives a plain colour to a block the owner left without a material, and "moves" puts a thing somewhere else
+(Street's wall clock, onto the pillar that stands where it hung). "windows" are holes in a wall, in the wall's own
+space, that are windows without anything in them (the ruin's): each gets an invisible Window_Hole_.. board across it, as
+the game knows by the name what bots do not shoot through (every Window_.. part, see ModelMap).
 """
 import json
 import os
@@ -99,6 +106,40 @@ if spec_path:
             if abs(lift) > 0.01:
                 thing.matrix_world.translation.z += lift
                 moved.append(f"{thing.name} {lift:+.2f} m")
+    for name, wish in spec.get("looks", {}).items():
+        thing = bpy.data.objects.get(name)
+        if thing is None:
+            print("map markers: no object called", name)
+            continue
+        colour = [int(wish["colour"][i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        material = bpy.data.materials.new(wish["called"])
+        material.use_nodes = True
+        surface = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        surface.inputs["Base Color"].default_value = (*(c ** 2.2 for c in colour), 1.0)
+        surface.inputs["Roughness"].default_value = 0.8
+        thing.data.materials.clear()
+        thing.data.materials.append(material)
+        thing.name = wish["called"]
+        moved.append(f"{name} is {thing.name}")
+    for name, place in spec.get("moves", {}).items():
+        thing = bpy.data.objects.get(name)
+        if thing is None:
+            print("map markers: no object called", name)
+            continue
+        thing.location = place["at"]
+        thing.rotation_euler = (0.0, 0.0, place["turn"])
+        moved.append(name)
+    holes = 0
+    for name, boxes in spec.get("windows", {}).items():
+        wall = bpy.data.objects.get(name)
+        if wall is None:
+            print("map markers: no object called", name)
+            continue
+        for x0, y0, z0, x1, y1, z1 in boxes:
+            holes += 1
+            thing = add(f"Window_Hole_{holes:02d}", [(x, y, z) for z in (z0, z1) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))],
+                        [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], bpy.data.materials.new("Window hole"))
+            thing.matrix_world = wall.matrix_world.copy()
     print(f"map markers: {len(spec.get('areas', {}))} areas, {len(spec.get('letters', {}))} letters, "
-          f"{len(spec.get('ramps', []))} ramps from {os.path.basename(spec_path)}"
+          f"{len(spec.get('ramps', []))} ramps, {holes} window holes from {os.path.basename(spec_path)}"
           + (f"; settled {', '.join(moved)}" if moved else ""))

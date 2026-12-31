@@ -4,6 +4,8 @@ sale, taking it back (with its old price and date) and buying it; the tax (10%, 
 item one has; not enough Tokens; that the item and the Tokens really move; that a second buyer of one sale gets 404,
 also two at the same moment; the 30-listing cap; that an item up for sale still counts as the seller's (the shop, the
 cases, an admin); the listing order and the last sales; the rate limits; and that older games are told to update (426).
+Since 1.22.10 an account can have an item more than once: selling and buying one of several, buying one more in the shop,
+an admin taking them all, and that 1.22.8 and 1.22.9 games are still told "You have that item already.".
 
 Run:  .venv/Scripts/python.exe tests/test_market.py      (from online-server/)
 """
@@ -39,7 +41,7 @@ class MarketTests(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("CREATE TABLE users (id TEXT PRIMARY KEY, nick TEXT NOT NULL, nick_key TEXT NOT NULL, "
                         "created_at REAL NOT NULL DEFAULT 0, played_seconds REAL NOT NULL DEFAULT 0)")
-        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA)
+        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA + market.COPIES_SCHEMA)
         self.db.executemany("INSERT INTO users (id, nick, nick_key) VALUES (?, ?, ?)",
                             [(key, nick, key) for key, nick in PEOPLE.items()])
         self.limits = []
@@ -103,18 +105,23 @@ class MarketTests(unittest.TestCase):
     def buy(self, sale, who="buyer", version="1.22.8"):
         return self.call("/market/buy", market.SaleBody(id=sale), who, version)
 
-    def shop_buy(self, item, who="seller"):
+    def shop_buy(self, item, who="seller", version="1.22.8", **more):
         weapon, skin = item.split("/", 1)
-        return self.call("/tokens/buy", tokens.BuyBody(weapon=weapon, skin=skin), who)
+        return self.call("/tokens/buy", tokens.BuyBody(weapon=weapon, skin=skin, **more), who, version)
 
     def admin_skin(self, item, owned, nick="Seller"):
         weapon, skin = item.split("/", 1)
         return self.call("/admin/skins", admin.SkinBody(nick=nick, weapon=weapon, skin=skin, owned=owned), "boss")
 
-    def give(self, who, item, price=0, at=0):
+    def give(self, who, item, price=0, at=0, copies=1):
         weapon, skin = item.split("/", 1)
-        self.db.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, ?, ?)",
-                        (who, weapon, skin, price, at))
+        self.db.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at, copies) VALUES (?, ?, ?, ?, ?, ?)",
+                        (who, weapon, skin, price, at, copies))
+
+    def copies(self, who):
+        """How many the account has of each item: "weapon/skin" -> copies."""
+        return {f"{r['weapon']}/{r['skin']}": r["copies"] for r in
+                self.db.execute("SELECT weapon, skin, copies FROM owned_skins WHERE user_id = ?", (who,))}
 
     def set_tokens(self, who, amount):
         self.db.execute("UPDATE users SET halloween_tokens = ? WHERE id = ?", (amount, who))
@@ -391,6 +398,101 @@ class MarketTests(unittest.TestCase):
         self.assertEqual((self.balance(winner), self.balance(loser), self.balance("seller")), (0, 3000, 2700))
         self.assertEqual((list(self.stored(winner)), self.stored(loser), self.listings()), (["awp/Whiteout"], {}, []))
         self.assertEqual(self.db.execute("SELECT COUNT(*) FROM market_sales").fetchone()[0], 1)
+
+    def test_copies_are_sold_and_bought_one_at_a_time(self):
+        rip, new = "ak47/Riptide", "1.22.10"
+        self.give("seller", rip, 400, 1234.5, copies=3)
+        self.assertEqual(self.market("seller", new)["copies"], [{"item": rip, "count": 3}])
+        first = self.sell(rip, 1000, version=new)
+        self.assertEqual((first["owned"], first["copies"], first["selling"]), ([rip], [{"item": rip, "count": 2}], [rip]))
+        second = self.sell(rip, 900, version=new)
+        self.assertEqual((second["owned"], second["copies"], second["selling"]), ([rip], [], [rip]))   # one is not a "copy"
+        third = self.sell(rip, 800, version="1.22.9")   # (an older game can sell them too)
+        self.assertEqual((third["owned"], third["selling"], "copies" in third), ([], [rip], False))
+        self.assertEqual(self.refused(lambda: self.sell(rip, 700, version=new), 404), "You do not have that item.")   # all three are up
+        self.assertEqual([(l["item"], l["price"], l["mine"]) for l in self.market("seller", new)["market"]["listings"]],
+                         [(rip, 800, True), (rip, 900, True), (rip, 1000, True)])
+        # Taking them back: one, then two, with the price and the date the item had.
+        self.assertEqual(self.cancel(second["listed"], version=new)["copies"], [])
+        self.assertEqual((self.copies("seller"), self.stored("seller")), ({rip: 1}, {rip: (400, 1234.5)}))
+        self.assertEqual(self.cancel(first["listed"], version=new)["copies"], [{"item": rip, "count": 2}])
+        self.assertEqual((self.copies("seller"), self.stored("seller")), ({rip: 2}, {rip: (400, 1234.5)}))
+        # A buyer of an older game gets one, and is then told "You have that item already."; a 1.22.10 game buys another.
+        self.set_tokens("buyer", 5000)
+        self.assertEqual(self.buy(third["listed"], version="1.22.9")["owned"], [rip])
+        sale = self.sell(rip, 700, version=new)["listed"]
+        for version in ("1.22.8", "1.22.9", "1.22.9.9"):
+            self.assertEqual(self.refused(lambda: self.buy(sale, version=version), 409), "You have that item already.", version)
+        answer = self.buy(sale, version=new)
+        self.assertEqual((answer["bought"], answer["owned"], answer["copies"], answer["tokens"]),
+                         (rip, [rip], [{"item": rip, "count": 2}], 5000 - 800 - 700))
+        self.assertEqual((self.copies("buyer"), self.copies("seller"), self.listings()), ({rip: 2}, {rip: 1}, []))
+        self.assertEqual(self.stored("buyer")[rip][0], 800)   # the first one's price stays
+        # Also while the buyer has theirs up for sale, and never one's own.
+        own = self.sell(rip, 9000, "buyer", version=new)["listed"]
+        self.assertEqual(self.refused(lambda: self.buy(own, "buyer", new), 409), "That is your own sale.")
+        sale = self.sell(rip, 600, version=new)["listed"]
+        self.assertEqual(self.buy(sale, version=new)["copies"], [{"item": rip, "count": 2}])
+        self.assertEqual((self.copies("seller"), len(self.listings())), ({}, 1))
+        # Every sale is kept, with its own number.
+        self.assertEqual([r["price"] for r in self.db.execute("SELECT price FROM market_sales ORDER BY id")], [800, 700, 600])
+        self.assertEqual(len({r["listing_id"] for r in self.db.execute("SELECT listing_id FROM market_sales")}), 3)
+
+    def test_at_most_30_sales_of_one_item(self):
+        self.give("seller", "sticker/A", 10, copies=31)
+        for _ in range(30):
+            self.sell("sticker/A", 10, version="1.22.10")
+        self.assertEqual(self.refused(lambda: self.sell("sticker/A", 10, version="1.22.10"), 409), "You can sell at most 30 items at once.")
+        self.assertEqual((self.copies("seller"), len(self.listings())), ({"sticker/A": 1}, 30))   # the last one is still theirs
+        self.give("buyer", "sticker/B", 10, copies=2)
+        for version in ("1.22.10", "1.22.10"):   # (each sale has a number of its own)
+            self.sell("sticker/B", 10, "buyer", version)
+        self.assertEqual(len({r["id"] for r in self.listings()}), 32)
+
+    def test_the_shop_sells_one_more_when_asked(self):
+        gold = "ak47/Gold"
+        price = tokens.SHOP[("ak47", "Gold")]
+        self.set_tokens("seller", 10 * price)
+        self.assertEqual(self.shop_buy(gold, version="1.22.10")["tokens"], 9 * price)
+        for more in ({}, {"another": False}):   # the same request once more (a slow network): nothing bought, nothing paid
+            answer = self.shop_buy(gold, version="1.22.10", **more)
+            self.assertEqual((answer["tokens"], answer["owned"], answer["copies"]), (9 * price, [gold], []))
+        answer = self.shop_buy(gold, version="1.22.10", another=True)
+        self.assertEqual((answer["tokens"], answer["owned"], answer["copies"]), (8 * price, [gold], [{"item": gold, "count": 2}]))
+        for version in ("1.22.8", "1.22.9", None):   # games that know one of each cannot ask for it
+            self.assertEqual(self.shop_buy(gold, version=version, another=True)["tokens"], 8 * price)
+        self.assertEqual(self.copies("seller"), {gold: 2})
+        # Up for sale: the shop still says so, and sells one more when asked.
+        self.sell(gold, 500, version="1.22.10")
+        self.sell(gold, 500, version="1.22.10")
+        self.assertEqual(self.refused(lambda: self.shop_buy(gold, version="1.22.10"), 409),
+                         "You are selling that on the market. Cancel the sale to get it back.")
+        self.assertEqual(self.shop_buy(gold, version="1.22.10", another=True)["owned"], [gold])
+        self.assertEqual((self.balance("seller"), self.copies("seller"), len(self.listings())), (7 * price, {gold: 1}, 2))
+        # Another of an item one has not got is simply the first one; what is not sold stays so; and it takes the Tokens.
+        self.assertEqual(self.shop_buy("sticker/C", version="1.22.10", another=True)["owned"], [gold, "sticker/C"])
+        self.give("seller", "knife/Kukri", 600)
+        self.assertEqual(self.refused(lambda: self.shop_buy("knife/Kukri", version="1.22.10", another=True), 404), "That skin is not for sale.")
+        self.set_tokens("seller", price - 1)
+        self.assertEqual(self.refused(lambda: self.shop_buy(gold, version="1.22.10", another=True), 409), "Not enough Tokens.")
+        self.assertEqual((self.balance("seller"), self.copies("seller")[gold], self.copies("seller")["knife/Kukri"]), (price - 1, 1, 1))
+
+    def test_an_admin_takes_every_copy(self):
+        rip = "ak47/Riptide"
+        self.give("seller", rip, 400, copies=4)
+        self.sell(rip, 1000, version="1.22.10")
+        self.sell(rip, 1100, version="1.22.10")
+        self.admin_skin(rip, True)   # they have it: giving it changes nothing
+        self.assertEqual((self.copies("seller"), len(self.listings())), ({rip: 2}, 2))
+        self.assertEqual(self.admin_skin(rip, False)["owned"], [])
+        self.assertEqual((self.copies("seller"), self.listings()), ({}, []))
+        self.admin_skin(rip, True)
+        self.assertEqual(self.copies("seller"), {rip: 1})
+        self.give("buyer", rip, 0, copies=2)
+        self.admin_skin(rip, False, "Buyer")
+        self.assertEqual(self.copies("buyer"), {})
+        self.assertEqual([r["action"] for r in self.db.execute("SELECT action FROM admin_log ORDER BY id")],
+                         [f"took {rip}, all 4 (it was up for sale)", f"gave {rip}", f"took {rip}, all 2"])
 
     def test_a_deleted_account_takes_its_sales_with_it(self):
         self.give("seller", "ak47/Riptide", 400)

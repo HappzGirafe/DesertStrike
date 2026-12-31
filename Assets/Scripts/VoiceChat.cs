@@ -497,6 +497,7 @@ public class VoiceOutput : MonoBehaviour
         source.loop = true;
         source.spatialBlend = 0f;
         source.playOnAwake = false;
+        source.ignoreListenerVolume = true;   // a quieter game (GameSettings.Volume) does not make the people quieter
         source.Play();
     }
 

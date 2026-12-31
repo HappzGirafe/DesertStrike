@@ -5,12 +5,12 @@ using UnityEngine.Rendering;
 /// <summary>Primitive-based visuals: shared materials, tracers, muzzle flashes, bullet holes and blood.</summary>
 public static class Effects
 {
-    const int MaxBulletHoles = 150;
+    const int MaxBulletHoles = 150, MaxBurntPatches = 10;
 
     static Material template, glowTemplate;
     static readonly Dictionary<Color, Material> materials = new Dictionary<Color, Material>();
     static readonly Dictionary<Color, Material> glowMaterials = new Dictionary<Color, Material>();
-    static readonly Queue<GameObject> bulletHoles = new Queue<GameObject>();
+    static readonly Queue<GameObject> bulletHoles = new Queue<GameObject>(), burntPatches = new Queue<GameObject>();
     static readonly Dictionary<string, Material> savedTemplates = new Dictionary<string, Material>();
 
     const int PaletteSize = 32;
@@ -229,7 +229,8 @@ public static class Effects
         EffectPool.ReturnAfter(go, "tracer", 0.04f);
     }
 
-    public static void MuzzleFlash(Vector3 position)
+    /// <param name="muffled">A muffler hides nearly all of it: a small spark, and no light on what is near.</param>
+    public static void MuzzleFlash(Vector3 position, bool muffled = false)
     {
         var go = EffectPool.Take("flash", () =>
         {
@@ -245,8 +246,9 @@ public static class Effects
             return root;
         });
         go.transform.position = position;
+        go.transform.localScale = Vector3.one * (muffled ? 0.3f : 1f);   // the pool's flashes are used by every gun
         // A real light makes everything near it draw again, so only High quality uses one.
-        go.GetComponent<Light>().enabled = GameSettings.DynamicLights;
+        go.GetComponent<Light>().enabled = GameSettings.DynamicLights && !muffled;
         EffectPool.ReturnAfter(go, "flash", 0.05f);
     }
 
@@ -271,7 +273,50 @@ public static class Effects
     public static void ClearDecals()
     {
         while (bulletHoles.Count > 0) EffectPool.Return(bulletHoles.Dequeue(), "hole");
+        while (burntPatches.Count > 0) EffectPool.Return(burntPatches.Dequeue(), "burnt");
         Confetti.Clear();
+    }
+
+    /// <summary>A grenade blowing up: smaller than a rocket, with splinters flying about, and burnt ground under it.</summary>
+    public static void GrenadeBurst(Vector3 point)
+    {
+        Explosion(point, 4.4f);
+        if (!Confetti.Shown) return;   // a server without a screen
+        Splinters.Burst(point);
+        BurntPatch(point);
+    }
+
+    // Dark discs of a few sizes, each only where there is ground for it. They stay until the next round (the oldest go first).
+    static void BurntPatch(Vector3 point)
+    {
+        const int Discs = 7;
+        if (!Physics.Raycast(point, Vector3.down, out var middle, 1.2f, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore)) return;
+        GameObject go = null;
+        if (burntPatches.Count >= MaxBurntPatches) go = burntPatches.Dequeue();
+        if (go == null)
+        {
+            go = EffectPool.Take("burnt", () =>
+            {
+                var root = new GameObject("Burnt ground");
+                for (int i = 0; i < Discs; i++)
+                    Shape(PrimitiveType.Cylinder, root.transform, Vector3.zero, Vector3.one, new Color(0.07f, 0.06f, 0.05f), palette: true)
+                        .GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+                return root;
+            });
+        }
+        go.transform.position = middle.point;
+        for (int i = 0; i < Discs; i++)
+        {
+            var disc = go.transform.GetChild(i);
+            float size = i == 0 ? 1.5f : Random.Range(0.45f, 0.95f);
+            Vector3 aside = Quaternion.Euler(0f, i * 60f + Random.Range(-18f, 18f), 0f) * Vector3.forward * (i == 0 ? 0f : Random.Range(0.55f, 0.85f));
+            var ground = middle;
+            bool there = i == 0 || Physics.Raycast(middle.point + aside + Vector3.up * 0.35f, Vector3.down, out ground, 0.6f, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore);
+            disc.gameObject.SetActive(there && ground.normal.y > 0.6f);
+            disc.SetPositionAndRotation(ground.point + ground.normal * (0.005f + 0.0015f * i), Quaternion.FromToRotation(Vector3.up, ground.normal));
+            disc.localScale = new Vector3(size, 0.002f, size);
+        }
+        burntPatches.Enqueue(go);
     }
 
     public static void Explosion(Vector3 position, float radius)

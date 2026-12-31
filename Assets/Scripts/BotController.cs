@@ -7,10 +7,11 @@ public enum BotDifficulty { Easy, Normal, Hard, Extreme }   // Extreme needs an 
 /// <summary>
 /// CS-style bot. Each round it follows a plan from <see cref="PlanRound"/> (rush a site or hold an
 /// angle, then hunt), reacts to what it sees, hears and gets shot by, and fights with the same
-/// weapons and rules as the player.
+/// weapons and rules as the player. How it reloads is in BotController.Cover.cs, its grenades in
+/// BotController.Grenades.cs, what it does about windows in BotController.Windows.cs.
 /// </summary>
 [RequireComponent(typeof(Combatant))]
-public class BotController : MonoBehaviour, ICombatantController
+public partial class BotController : MonoBehaviour, ICombatantController
 {
     struct Skill
     {
@@ -95,6 +96,7 @@ public class BotController : MonoBehaviour, ICombatantController
     public void Setup(BotDifficulty difficulty)
     {
         Self = GetComponent<Combatant>();
+        Self.Bot = this;
         skill = SkillFor(difficulty);
         Self.SkinSeed = Random.Range(0, 1000);   // bots show off random (but consistent) skins
 
@@ -168,6 +170,7 @@ public class BotController : MonoBehaviour, ICombatantController
     void OnDestroy()
     {
         if (Self == null) return;
+        if (ReferenceEquals(Self.Bot, this)) Self.Bot = null;   // the person it played for is back
         Self.WeaponChanged -= OnWeaponChanged;
         Self.Damaged -= OnDamaged;
         Self.Died -= OnDied;
@@ -179,7 +182,13 @@ public class BotController : MonoBehaviour, ICombatantController
     {
         body.Revive();
         crouchHolding = false;
-        Self.Height = Combatant.StandHeight;
+        ForgetCover();
+        ForgetGrenades();
+        float size = Self.Size;   // half in hide and seek, for whoever hides
+        Self.Height = Combatant.StandHeight * size;
+        Self.Eye.localPosition = new Vector3(0f, Self.Height - 0.18f * size, 0f);
+        agent.radius = 0.35f * size;
+        agent.height = Combatant.StandHeight * size;
         agent.enabled = false;
         transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
         agent.enabled = true;
@@ -220,6 +229,7 @@ public class BotController : MonoBehaviour, ICombatantController
         holdUntil = -1f;
         startMovingAt = startTime;
         hunting = false;
+        SetOffAnew();
     }
 
     /// <summary>
@@ -246,6 +256,7 @@ public class BotController : MonoBehaviour, ICombatantController
         holdUntil = -1f;
         holdCrouched = path.crouch;
         hunting = false;
+        SetOffAnew();
     }
 
     /// <summary>One of the style's ways for a side (to <paramref name="site"/> when it has one), or null.</summary>
@@ -356,9 +367,11 @@ public class BotController : MonoBehaviour, ICombatantController
         bool armor = copied == null || Random.value < copied.armor / (float)copied.rounds + 0.1f;
         bool helmet = copied == null || Random.value < copied.helmet / (float)Mathf.Max(1, copied.armor) + 0.1f;
         bool kit = copied == null || Random.value < copied.kit / (float)copied.rounds + 0.1f;
+        if (GrenadesForArmor) BuyGrenades();
         if (armor && helmet && me.Money >= WeaponData.KevlarHelmetPrice) me.TryBuyArmor(true);
         else if (armor && me.Money >= WeaponData.KevlarPrice) me.TryBuyArmor(false);
         if (kit && me.Money >= WeaponData.DefuseKitPrice + 500) me.TryBuyDefuseKit();
+        BuyGrenades();
         me.Equip(me.BestSlot(), instant: true);
     }
 
@@ -421,6 +434,9 @@ public class BotController : MonoBehaviour, ICombatantController
         }
         if (target == map.ClosedSite) target = null;
         RoundTarget = target;
+        KnowTheWays(map);
+        minds.Clear();
+        flashes.Clear();
 
         var routesA = map.TerroristRoutes(true);
         var routesB = map.TerroristRoutes(false);
@@ -486,25 +502,42 @@ public class BotController : MonoBehaviour, ICombatantController
         if (gm.State != MatchState.Live && gm.State != MatchState.RoundEnd)
         {
             Halt();
+            if (gm.State == MatchState.Freeze) Rehearse(1.0);
             return;
         }
 
-        // Crouched while holding an angle; up again to move on. Eyes (and the gun) come down with the body.
-        float height = HoldingAngle && crouchHolding ? Combatant.CrouchHeight : Combatant.StandHeight;
+        // Crouched while holding an angle, or to reload; up again to move on. Eyes (and the gun) come down with the body.
+        bool hideAndSeek = gm.Mode == GameMode.HideAndSeek;
+        bool crouched = hideAndSeek ? CrouchesToHide : (HoldingAngle && crouchHolding && !RunsToCover) || CrouchesToReload;
+        float height = (crouched ? Combatant.CrouchHeight : Combatant.StandHeight) * Self.Size;
         if (Self.Height != height)
         {
-            Self.Height = Mathf.MoveTowards(Self.Height, height, 3f * Time.deltaTime);
-            Self.Eye.localPosition = new Vector3(0f, Self.Height - 0.18f, 0f);
+            Self.Height = Mathf.MoveTowards(Self.Height, height, 3f * Self.Size * Time.deltaTime);
+            Self.Eye.localPosition = new Vector3(0f, Self.Height - 0.18f * Self.Size, 0f);
+        }
+
+        if (hideAndSeek)
+        {
+            if (gm.State != MatchState.Live) Halt();
+            else if (Self.Team == Team.Swat) PlaySeeker(gm);
+            else PlayHider(gm);
+            return;
         }
 
         if (Time.time >= nextScan)
         {
-            nextScan = Time.time + 0.12f;
+            nextScan = Time.time + gm.Seldom(0.12f);
             Scan();
         }
 
-        if (target != null && target.IsAlive && targetVisible) Fight();
-        else if (target != null && target.IsAlive && Time.time - lastSeenTime < 5f) Chase();
+        CountExposure();
+        if (RunOutOfFire()) { }
+        else if (WaitOutBlindness()) { }
+        else if (HideFromEnemy()) { }
+        else if (DuckFromWindow()) { }
+        else if (ThrowGrenades()) { }
+        else if (target != null && target.IsAlive && targetVisible) Fight();
+        else if (target != null && target.IsAlive && Time.time - lastSeenTime < ChaseFor) Chase();
         else if (Time.time < alertUntil && !BombIsUrgent()) Investigate();
         else
         {
@@ -518,6 +551,7 @@ public class BotController : MonoBehaviour, ICombatantController
             else if (!FetchWeapon() && !FetchBetterWeapon()) FollowRoute();
         }
 
+        LookAwayFromFlash();
         ManageAmmo();
     }
 
@@ -761,7 +795,7 @@ public class BotController : MonoBehaviour, ICombatantController
             {
                 if (d.Data.Slot != WeaponSlot.Primary || d.Mag + d.Reserve <= 0) continue;   // an empty one is no use
                 float distance = FlatDistance(transform.position, d.Position);
-                if (distance < best && Ballistics.HasLineOfSight(Self.EyePosition, d.Position + Vector3.up * 0.3f))
+                if (distance < best && Ballistics.CanSee(Self.EyePosition, d.Position + Vector3.up * 0.3f))
                 {
                     best = distance;
                     weaponToFetch = d.Position;
@@ -774,15 +808,26 @@ public class BotController : MonoBehaviour, ICombatantController
         return true;
     }
 
+    // Of the bots. All of them ask in every frame: worked out once for all.
     bool IsClosestTerroristTo(Vector3 position)
     {
-        float mine = FlatDistance(transform.position, position);
-        foreach (var other in GameManager.Instance.Combatants)
-            if (other != Self && other.IsAlive && other.Team == Team.Terrorists && !other.IsHuman
-                && FlatDistance(other.transform.position, position) < mine)
-                return false;
-        return true;
+        if (closest.Frame != Time.frameCount || closest.To != position)
+        {
+            closest = (Time.frameCount, position, null);
+            float best = float.MaxValue;
+            var all = Everyone.Alive(Team.Terrorists);
+            for (int i = 0; i < all.Count; i++)
+            {
+                if (all.Spots[i].Who.IsHuman || !all.Spots[i].Who.IsAlive) continue;
+                float distance = FlatDistance(all.Spots[i].Feet, position);
+                if (distance >= best) continue;
+                best = distance;
+                closest.Who = all.Spots[i].Who;
+            }
+        }
+        return ReferenceEquals(closest.Who, Self);
     }
+    static (int Frame, Vector3 To, Combatant Who) closest;
 
     public void HearNoise(Vector3 position)
     {
@@ -791,43 +836,111 @@ public class BotController : MonoBehaviour, ICombatantController
         alertUntil = Time.time + 6f;
     }
 
+    // The enemies it could see if nothing were in between, the nearest first (its target counts as five metres nearer).
+    static readonly List<(float Score, float Distance, Combatant Who)> ahead = new List<(float, float, Combatant)>();
+
+    // Of many ahead: the nearest ones and, of the others, every so many in turn, all from near to far (what sorting them all and
+    // passing over most of them would come to, only quicker).
+    void PickFromCrowd(int turns)
+    {
+        for (int k = 0; k < WatchedAlways; k++)
+        {
+            int nearest = k;
+            for (int i = k + 1; i < ahead.Count; i++)
+                if (ahead[i].Score < ahead[nearest].Score) nearest = i;
+            (ahead[k], ahead[nearest]) = (ahead[nearest], ahead[k]);
+        }
+        int kept = WatchedAlways;
+        for (int i = WatchedAlways; i < ahead.Count; i++)
+            if ((i + watchTurn) % turns == 0 || ReferenceEquals(ahead[i].Who, target)) ahead[kept++] = ahead[i];
+        ahead.RemoveRange(kept, ahead.Count - kept);
+        ahead.Sort(WatchedAlways, kept - WatchedAlways, NearestFirst.Order);
+    }
+
+    class NearestFirst : IComparer<(float Score, float Distance, Combatant Who)>
+    {
+        public static readonly NearestFirst Order = new NearestFirst();
+        public int Compare((float Score, float Distance, Combatant Who) a, (float Score, float Distance, Combatant Who) b) => a.Score.CompareTo(b.Score);
+    }
+
+    // In a crowd (matches without the player limit) it watches the nearest ones all the time and as many others in turn.
+    const int WatchedAlways = 8;
+    int watchTurn;
+
     void Scan()
     {
-        Combatant best = null;
-        float bestScore = float.MaxValue;
+        Combatant best = null, behind = null;   // behind: a window is between them
         bool bestHead = false, bestChest = false;
         Vector3 eye = Self.EyePosition;
+        var grenades = GameManager.Instance.Grenades;
 
-        foreach (var other in GameManager.Instance.Combatants)
+        ahead.Clear();
+        if (!IsBlind)
         {
-            if (other == Self || !other.IsAlive || other.Team == Self.Team) continue;
-            Vector3 toChest = other.ChestPosition - eye;
-            float distance = toChest.magnitude;
-            if (distance > skill.SightRange) continue;
-
-            var flat = new Vector3(toChest.x, 0f, toChest.z);
-            float viewAngle = HoldingAngle ? 85f : 65f;   // a bot holding an angle is watching more carefully
-            bool inView = distance < 4f || Vector3.Angle(transform.forward, flat) < viewAngle
-                          || (other == target && Time.time - lastSeenTime < 1f);
-            if (!inView) continue;
-
-            bool chest = Ballistics.HasLineOfSight(eye, other.ChestPosition);
-            bool head = Ballistics.HasLineOfSight(eye, other.HeadPosition);
-            if (!chest && !head) continue;
-
-            float score = distance - (other == target ? 5f : 0f);
-            if (score < bestScore)
+            // Only sums in here: with hundreds of enemies this is the part that counts.
+            var enemies = Everyone.EnemiesOf(Self.Team);
+            var spots = enemies.Spots;
+            float sight = GameManager.Instance.Mode == GameMode.HideAndSeek ? SeekingSight : skill.SightRange;
+            float widest = Mathf.Cos((HoldingAngle ? 85f : 65f) * Mathf.Deg2Rad);   // a bot holding an angle is watching more carefully
+            Vector3 forward = transform.forward;
+            bool sawTarget = Time.time - lastSeenTime < 1f;
+            for (int i = 0; i < enemies.Count; i++)
             {
-                best = other;
-                bestScore = score;
-                bestHead = head;
-                bestChest = chest;
+                ref var spot = ref spots[i];
+                float x = spot.Chest.x - eye.x, y = spot.Chest.y - eye.y, z = spot.Chest.z - eye.z;
+                float flat = x * x + z * z, all = flat + y * y;
+                if (all > sight * sight) continue;
+                bool isTarget = ReferenceEquals(spot.Who, target);
+                float along = forward.x * x + forward.z * z;
+                bool inView = all < 16f || (along > 0f && along * along > widest * widest * flat) || (isTarget && sawTarget);
+                if (!inView) continue;
+                var other = spot.Who;
+                if (other == null || !other.IsAlive || other.Team == Self.Team) continue;
+                float distance = Mathf.Sqrt(all);
+                ahead.Add((distance - (isTarget ? 5f : 0f), distance, other));
             }
+        }
+        watchTurn++;
+        int turns = Mathf.Max(1, (ahead.Count - 1) / WatchedAlways);
+        if (ahead.Count > 4 * WatchedAlways)
+        {
+            PickFromCrowd(turns);
+            turns = 1;
+        }
+        else ahead.Sort(NearestFirst.Order);
+
+        for (int i = 0; i < ahead.Count; i++)
+        {
+            var (_, distance, other) = ahead[i];
+            if (i >= WatchedAlways && other != target && (i + watchTurn) % turns != 0) continue;
+
+            // Neither through leaves nor through smoke, but it notices whoever is within its reach.
+            bool near = distance <= 1.6f;
+            bool chest = near ? Ballistics.HasLineOfSight(eye, other.ChestPosition) : Ballistics.CanSee(eye, other.ChestPosition);
+            bool head = near ? Ballistics.HasLineOfSight(eye, other.HeadPosition) : Ballistics.CanSee(eye, other.HeadPosition);
+            if (!chest && !head) continue;
+            if (!near && grenades.Blocks(eye, other.ChestPosition)) continue;
+
+            chest = chest && !Ballistics.WindowBetween(eye, other.ChestPosition);
+            head = head && !Ballistics.WindowBetween(eye, other.HeadPosition);
+            if (!chest && !head)
+            {
+                if (behind == null) behind = other;
+                continue;
+            }
+            best = other;
+            bestHead = head;
+            bestChest = chest;
+            break;   // whoever is farther would not be chosen
         }
 
         bool wasVisible = targetVisible;
         targetVisible = best != null;
-        if (best == null) return;
+        if (best == null)
+        {
+            if (behind != null) NoticeBehindWindow(behind);
+            return;
+        }
         holdUntil = -1f;
         bombGuardPost = null;
 
@@ -851,6 +964,16 @@ public class BotController : MonoBehaviour, ICombatantController
         alertUntil = -1f;
     }
 
+    /// <summary>Tests: whom it sees from where it stands, if it had not seen anybody before.</summary>
+    internal Combatant LookOnce()
+    {
+        target = null;
+        targetVisible = false;
+        lastSeenTime = -99f;
+        Scan();
+        return targetVisible ? target : null;
+    }
+
     void Fight()
     {
         Vector3 aimPoint = (aimForHead && headVisible) || !chestVisible ? target.HeadPosition : target.ChestPosition;
@@ -858,6 +981,11 @@ public class BotController : MonoBehaviour, ICombatantController
         var current = Self.Current;
         var weapon = current.Data;
         float distance = FlatDistance(transform.position, target.transform.position);
+        if (weapon.IsGrenade)
+        {
+            Self.Equip(Self.BestSlot());   // someone came into sight: the gun
+            return;
+        }
 
         // Too close for a rocket: pull the pistol instead of blowing ourselves up.
         if (weapon.Explosive && distance < 7f && Self.Secondary != null && Self.Secondary.Mag + Self.Secondary.Reserve > 0)
@@ -875,11 +1003,26 @@ public class BotController : MonoBehaviour, ICombatantController
         // comes sooner.
         float reaction = HoldingAngle || preAimedSighting ? skill.Reaction * 0.6f : skill.Reaction;
         if (Time.time - sightingStarted < reaction) return;
+        Fire(current, weapon, aimPoint, distance, reaction);
+    }
+
+    // While it does something else with its feet (out of a fire): turns to the target and shoots.
+    void ShootAtTarget()
+    {
+        var current = Self.Current;
+        if (current == null || current.Data.IsMelee || current.Data.IsGrenade || current.Data.Explosive) return;
+        Vector3 aimPoint = (aimForHead && headVisible) || !chestVisible ? target.HeadPosition : target.ChestPosition;
+        TurnTowards(aimPoint, skill.TurnSpeed);
+        if (Time.time - sightingStarted >= skill.Reaction) Fire(current, current.Data, aimPoint, FlatDistance(transform.position, target.transform.position), skill.Reaction);
+    }
+
+    void Fire(WeaponInstance current, WeaponData weapon, Vector3 aimPoint, float distance, float reaction)
+    {
         Vector3 flat = aimPoint - transform.position;
         flat.y = 0f;
         if (Vector3.Angle(transform.forward, flat) > 10f) return;
         if (weapon.IsMelee && distance > 1.8f) return;
-        if (Time.time < holdFireUntil) return;
+        if (Time.time < holdFireUntil || Ballistics.WindowBetween(Self.EyePosition, aimPoint)) return;   // it walks on past a window
         if (Ballistics.FriendInLine(Self, aimPoint))
         {
             holdFireUntil = Time.time + 0.3f;
@@ -890,7 +1033,7 @@ public class BotController : MonoBehaviour, ICombatantController
         float error = skill.AimError * Mathf.Lerp(1.5f, 0.6f, settle);
         Vector3 direction = (aimPoint - Self.EyePosition).normalized;
         // A rested gun's first shot has no spread; the bot's own aim error stays.
-        float spread = current.FirstShotReady ? 0f : current.Spread;
+        float spread = current.FirstShotReady ? 0f : current.Spread * current.RestFactor();
         if (!Self.TryFire(direction, spread + error)) return;
 
         if (current.IsAutomatic)
@@ -916,6 +1059,7 @@ public class BotController : MonoBehaviour, ICombatantController
             strafeDirection = Random.value < 0.5f ? transform.right : -transform.right;
         }
         agent.isStopped = true;
+        still = false;
         agent.Move(strafeDirection * 3f * Time.deltaTime);
     }
 
@@ -928,7 +1072,7 @@ public class BotController : MonoBehaviour, ICombatantController
 
     void Investigate()
     {
-        if (HoldingAngle && FlatDistance(transform.position, alertPosition) < 20f)
+        if (HoldingAngle && (FlatDistance(transform.position, alertPosition) < 20f || WatchesWindow))
         {
             // Defenders near the fight keep their post and turn towards it; the rest rotate to help.
             Halt();
@@ -968,7 +1112,14 @@ public class BotController : MonoBehaviour, ICombatantController
             return;
         }
 
+        if (GameManager.Instance.Mode == GameMode.Deathmatch)
+        {
+            Roam();   // got there: on to the next place
+            return;
+        }
+
         // Holding: watch the chosen angle with a slow sweep (learned: the spot enemy players come from), then go hunting.
+        if (HideAtPost()) return;
         Halt();
         float sweep = Mathf.Sin(Time.time * 0.7f + GetInstanceID() * 0.37f) * 25f;
         UpdatePreAim(holdLook - transform.position, 70f);
@@ -1026,6 +1177,7 @@ public class BotController : MonoBehaviour, ICombatantController
                 waypointDeadline = Time.time + 30f;
                 holdLook = own.Position + own.Direction * 12f;
                 hunting = true;
+                SetOffAnew();
                 return;
             }
         }
@@ -1043,6 +1195,7 @@ public class BotController : MonoBehaviour, ICombatantController
                 waypointDeadline = Time.time + 30f;
                 holdLook = hold ? spot.Position + spot.Direction * 12f : spot.Position + (spot.Position - transform.position).normalized * 8f;
                 hunting = true;
+                SetOffAnew();
                 return;
             }
         }
@@ -1069,6 +1222,7 @@ public class BotController : MonoBehaviour, ICombatantController
         waypointDeadline = Time.time + 30f;
         holdLook = points[Random.Range(0, points.Count)];
         hunting = true;
+        SetOffAnew();
     }
 
     bool QuietHoldFinished()
@@ -1099,6 +1253,11 @@ public class BotController : MonoBehaviour, ICombatantController
     {
         var weapon = Self.Current;
         if (weapon == null || weapon.Data.IsMelee || Self.IsReloading) return;
+        if (weapon.Data.IsGrenade)
+        {
+            if (throwing == GrenadeKind.None) Self.Equip(Self.BestSlot());
+            return;
+        }
 
         if (weapon.Mag == 0)
         {
@@ -1122,13 +1281,16 @@ public class BotController : MonoBehaviour, ICombatantController
     void OnDamaged(Combatant attacker, int amount)
     {
         if (attacker == null || attacker == Self || targetVisible) return;
+        if (GameManager.Instance.Grenades.InFire(transform.position, 0.3f)) return;   // it burns: that does not say where they are
         alertPosition = attacker.transform.position;
         alertUntil = Time.time + 5f;
+        hurtAt = Time.time;
         // Snap partly towards the shooter so being shot in the back is not a free kill.
         Vector3 flat = attacker.transform.position - transform.position;
         flat.y = 0f;
         if (flat.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(flat), 90f);
+        ShotThroughWindow(attacker);
     }
 
     void OnDied(Combatant killer)
@@ -1137,6 +1299,9 @@ public class BotController : MonoBehaviour, ICombatantController
         agent.enabled = false;
         target = null;
         targetVisible = false;
+        CountDeath();
+        ForgetCover();
+        ForgetGrenades();
     }
 
     // ----------------------------------------------------------------- helpers
@@ -1144,13 +1309,30 @@ public class BotController : MonoBehaviour, ICombatantController
     void MoveTo(Vector3 destination)
     {
         if (!agent.isOnNavMesh) return;
+        if (FireAhead(destination))
+        {
+            Halt();
+            return;
+        }
+        still = false;
         agent.isStopped = false;
-        if ((!agent.hasPath && !agent.pathPending) || (agent.destination - destination).sqrMagnitude > 1f)
-            agent.SetDestination(destination);
+        // A place nobody can stand on (a noise from the top of a car): it goes as near as it can get. Asked for in every frame, the
+        // same way would be worked out again and again.
+        bool same = (askedFor - destination).sqrMagnitude < 0.01f && (agent.destination - askedGot).sqrMagnitude < 0.01f;
+        bool noWay = !agent.hasPath && !agent.pathPending;
+        if (same ? !noWay || Time.time < askedAt + 0.25f : !noWay && (agent.destination - destination).sqrMagnitude <= 1f) return;
+        agent.SetDestination(destination);
+        askedFor = destination;
+        askedGot = agent.destination;
+        askedAt = Time.time;
     }
+
+    Vector3 askedFor, askedGot;                    // MoveTo: the place it asked for last, and where that way ends
+    float askedAt;
 
     void Halt()
     {
+        still = true;
         if (!agent.isOnNavMesh) return;
         agent.isStopped = true;
         agent.velocity = Vector3.zero;

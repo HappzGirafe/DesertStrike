@@ -82,6 +82,10 @@ public static class Icons
                 p.Ring(0.35f, 0.74f, 0.11f, 0.06f);
                 p.Ring(0.65f, 0.74f, 0.11f, 0.06f);
                 return true;
+            case "ready":
+                p.Line(0.2f, 0.52f, 0.42f, 0.74f, 0.13f);
+                p.Line(0.42f, 0.74f, 0.8f, 0.28f, 0.13f);
+                return true;
             case "take":
                 p.Tray();
                 p.Poly(new Vector2(0.5f, 0.1f), new Vector2(0.76f, 0.38f), new Vector2(0.24f, 0.38f));
@@ -150,6 +154,65 @@ public static class Icons
             case "ring":
                 p.Ring(0.5f, 0.5f, 0.475f, 0.035f);
                 return true;
+            // The grenades: any of them, then each kind.
+            case "grenade":
+                p.Box(0.34f, 0.36f, 0.66f, 0.9f, 0.06f);
+                p.Box(0.42f, 0.2f, 0.58f, 0.4f, 0.02f);
+                p.Line(0.56f, 0.2f, 0.76f, 0.5f, 0.065f);
+                p.Ring(0.29f, 0.22f, 0.085f, 0.045f);
+                p.Cut(q => Box(q, 0.3f, 0.5f, 0.7f, 0.55f, 0f));
+                return true;
+            case "frag":
+                // An egg of squares, its lever down one side, the ring on the other.
+                p.Add(q => Egg(q, 0.46f, 0.64f, 0.27f, 0.31f));
+                p.Cut(q => Mathf.Min(Mathf.Min(Mathf.Abs(q.y - 0.55f), Mathf.Abs(q.y - 0.72f)), Mathf.Abs(q.x - 0.46f)) - 0.02f + (q.y < 0.4f || q.x > 0.74f ? 1f : 0f));
+                p.Box(0.37f, 0.18f, 0.55f, 0.36f, 0.02f);
+                p.Line(0.5f, 0.17f, 0.74f, 0.3f, 0.07f);
+                p.Line(0.74f, 0.3f, 0.82f, 0.62f, 0.07f);
+                p.Ring(0.22f, 0.22f, 0.085f, 0.045f);
+                return true;
+            case "smoke":
+                p.Circle(0.27f, 0.33f, 0.15f);
+                p.Circle(0.5f, 0.24f, 0.18f);
+                p.Circle(0.74f, 0.33f, 0.14f);
+                p.Box(0.2f, 0.33f, 0.8f, 0.47f, 0.06f);
+                p.Box(0.39f, 0.54f, 0.61f, 0.93f, 0.04f);
+                p.Cut(q => Box(q, 0.36f, 0.64f, 0.64f, 0.68f, 0f));
+                return true;
+            case "flash":
+                p.Circle(0.5f, 0.5f, 0.17f);
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i * 45f * Mathf.Deg2Rad, far = i % 2 == 0 ? 0.43f : 0.36f;
+                    p.Line(0.5f + Mathf.Cos(a) * 0.26f, 0.5f + Mathf.Sin(a) * 0.26f, 0.5f + Mathf.Cos(a) * far, 0.5f + Mathf.Sin(a) * far, 0.07f);
+                }
+                return true;
+            case "decoy":
+                p.Box(0.14f, 0.34f, 0.4f, 0.86f, 0.05f);
+                p.Box(0.2f, 0.2f, 0.34f, 0.38f, 0.02f);
+                p.Arc(0.4f, 0.55f, 0.17f, 0.065f, -48f, 48f);
+                p.Arc(0.4f, 0.55f, 0.31f, 0.065f, -48f, 48f);
+                p.Arc(0.4f, 0.55f, 0.45f, 0.065f, -48f, 48f);
+                return true;
+            case "molotov":
+                p.Box(0.33f, 0.52f, 0.67f, 0.94f, 0.06f);
+                p.Poly(new Vector2(0.35f, 0.56f), new Vector2(0.65f, 0.56f), new Vector2(0.57f, 0.44f), new Vector2(0.43f, 0.44f));
+                p.Box(0.43f, 0.34f, 0.57f, 0.5f, 0.01f);
+                p.Poly(new Vector2(0.53f, 0.03f), new Vector2(0.64f, 0.19f), new Vector2(0.5f, 0.31f), new Vector2(0.38f, 0.2f));
+                p.Cut(q => Box(q, 0.3f, 0.64f, 0.7f, 0.68f, 0f));
+                return true;
+            // A grenade's throws on a phone: far (FIRE) and near.
+            case "throw":
+                p.Circle(0.2f, 0.72f, 0.1f);
+                p.Arc(0.52f, 0.72f, 0.32f, 0.075f, 200f, 338f);
+                p.ArrowHead(0.52f, 0.72f, 0.32f, 340f, 0.17f);
+                return true;
+            case "near":
+                p.Circle(0.3f, 0.6f, 0.1f);
+                p.Arc(0.5f, 0.6f, 0.2f, 0.075f, 215f, 345f);
+                p.ArrowHead(0.5f, 0.6f, 0.2f, 350f, 0.15f);
+                p.Line(0.18f, 0.84f, 0.82f, 0.84f, 0.06f);
+                return true;
             case "inspect":
                 // An eye: the lids are where two big circles overlap, round the iris with a glint.
                 p.Add(q => Mathf.Abs(Mathf.Max(Circle(q, 0.5f, 0.77f, 0.5f), Circle(q, 0.5f, 0.23f, 0.5f))) - 0.035f);
@@ -170,6 +233,10 @@ public static class Icons
         Vector2 d = new Vector2(Mathf.Abs(q.x - center.x) - half.x, Mathf.Abs(q.y - center.y) - half.y);
         return new Vector2(Mathf.Max(d.x, 0f), Mathf.Max(d.y, 0f)).magnitude + Mathf.Min(Mathf.Max(d.x, d.y), 0f) - round;
     }
+
+    // Close enough to a distance for a smooth edge.
+    static float Egg(Vector2 q, float x, float y, float wide, float high) =>
+        (new Vector2((q.x - x) / wide, (q.y - y) / high).magnitude - 1f) * Mathf.Min(wide, high);
 
     static float Segment(Vector2 q, Vector2 a, Vector2 b)
     {

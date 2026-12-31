@@ -21,7 +21,8 @@ public partial class GameUI : MonoBehaviour
         "Left thumb: move (a small push walks quietly)  ·  Right side: drag to look around\n" +
         "FIRE (drag it to aim while shooting)  ·  JUMP  ·  CROUCH on / off  ·  R reload  ·  GUN next weapon\n" +
         "SCOPE (AWP) or AUTO (TEC-DC9, M1911)  ·  PLANT / DEFUSE (hold)  ·  BUY in your spawn  ·  TAB scores  ·  II pause\n" +
-        "Move, resize or add buttons (a second FIRE, inspect...): Settings > TOUCH CONTROLS";
+        "Grenades: take one out with its button, hold FIRE and let go to throw it (the other button: near)\n" +
+        "The eye: look at your weapon  ·  Move, resize or add buttons (a second FIRE...): Settings > TOUCH CONTROLS";
 
     GameManager gm;
     Texture2D scopeMask, svdScopeMask;
@@ -89,11 +90,13 @@ public partial class GameUI : MonoBehaviour
         touchLayoutOpen = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-touch-layout") >= 0;   // screenshots
         languagesOpen = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-languages") >= 0;   // screenshots
         controlsOpen = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-controls") >= 0;   // screenshots
-        int casesArg = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-cases");   // [case id]: the cases screen, and open that one (tests)
+        // -ds-cases [case id]: the cases screen, and open that one; [@case id]: the page it is on (tests)
+        int casesArg = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-cases");
         if (casesArg >= 0)
         {
             inventoryOpen = casesOpen = true;
             if (casesArg + 1 < Environment.GetCommandLineArgs().Length) testCase = Environment.GetCommandLineArgs()[casesArg + 1];
+            if (testCase != null && testCase.StartsWith("@")) (caseFocus, testCase) = (testCase.Substring(1), null);
         }
         if (languagesOpen) settingsOpen = true;
         int demo = Array.IndexOf(Environment.GetCommandLineArgs(), "-ds-keyboard-demo");
@@ -136,12 +139,16 @@ public partial class GameUI : MonoBehaviour
         OpenTestPeople(args);
         OpenTestMarket(args);
         // -ds-sticker-picker <1-4> [letter]: with -ds-inventory, the sticker picker open on that place, and that letter
-        // tried on as if pointed at (screenshots).
+        // tried on as if pointed at (screenshots). -ds-sticker-side <0-3>: showing another side of the gun than the left one;
+        // -ds-sticker-close: from near, as while it is turned.
         int picker = Array.IndexOf(args, "-ds-sticker-picker");
         if (picker >= 0 && picker + 1 < args.Length && int.TryParse(args[picker + 1], out int place) && place >= 1 && place <= WeaponStickers.Slots)
         {
             stickerSlot = place - 1;
             if (picker + 2 < args.Length && args[picker + 2].Length == 1) stickerTryOn = WeaponStickers.At(WeaponStickers.Clean(args[picker + 2]), 0);
+            stickerHeldClose = Array.IndexOf(args, "-ds-sticker-close") >= 0;
+            int shownSide = Array.IndexOf(args, "-ds-sticker-side");
+            if (shownSide >= 0 && shownSide + 1 < args.Length && int.TryParse(args[shownSide + 1], out int side)) stickerSide = Mathf.Clamp(side, 0, StickerSides.Length - 1);
         }
     }
 
@@ -152,9 +159,15 @@ public partial class GameUI : MonoBehaviour
         bool interactive = gm.State == MatchState.Menu || gm.State == MatchState.MatchOver || gm.BuyMenuOpen || gm.IsPaused
                            || gm.Tutorial?.Current == Tutorial.Step.Done || gm.ConsoleOpen;
         if (Event.current.type != EventType.Repaint && !interactive) return;
+        UseWebFont();
         if (Event.current.type == EventType.Repaint) RenderScaler.Present();
         if (gm.ShowingViews) return;
         if (!settingsOpen && VoiceChat.Instance != null && VoiceChat.Instance.Testing) VoiceChat.Instance.Testing = false;
+        if (volumeSampleAt > 0f && Time.unscaledTime >= volumeSampleAt)
+        {
+            volumeSampleAt = 0f;
+            SoundFX.PlaySample();
+        }
 
         UseHeight(BaseHeight);
 
@@ -164,10 +177,11 @@ public partial class GameUI : MonoBehaviour
             {
                 askAccount = false;
                 accountOpen = !Accounts.LoggedIn;   // -ds-login (or the saved online session) has logged in already
-                accountOnline = Online.ApiUrl != null;
+                accountTabAuto = true;
             }
             Online.WantRooms = Online.WantFriends = false;   // the screens drawn below ask for what they show
             OpenTestScreen();
+            TellOfTrades();
             HandleGameKeyboard();
             bool searching = lanOpen && !inventoryOpen && !accountOpen && gm.Net.Role == NetSession.Mode.Off;
             if (searching) gm.Net.StartDiscovery();
@@ -179,6 +193,7 @@ public partial class GameUI : MonoBehaviour
             else if (accountOpen) DrawAccount();
             else if (onlineAccountOpen) DrawOnlineAccount();
             else if (adminOpen) DrawAdmin();
+            else if (promoOpen) DrawPromo();
             else if (inventoryOpen) DrawInventory();
             else if (gm.Net.IsHost) DrawHostLobby();
             else if (Online.Room != null || (gm.Net.IsClient && gm.Net.OnlineClient)) DrawOnlineRoom();
@@ -197,7 +212,7 @@ public partial class GameUI : MonoBehaviour
             if (Online.AskLink && !accountOpen && !updateQuestion) DrawLinkQuestion();
             else if (tutorialOffer && !accountOpen && !updateQuestion) DrawTutorialOffer();
             DrawTokenToast();
-            DrawDemoToast();
+            DrawToast();
             DrawGameKeyboard();
             DrawFps(20f, 20f);
             return;
@@ -215,6 +230,7 @@ public partial class GameUI : MonoBehaviour
         else if (GameInput.ScoresHeld) DrawScoreboard(170f);
         if (gm.Tutorial != null && !gm.IsPaused) DrawTutorial();
         DrawCheatsHud();
+        DrawFreeSkinNote();
         if (gm.ConsoleOpen && !gm.IsPaused)
         {
             DrawConsole();
@@ -285,6 +301,9 @@ public partial class GameUI : MonoBehaviour
 
     float TeamRow(float x, float y, bool allowSpectate, float rowWidth = 700f)
     {
+        if (HideAndSeek && allowSpectate)   // no side to choose: the game picks who seeks
+            return OptionRow(x, y, "You", new[] { "Play", "Watch bots" }, gm.Side == PlayerSide.Spectate ? 1 : 0,
+                             i => gm.Side = i == 1 ? PlayerSide.Spectate : gm.Net.PreferredTeam == Team.Swat ? PlayerSide.Swat : PlayerSide.Terrorists, rowWidth);
         string[] options = allowSpectate ? new[] { "Terrorists", "SWAT", "Watch bots" } : new[] { "Terrorists", "SWAT" };
         int selected = (int)gm.Side;
         if (!allowSpectate && gm.Side == PlayerSide.Spectate) selected = -1;
@@ -311,27 +330,31 @@ public partial class GameUI : MonoBehaviour
     }
 
     float PlayersRow(float x, float y, float rowWidth) =>
-        TeamCountsRow(x, y, rowWidth, "menu", gm.TerroristCount, gm.SwatCount, gm.SetTeamCounts);
+        TeamCountsRow(x, y, rowWidth, "menu", gm.TerroristCount, gm.SwatCount, gm.SetTeamCounts, gm.Mode);
 
     /// <summary>
     /// How many players each team has (people, and bots for the rest): a number for the Terrorists and one for SWAT,
     /// typed in or changed with - and +. The teams may differ, e.g. 2 against 5.
     /// </summary>
-    float TeamCountsRow(float x, float y, float rowWidth, string id, int terrorists, int swat, Action<int, int> onChange)
+    float TeamCountsRow(float x, float y, float rowWidth, string id, int terrorists, int swat, Action<int, int> onChange, GameMode mode)
     {
+        if (mode == GameMode.HideAndSeek) return AllPlayersRow(x, y, rowWidth, id, terrorists, swat, onChange);
         Label(new Rect(x + 40f, y, rowWidth, 34f), "Players in each team", 22, Color.white);
         float half = (rowWidth - 20f) / 2f;
-        int t = CountField(new Rect(x + 40f, y + 38f, half, 48f), id + "-t", "Terrorists", terrorists);
-        int s = CountField(new Rect(x + 40f + half + 20f, y + 38f, half, 48f), id + "-swat", "SWAT", swat);
+        int t = CountField(new Rect(x + 40f, y + 38f, half, 48f), id + "-t", "Terrorists", terrorists, 1, MostInTeam(id, terrorists));
+        int s = CountField(new Rect(x + 40f + half + 20f, y + 38f, half, 48f), id + "-swat", "SWAT", swat, 1, MostInTeam(id, swat));
         if (t != terrorists || s != swat) onChange(t, s);
         return y + 105f;
     }
 
+    // An online room keeps a team bigger than this player may make (an admin made the room).
+    int MostInTeam(string id, int now) => id == "room" ? Mathf.Max(gm.MaxInTeam, now) : gm.MaxInTeam;
+
     // What is typed in each team's number box (it counts once it is a number).
     readonly Dictionary<string, string> countTexts = new Dictionary<string, string>();
 
-    // "Terrorists  [-] [ 5 ] [+]": the number is typed (1 to GameManager.MaxPerTeam), or changed by one.
-    int CountField(Rect rect, string id, string team, int value)
+    // "Terrorists  [-] [ 5 ] [+]": the number is typed (1 to GameManager.MaxInTeam), or changed by one.
+    int CountField(Rect rect, string id, string team, int value, int least, int most)
     {
         const float labelWidth = 112f, buttonWidth = 46f, gap = 6f;
         Label(new Rect(rect.x, rect.y, labelWidth - 4f, rect.height), team, 19, Dim, TextAnchor.MiddleLeft);
@@ -341,16 +364,16 @@ public partial class GameUI : MonoBehaviour
 
         bool editing = OnPhone ? keyboardField == id : GUI.GetNameOfFocusedControl() == id;
         countTexts.TryGetValue(id, out string before);
-        string text = TextInput(field, id, editing && before != null ? before : value.ToString(), 2, numbers: true);
+        string text = TextInput(field, id, editing && before != null ? before : value.ToString(), most.ToString().Length, numbers: true);
         text = new string(Array.FindAll(text.ToCharArray(), char.IsDigit));
-        if (text != before && int.TryParse(text, out int typed) && typed >= 1) value = Mathf.Min(typed, GameManager.MaxPerTeam);
+        if (text != before && long.TryParse(text, out long typed) && typed >= least) value = (int)Math.Min(typed, most);
         countTexts[id] = text;
 
         int stepped = value;
-        if (Button(minus, "-", false, value > 1)) stepped = value - 1;
-        if (Button(plus, "+", false, value < GameManager.MaxPerTeam)) stepped = value + 1;
+        if (Button(minus, "-", false, value > least)) stepped = value - 1;
+        if (Button(plus, "+", false, value < most)) stepped = value + 1;
         if (stepped != value) countTexts[id] = stepped.ToString();
-        return Mathf.Clamp(stepped, 1, GameManager.MaxPerTeam);
+        return Mathf.Clamp(stepped, least, most);
     }
 
     static readonly Color ExclusiveViolet = new Color(0.74f, 0.47f, 1f);
@@ -398,15 +421,14 @@ public partial class GameUI : MonoBehaviour
         return end;
     }
 
-    float RoundsRow(float x, float y, float rowWidth)
-    {
-        int[] rounds = { 3, 5, 8, 16 };
-        return OptionRow(x, y, "Rounds to win", new[] { "3", "5", "8", "16" }, Array.IndexOf(rounds, gm.RoundsToWin), i => gm.RoundsToWin = rounds[i], rowWidth);
-    }
+    float RoundsRow(float x, float y, float rowWidth) => LengthRow(x, y, rowWidth, gm.Mode, gm.RoundsToWin, n => gm.RoundsToWin = n);
 
     /// <summary>Friendly fire, and next to it whether a small match (1v1 to 3v3) closes one site's half of the map.</summary>
     float FriendlyFireAndSiteRow(float x, float y, float rowWidth)
     {
+        if (HideAndSeek)   // nobody there can hurt a friend
+            return MapCatalog.Find(gm.MapId)?.OneSite == true ? OneSiteRow(x, y, rowWidth)
+                 : ClosedSiteRow(x, y, rowWidth, gm.TeamSize, gm.CloseHalf ? gm.ClosedSite : null, gm.SetClosedSite);
         float half = (rowWidth - 20f) / 2f;
         OptionRow(x, y, "Friendly fire", new[] { "Off", "On" }, gm.FriendlyFire ? 1 : 0, i => gm.FriendlyFire = i == 1, half);
         if (MapCatalog.Find(gm.MapId)?.OneSite == true) return OneSiteRow(x + half + 20f, y, half);
@@ -701,22 +723,19 @@ public partial class GameUI : MonoBehaviour
         float y = top + 160f;
         Label(new Rect(x + 40f, y, column, 32f), "Players", 22, Color.white);
         y += 36f;
+        var names = new List<(string Text, Color Color, Color? Dot)>();
         if (gm.Side != PlayerSide.Spectate)
-        {
-            Label(new Rect(x + 60f, y, column - 20f, 30f), $"{gm.Net.PlayerName}  ({NetSession.TeamName(gm.Net.PreferredTeam)}, you)", 20, TeamColor(gm.Net.PreferredTeam));
-            y += 32f;
-        }
+            names.Add((HideAndSeek ? $"{gm.Net.PlayerName}  (you)" : $"{gm.Net.PlayerName}  ({NetSession.TeamName(gm.Net.PreferredTeam)}, you)",
+                       HideAndSeek ? Color.white : TeamColor(gm.Net.PreferredTeam), null));
         foreach (var peer in gm.Net.Peers)
-        {
-            Label(new Rect(x + 60f, y, column - 20f, 30f), $"{peer.Name}  ({NetSession.TeamName(peer.Team)})", 20, TeamColor(peer.Team));
-            y += 32f;
-        }
+            names.Add((HideAndSeek ? peer.Name : $"{peer.Name}  ({NetSession.TeamName(peer.Team)})", HideAndSeek ? Color.white : TeamColor(peer.Team), null));
+        y = DrawNames(x + 60f, y, column - 20f, 32f, 12, names);
         if (gm.Net.Peers.Count == 0)
         {
             Label(new Rect(x + 60f, y, column - 20f, 30f), "Waiting for someone to join...  (bots fill the empty places)", 18, Dim);
             y += 32f;
         }
-        float leftEnd = TeamRow(x, y + 14f, allowSpectate: true, column);
+        float leftEnd = ModeRow(x, TeamRow(x, y + 14f, allowSpectate: true, column), column);
 
         float rightEnd = MapRow(right, top + 160f, column);
         rightEnd = PlayersRow(right, rightEnd, column);
@@ -742,11 +761,7 @@ public partial class GameUI : MonoBehaviour
             settings += $"  ·  Tokens ×{TokenRate(hostLevel)}";
         Label(new Rect(x, y + 75f, w, 28f), settings, 18, Dim, TextAnchor.MiddleCenter);
         y += 125f;
-        foreach (var line in net.LobbyPlayers)
-        {
-            Label(new Rect(x + 60f, y, w - 120f, 30f), line, 20, Color.white);
-            y += 32f;
-        }
+        y = DrawNames(x + 60f, y, w - 120f, 32f, 10, net.LobbyPlayers.ConvertAll(line => (line, Color.white, (Color?)null)));
         y += 20f;
         if (net.Connected)
             Label(new Rect(x, y, w, 30f), "Waiting for the host to start the match...", 22, Color.white, TextAnchor.MiddleCenter);
@@ -754,10 +769,13 @@ public partial class GameUI : MonoBehaviour
         if (Button(new Rect(x + w / 2f - 150f, (RefHeight + h) / 2f - 80f, 300f, 56f), "LEAVE")) net.Stop();
     }
 
-    GUIStyle InputStyle()
+    // `whole`: what has to fit into the box (a long number in a narrow one gets smaller letters).
+    GUIStyle InputStyle(string whole = null, float width = 0f)
     {
         var style = new GUIStyle(GUI.skin.textField) { fontSize = 22, alignment = TextAnchor.MiddleLeft };
         style.padding.left = 10;
+        if (whole != null && style.CalcSize(new GUIContent(whole)).x > width) style.padding.left = style.padding.right = 4;
+        while (whole != null && style.fontSize > 11 && style.CalcSize(new GUIContent(whole)).x > width) style.fontSize--;
         return style;
     }
 
@@ -782,6 +800,13 @@ public partial class GameUI : MonoBehaviour
         "account-name" => "Nickname",
         "account-password" => "Password",
         "account-repeat" => "Password again",
+        "forgot-nick" => "Nickname",
+        "forgot-code" => "the code (8 digits)",
+        "forgot-new" => "New password",
+        "forgot-repeat" => "New password again",
+        "email-address" => "email address",
+        "email-code" => "code from the email",
+        "email-password" => "Your password",
         "friend-name" => "Friend's nickname",
         "lan-name" => "Your name",
         "join-address" => "IP address",
@@ -794,7 +819,16 @@ public partial class GameUI : MonoBehaviour
         "delete-password" => "Your password",
         "console" => "CONSOLE",
         "admin-nick" => "Player's nickname",
+        "trade-nick" => "Player's nickname",
+        "trade-give" => "Tokens",
+        "trade-get" => "Tokens",
         "admin-amount" => "Amount",
+        "promo-code" => "Promo code",
+        "promo-new" => "Promo code",
+        "promo-amount" => "Amount",
+        "promo-players" => "Players",
+        "admin-search" => "part of its name",
+        "promo-search" => "part of its name",
         "market-price" => "Price",
         _ when id.EndsWith("-t") => "Terrorists",
         _ when id.EndsWith("-swat") => "SWAT",
@@ -810,7 +844,7 @@ public partial class GameUI : MonoBehaviour
         if (!OnPhone)
         {
             GUI.SetNextControlName(id);
-            return secret ? GUI.PasswordField(rect, value, '*', maxLength, InputStyle()) : GUI.TextField(rect, value, maxLength, InputStyle());
+            return secret ? GUI.PasswordField(rect, value, '*', maxLength, InputStyle()) : GUI.TextField(rect, value, maxLength, InputStyle(numbers ? value : null, rect.width));
         }
 
         bool editing = keyboardField == id;
@@ -821,7 +855,8 @@ public partial class GameUI : MonoBehaviour
             Fill(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, rect.height + 6f), Gold);
         }
         string shown = secret ? new string('*', value.Length) : value;
-        GUI.Label(rect, editing ? shown + "|" : shown, InputStyle());
+        if (editing) shown += "|";
+        GUI.Label(rect, shown, InputStyle(numbers ? shown : null, rect.width));
         var e = Event.current;
         if (e.type == EventType.MouseDown && rect.Contains(e.mousePosition) && !editing)
         {
@@ -931,14 +966,18 @@ public partial class GameUI : MonoBehaviour
         if (!KeyboardOpen) return;
         var area = new Rect(0f, RefHeight - KeyboardHeight, width, KeyboardHeight);
         Fill(area, new Color(0.07f, 0.07f, 0.08f, 0.97f));
-        string shown = keyboardSecret ? new string('*', keyboardText.Length) : keyboardText;
-        Label(new Rect(30f, area.y + 8f, width - 60f, 44f), $"{FieldName(keyboardField)}:   {shown}|", 26, Gold);
+        // What is typed, and the letters on the keys, are shown as they are: only the field's name and the long keys are texts to
+        // translate (the "h" key was the Ukrainian short word for hours).
+        string shown = (keyboardSecret ? new string('*', keyboardText.Length) : keyboardText) + "|", name = Loc.T(FieldName(keyboardField));
+        if (name.Length > 0) shown = $"{name}:   {shown}";
+        Text(new Rect(30f, area.y + 8f, width - 60f, 44f), shown, FitSize(shown, 26, width - 60f), Gold, TextAnchor.MiddleLeft);
         foreach (var (rect, key) in KeyboardKeys())
         {
             bool special = key.Length > 1;
             bool lit = key == "DONE" || (key == "SHIFT" && keyboardShift);
             Fill(rect, lit ? new Color(0.85f, 0.55f, 0.15f, 0.95f) : special ? new Color(0.27f, 0.27f, 0.3f, 0.95f) : new Color(0.19f, 0.19f, 0.21f, 0.95f));
-            Label(rect, key == "SPACE" ? "space" : key, special ? 20 : 28, Color.white, TextAnchor.MiddleCenter);
+            if (special) Label(rect, key, 20, Color.white, TextAnchor.MiddleCenter);
+            else Text(rect, key, 28, Color.white, TextAnchor.MiddleCenter);
         }
     }
 
@@ -1051,6 +1090,7 @@ public partial class GameUI : MonoBehaviour
                 previewSkin = null;
                 stickerSlot = -1;
             }
+            if (FreeSkins.Ready(weapons[i])) Round(new Rect(x + 218f, top + i * 48f + 16f, 10f, 10f), MoneyGreen, 5f);
         }
         if (weapons.Length == 0)
         {
@@ -1075,11 +1115,24 @@ public partial class GameUI : MonoBehaviour
             if (row.Contains(Event.current.mousePosition)) hovered = skin;
             bool isEquipped = skin == equipped;
             bool locked = !WeaponSkins.CanUse(skin);
+            bool forKills = locked && !FreeSkins.Unlocked(skin), ready = forKills && FreeSkins.Ready(inventoryWeapon);   // a free one, still to be earned
+            if (ready) locked = false;   // a click unlocks it and puts it on
             bool gone = locked && skin.TokenPrice > 0 && skin.Retired;   // not sold any more, not (known to be) theirs
             bool forTokens = locked && skin.TokenPrice > 0 && !gone;      // sold for Tokens, not bought yet
             bool fromCase = locked && skin.FromCase != null;               // only out of a case (the Ice M4A1)
             // Up for sale on the market: still the account's, back in use once the sale is cancelled.
             bool onMarket = locked && Accounts.IsOnline && Online.IsSelling(skin.WeaponId, skin.Id);
+            // One of the shop's that is theirs already: the + at the right of its row buys one more (servers from 1.22.10).
+            bool oneMore = !locked && skin.TokenPrice > 0 && !skin.Retired && skin.FromCase == null && !skin.AdventReward
+                           && Accounts.IsOnline && Online.KnowsCopies && Online.Owns(skin.WeaponId, skin.Id);
+            var plus = new Rect(row.xMax - 40f, row.y, 40f, row.height);
+            if (oneMore && Event.current.type == EventType.MouseDown && plus.Contains(Event.current.mousePosition))
+            {
+                Event.current.Use();
+                buying = skin;
+                buyProblem = null;
+                return;
+            }
             if (locked && Event.current.type == EventType.MouseDown && row.Contains(Event.current.mousePosition))
             {
                 Event.current.Use();
@@ -1098,11 +1151,13 @@ public partial class GameUI : MonoBehaviour
                     buyProblem = null;
                 }
                 else if (forTokens) OpenAccount("Log in online to buy skins with Tokens", online: true);
+                else if (forKills) ShowToast(FreeSkinHelp(inventoryWeapon));
                 else OpenAccount($"Log in or sign up to use the {skin.Name} skin");
                 return;
             }
             // Logged in online but the account's skins not known yet: no "No longer sold" on what may be theirs.
             string under = isEquipped ? "EQUIPPED" : onMarket ? "On the market" : locked && skin.AdventReward ? "Advent reward"
+                         : ready ? "UNLOCK" : forKills ? $"{FreeSkins.Kills(inventoryWeapon)}/{FreeSkins.Needed(inventoryWeapon)} kills"
                          : fromCase ? CaseNames.Of(skin.FromCase)
                          : forTokens ? $"{Online.PriceOf(skin.WeaponId, skin.Id, skin.TokenPrice)} Tokens"
                          : gone && !(Accounts.IsOnline && Online.Tokens < 0) ? "No longer sold" : null;
@@ -1111,6 +1166,7 @@ public partial class GameUI : MonoBehaviour
             if (skin.Exclusive)
                 TaggedName(new Rect(row.x + 70f, row.y, row.width - 140f, row.height), "", skin, under, textSize,   // centred like the other rows
                            !locked ? Color.white : new Color(1f, 1f, 1f, 0.4f));
+            if (pressed && ready) FreeSkins.Unlock(skin);
             if (pressed && WeaponSkins.Equip(inventoryWeapon, skin))
             {
                 previewSkin = null;
@@ -1118,6 +1174,15 @@ public partial class GameUI : MonoBehaviour
             }
             float middle = row.y + rowHeight / 2f;
             if (locked) DrawLock(row.xMax - 32f, middle - 10f, forTokens ? Pumpkin : gone ? GoneLockColor : LockColor);
+            if (oneMore)
+            {
+                float side = Mathf.Min(28f, rowHeight - 4f);
+                var box = new Rect(plus.center.x - side / 2f, middle - side / 2f, side, side);
+                Round(box, Color.Lerp(new Color(0f, 0f, 0f, 0.5f), new Color(Pumpkin.r, Pumpkin.g, Pumpkin.b, 0.75f), Hover(plus)), 7f);
+                Fill(new Rect(box.center.x - side * 0.26f, middle - 1.5f, side * 0.52f, 3f), Color.white);
+                Fill(new Rect(box.center.x - 1.5f, middle - side * 0.26f, 3f, side * 0.52f), Color.white);
+            }
+            if (!locked) DrawCopies(row, skin.WeaponId + "/" + skin.Id, oneMore ? 44f : 10f);
             DrawSwatch(new Rect(row.x + 10f, middle - 13f, 26f, 26f), WeaponSkins.Swatch(skin, SkinPart.Main));
             DrawSwatch(new Rect(row.x + 40f, middle - 13f, 26f, 26f), WeaponSkins.Swatch(skin, SkinPart.Grip));
             rowY += step;
@@ -1133,12 +1198,31 @@ public partial class GameUI : MonoBehaviour
         bool stickers = WeaponStickers.Allowed(inventoryWeapon);   // not on knives
         if (stickers) DrawStickerRow(previewRect);
         else Label(new Rect(previewRect.x, previewRect.yMax + 52f, previewRect.width, 30f), "No stickers on knives.", 18, Dim, TextAnchor.MiddleCenter);
+        float notes = previewRect.yMax + (stickers ? 168f : 92f);
+        if (skins.Exists(skin => !FreeSkins.Unlocked(skin)))
+            FitLabel(new Rect(previewRect.x, notes, previewRect.width, 28f), FreeSkinHelp(inventoryWeapon), 18,
+                     FreeSkins.Ready(inventoryWeapon) ? MoneyGreen : Gold, TextAnchor.MiddleCenter);
         // Smaller when its longest line would not fit the column (in English too).
         string addYourOwn = Loc.T("Add your own: make a folder in Assets/Resources/Skins/<weapon>/<skin name>/\nwith main.png, grip.png, detail.png (and model.fbx or skin.json if you like)");
-        Text(new Rect(previewRect.x, previewRect.yMax + (stickers ? 172f : 100f), previewRect.width, 60f), addYourOwn,
+        Text(new Rect(previewRect.x, notes + 34f, previewRect.width, 60f), addYourOwn,
              FitSize(addYourOwn, 15, previewRect.width - 8f), Dim, TextAnchor.UpperCenter);
 
         if (Button(new Rect(x + w / 2f - 150f, y + h - 80f, 300f, 56f), "BACK")) CloseInventory();
+    }
+
+    // How a weapon's free skins are unlocked (FreeSkins).
+    static string FreeSkinHelp(WeaponData weapon) =>
+        FreeSkins.Ready(weapon) ? "A free skin is ready: click the one you want"
+        : FreeSkins.Needed(weapon) == 1 ? "Free skins: 1 kill with the knife unlocks one, you pick it"
+        : $"Free skins: {FreeSkins.Needed(weapon)} kills with the {weapon.Name} unlock one, you pick it";
+
+    /// <summary>In a match, for a few seconds: there were enough kills for another of a weapon's free skins.</summary>
+    void DrawFreeSkinNote()
+    {
+        if (Time.unscaledTime - FreeSkins.LastReadyAt > 5f || gm.State == MatchState.MatchOver) return;
+        var box = new Rect(width / 2f - 330f, 98f, 660f, 44f);
+        Round(box, new Color(0.06f, 0.06f, 0.08f, 0.85f), 12f);
+        FitLabel(new Rect(box.x + 16f, box.y, box.width - 32f, box.height), $"{FreeSkins.LastReady.Name}: a free skin is ready in the INVENTORY", 22, MoneyGreen, TextAnchor.MiddleCenter);
     }
 
     void CloseInventory()
@@ -1153,6 +1237,16 @@ public partial class GameUI : MonoBehaviour
         previewSkin = null;
         stickerSlot = -1;
         preview.Hide();
+    }
+
+    /// <summary>"x3" at the right of an item's row: the account has three of it (servers from 1.22.10). Nothing for one.</summary>
+    void DrawCopies(Rect row, string item, float inset = 10f)
+    {
+        int count = Accounts.IsOnline ? Online.CopiesOf(item) : 0;
+        if (count < 2) return;
+        var badge = new Rect(row.xMax - inset - 38f, row.center.y - 11f, 38f, 22f);
+        Round(badge, new Color(0f, 0f, 0f, 0.62f), 11f);
+        Text(badge, "x" + count, count < 100 ? 16 : 13, Gold, TextAnchor.MiddleCenter);
     }
 
     /// <summary>Small square showing a skin part; an empty dark square means the part keeps its normal look.</summary>
@@ -1199,7 +1293,7 @@ public partial class GameUI : MonoBehaviour
     {
         if (Edition.Demo)   // no accounts in the demo: what they unlock (Extreme bots) is the whole game's
         {
-            DemoToast("Not in the demo: get the full game");
+            ShowToast("Not in the demo: get the full game");
             return;
         }
         if (inventoryOpen) CloseInventory();
@@ -1208,7 +1302,8 @@ public partial class GameUI : MonoBehaviour
         accountMessage = message;
         accountPassword = accountRepeat = "";
         accountFocus = true;
-        accountOnline = online ?? Online.ApiUrl != null;
+        accountOnline = online ?? OnlineExpected;
+        accountTabAuto = online == null;
     }
 
     /// <summary>Top left of the main menu: who is playing, and the way to log in or out.</summary>
@@ -1250,6 +1345,8 @@ public partial class GameUI : MonoBehaviour
     void DrawAccount()
     {
         if (accountName == null) accountName = Accounts.LastName;
+        if (accountPassword.Length > 0) accountTabAuto = false;   // typed for the tab they see
+        if (accountTabAuto) accountOnline = OnlineExpected;
         bool enter = Event.current.type == EventType.KeyDown &&
                      (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
         if (enter) Event.current.Use();
@@ -1268,11 +1365,13 @@ public partial class GameUI : MonoBehaviour
         if (Button(new Rect(fx, cy, fw / 2f - 5f, 44f), "ONLINE ACCOUNT", accountOnline, true, 19))
         {
             accountOnline = true;
+            accountTabAuto = false;
             accountMessage = null;
         }
         if (Button(new Rect(fx + fw / 2f + 5f, cy, fw / 2f - 5f, 44f), "THIS COMPUTER ONLY", !accountOnline, true, 19))
         {
             accountOnline = false;
+            accountTabAuto = false;
             accountMessage = null;
         }
         if (accountOnline) OnlineStatusLine(new Rect(x, cy + 50f, w, 28f));
@@ -1315,7 +1414,7 @@ public partial class GameUI : MonoBehaviour
         if (!string.IsNullOrEmpty(accountMessage))
             Label(new Rect(x + 20f, cy, w - 40f, 30f), accountMessage, 19, Danger, TextAnchor.MiddleCenter);
         cy += 42f;
-        bool waiting = accountOnline && Online.Busy;
+        bool waiting = accountOnline && (Online.Busy || Online.ApiUrl == null && OnlineExpected);
         string action = waiting ? "CONNECTING..." : accountSignUp ? "CREATE ACCOUNT" : "LOG IN";
         if ((Button(new Rect(fx, cy, fw, 64f), action, true, !waiting, 28) || submit) && !waiting)
         {
@@ -1384,17 +1483,17 @@ public partial class GameUI : MonoBehaviour
         "You are heard whenever you speak, no key needed (use headphones, or the others hear themselves).",
     };
 
-    // Two columns: display and graphics on the left, voice and controls on the right.
+    // Two columns: display and graphics on the left, sound and controls on the right.
     void DrawSettings()
     {
         Fill(new Rect(0f, 0f, width, RefHeight), new Color(0f, 0f, 0f, 0.45f));
-        const float top = 90f, height = 820f;
+        const float top = 50f, height = 925f;
         float w = Mathf.Min(1480f, width - 40f), x = (width - w) / 2f;
         float column = (w - 120f) / 2f, right = x + column + 40f;
         Panel(new Rect(x, top, w, height));
         Label(new Rect(x, top + 20f, w, 60f), "SETTINGS", 50, Gold, TextAnchor.MiddleCenter);
         Label(new Rect(x + 40f, top + 105f, column, 30f), "DISPLAY & GRAPHICS", 18, Gold);
-        Label(new Rect(right + 40f, top + 105f, column, 30f), "VOICE & CONTROLS", 18, Gold);
+        Label(new Rect(right + 40f, top + 105f, column, 30f), "SOUND & CONTROLS", 18, Gold);
 
         float y = top + 145f;
         if (!TouchControls.TouchScreen && !GameInput.Touch)   // a phone is always full screen
@@ -1413,9 +1512,15 @@ public partial class GameUI : MonoBehaviour
                       Array.IndexOf(GameSettings.RenderScales, GameSettings.RenderScale), i => GameSettings.SetRenderScale(GameSettings.RenderScales[i]), column);
         float half = (column - 20f) / 2f;
         OptionRow(x, y, "Show FPS counter", new[] { "Off", "On" }, GameSettings.ShowFps ? 1 : 0, i => GameSettings.SetShowFps(i == 1), half);
-        OptionRow(x + half + 20f, y, "Start menu", new[] { "New", "Classic" }, GameSettings.ClassicMenu ? 1 : 0, i => GameSettings.SetClassicMenu(i == 1), half);
+        y = OptionRow(x + half + 20f, y, "Start menu", new[] { "New", "Classic" }, GameSettings.ClassicMenu ? 1 : 0, i => GameSettings.SetClassicMenu(i == 1), half);
+        if (Accounts.IsOnline && Online.IsAdmin)   // one row more, which nobody else sees
+        {
+            OptionRow(x, y, "Remove the player limit", new[] { "Off", "On" }, GameSettings.NoPlayerLimit ? 1 : 0, i => GameSettings.SetNoPlayerLimit(i == 1), half);
+            WrapLabel(new Rect(x + 60f + half, y + 4f, half, 88f),
+                      "Only admins see this. As many players in a team as you type, also in LAN games and in online rooms you make. The more, the slower the game.", 16, Dim);
+        }
 
-        y = top + 145f;
+        y = VolumeRow(right + 40f, top + 145f, column);
         y = OptionRow(right, y, Edition.Demo ? "Voice chat (LAN games)" : "Voice chat (LAN and online games)", new[] { "Off", "On" }, GameSettings.VoiceChat ? 1 : 0,
                       i => GameSettings.SetVoiceChat(i == 1), column);
         y = OptionRow(right, y, "When the others hear you", new[] { "Hold V", "Open mic" }, (int)GameSettings.Voice,
@@ -1457,6 +1562,23 @@ public partial class GameUI : MonoBehaviour
             bx += bw + 20f;
         }
         if (Button(new Rect(bx, by, bw, 56f), "BACK")) settingsOpen = false;
+    }
+
+    float volumeSampleAt;   // when the volume has not been moved for a moment: a shot to hear it by
+
+    /// <summary>How loud the game is, and what that covers beside it.</summary>
+    float VolumeRow(float x, float y, float w)
+    {
+        float half = (w - 30f) / 2f, volume = GameSettings.Volume;
+        float changed = StepSlider(x, y, half, $"Game volume   {Mathf.RoundToInt(volume * 100f)}%", volume, 0f, 1f, 0.05f);
+        if (Mathf.RoundToInt(changed * 100f) != Mathf.RoundToInt(volume * 100f))
+        {
+            GameSettings.SetVolume(changed);
+            volumeSampleAt = Time.unscaledTime + 0.12f;
+        }
+        WrapLabel(new Rect(x + half + 30f, y + 6f, half, 80f),
+                  "Shots, steps and all other sounds of the game. Voices are not changed: each has its own volume in the pause menu.", 16, Dim);
+        return y + 95f;
     }
 
     /// <summary>Settings > LANGUAGES: the website's six; a click switches at once (and is saved).</summary>
@@ -1647,7 +1769,8 @@ public partial class GameUI : MonoBehaviour
     {
         Fill(new Rect(0f, 0f, width, RefHeight), new Color(0f, 0f, 0f, 0.4f));
         bool terroristsWon = gm.TerroristWins > gm.SwatWins;
-        Label(new Rect(0f, 50f, width, 80f), terroristsWon ? "TERRORISTS WIN THE MATCH" : "SWAT WIN THE MATCH", 60,
+        Label(new Rect(0f, 50f, width, 80f), HideAndSeek ? (terroristsWon ? "THE HIDERS WIN THE MATCH" : "THE SEEKERS WIN THE MATCH")
+                                             : terroristsWon ? "TERRORISTS WIN THE MATCH" : "SWAT WIN THE MATCH", 60,
               terroristsWon ? TerroristColor : SwatColor, TextAnchor.MiddleCenter);
         Label(new Rect(0f, 120f, width, 40f), $"{gm.TerroristWins} : {gm.SwatWins}", 36, Color.white, TextAnchor.MiddleCenter);
         DrawScoreboard(180f);
@@ -1668,12 +1791,16 @@ public partial class GameUI : MonoBehaviour
     {
         var me = gm.Player.Self;
         bool canBuy = gm.CanBuy(me), canSell = gm.CanSell(me);
-        float w = 940f, h = 690f, x = (width - w) / 2f, y = (RefHeight - h) / 2f;
+        bool grenades = gm.GrenadesInShop;
+        float w = 940f, h = grenades ? 806f : 690f, x = (width - w) / 2f, y = (RefHeight - h) / 2f;
         Fill(new Rect(x, y, w, h), new Color(0f, 0f, 0f, 0.85f));
         Label(new Rect(x + 30f, y + 15f, 400f, 50f), "BUY MENU", 36, Gold);
         Label(new Rect(x + w - 330f, y + 15f, 300f, 50f), $"$ {me.Money}", 36, MoneyGreen, TextAnchor.MiddleRight);
         string buyTime = gm.ShopsAnywhere(me) ? "Shop anywhere (cheats)" : canBuy ? $"{Mathf.Max(0f, gm.BuyTimeLeft):0}s of buy time left" : "Buy time is over";
-        Label(new Rect(x + 30f, y + 62f, w - 60f, 28f), $"{buyTime}  ·  {Mathf.Max(0f, gm.SellTimeLeft):0}s to sell  ·  {(GameInput.Touch ? "CLOSE" : "B / Esc")} to close  ·  weapons carry over if you survive", 18, Dim);
+        if (gm.Mode == GameMode.Deathmatch)
+            Label(new Rect(x + 30f, y + 62f, w - 60f, 28f), $"The shop is open everywhere  ·  {(GameInput.Touch ? "CLOSE" : "B / Esc")} to close  ·  you keep your guns when you die", 18, Dim);
+        else
+            Label(new Rect(x + 30f, y + 62f, w - 60f, 28f), $"{buyTime}  ·  {Mathf.Max(0f, gm.SellTimeLeft):0}s to sell  ·  {(GameInput.Touch ? "CLOSE" : "B / Esc")} to close  ·  weapons carry over if you survive", 18, Dim);
 
         string[] titles = { "PISTOLS", "SMG / SHOTGUN", "RIFLES & HEAVY", "EQUIPMENT" };
         WeaponData[][] columns =
@@ -1720,7 +1847,9 @@ public partial class GameUI : MonoBehaviour
             }
         }
 
-        // Selling your own guns back (never the knife).
+        if (grenades) DrawBuyGrenades(me, canBuy, x + 30f, y + h - 246f, w - 60f);
+
+        // Selling your own guns back (never the knife or grenades).
         float sy = y + h - 130f;
         Fill(new Rect(x + 30f, sy - 12f, w - 60f, 1f), new Color(1f, 1f, 1f, 0.15f));
         Label(new Rect(x + 30f, sy, 400f, 30f), "SELL YOUR WEAPONS", 20, Dim);
@@ -1737,47 +1866,150 @@ public partial class GameUI : MonoBehaviour
         }
     }
 
+    // The shop's row of grenades: up to four, one of a kind but two flashbangs.
+    void DrawBuyGrenades(Combatant me, bool canBuy, float x, float y, float w)
+    {
+        Fill(new Rect(x, y - 12f, w, 1f), new Color(1f, 1f, 1f, 0.15f));
+        Label(new Rect(x, y, 300f, 30f), "GRENADES", 20, Dim);
+        if (!gm.GrenadesOn)
+        {
+            string older = gm.IsClient ? null : gm.Net.OlderPlayer;
+            Label(new Rect(x, y + 34f, w, 64f), older != null ? $"Not in this round: {older} plays an older version of the game, which does not know grenades."
+                                                              : "Not in this round: someone plays an older version of the game, which does not know grenades.", 18, Dim);
+            return;
+        }
+        string help = GameInput.Touch ? "up to 4  ·  hold FIRE and let go to throw" : "up to 4  ·  key 4 takes one out  ·  hold and let go to throw: left click far, right click near";
+        Label(new Rect(x + 210f, y, w - 210f, 30f), help, 16, Dim, TextAnchor.MiddleRight);
+        const float Gap = 14f, Left = 50f;   // between two of them; the picture's part of one
+        var kinds = WeaponData.GrenadesShown;
+        float cell = (w - (kinds.Length - 1) * Gap) / kinds.Length, wide = cell - Left - 6f;
+        // Short names, all in one size ("GRENADES" is written above them).
+        string Named(WeaponData grenade) => Loc.T(grenade == WeaponData.Smoke ? "Smoke" : grenade == WeaponData.Flash ? "Flash" : grenade.Name);
+        int size = 18;
+        foreach (var grenade in kinds) size = Mathf.Min(size, FitSize(Named(grenade), 18, wide));
+        for (int i = 0; i < kinds.Length; i++)
+        {
+            var grenade = kinds[i];
+            int count = me.GrenadeCount(grenade.Grenade);
+            bool inPlay = gm.InPlay(grenade), all = count >= grenade.MagSize, room = me.HasRoomFor(grenade);
+            var rect = new Rect(x + i * (cell + Gap), y + 36f, cell, 64f);
+            bool can = canBuy && inPlay && room && me.Money >= grenade.Price;
+            // The plain one needs 1.22.12 from everyone (and from the host).
+            string price = !inPlay ? Edition.Named(Loc.T("needs 1.22.12")) : all ? Loc.T("OWNED") : !room ? Loc.T("4 at most") : "$" + grenade.Price + (count > 0 ? $"  ({count})" : "");
+            if (Button(rect, "", false, can)) gm.BuyWeapon(grenade);
+            var color = can ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+            Icons.Draw(new Rect(rect.x + 8f, rect.y + 14f, 36f, 36f), grenade.Id, color);
+            Text(new Rect(rect.x + Left, rect.y + 7f, wide, 26f), Named(grenade), size, color, TextAnchor.MiddleLeft);
+            Text(new Rect(rect.x + Left, rect.y + 32f, wide, 26f), price, FitSize(price, 18, wide), all ? Dim : can ? MoneyGreen : color, TextAnchor.MiddleLeft);
+        }
+    }
+
     void DrawScoreboard(float top)
     {
-        const float rowHeight = 34f;
-        float w = 900f, x = (width - w) / 2f, y = top;
-        var me = gm.Player != null ? gm.Player.Self : null;
-        Fill(new Rect(x, y, w, 2 * 70f + gm.Combatants.Count * rowHeight + 10f), new Color(0f, 0f, 0f, 0.8f));
-
+        int all = gm.Combatants.Count;
+        if (all <= 2 * GameManager.MaxPerTeam)
+        {
+            float w = 900f, x = (width - w) / 2f;
+            Fill(new Rect(x, top, w, 2 * 70f + all * 34f + 10f), new Color(0f, 0f, 0f, 0.8f));
+            top = DrawTeamScores(x, top, w, Team.Terrorists, 34f, all) + 20f;
+            DrawTeamScores(x, top, w, Team.Swat, 34f, all);
+            return;
+        }
+        // More of them (an admin's match): the teams side by side, in lower rows, and only the best of a team too big even so.
+        float half = Mathf.Min(900f, (width - 50f) / 2f), left = width / 2f - half - 5f, room = RefHeight - 200f - top;
+        int most = Mathf.Max(gm.Combatants.FindAll(c => c.Team == Team.Terrorists).Count, gm.Combatants.FindAll(c => c.Team == Team.Swat).Count);
+        float row = Mathf.Clamp((room - 60f) / most, 22f, 34f);
+        int fit = Mathf.FloorToInt((room - 60f) / row);
         foreach (var team in new[] { Team.Terrorists, Team.Swat })
         {
-            var members = gm.Combatants.FindAll(c => c.Team == team);
-            members.Sort((a, b) => a.Kills != b.Kills ? b.Kills.CompareTo(a.Kills) : a.Deaths.CompareTo(b.Deaths));
-            int wins = team == Team.Terrorists ? gm.TerroristWins : gm.SwatWins;
-            Label(new Rect(x + 20f, y + 10f, 400f, 36f), $"{(team == Team.Terrorists ? "TERRORISTS" : "SWAT")}   {wins}", 28, TeamColor(team));
-            Label(new Rect(x + 540f, y + 14f, 80f, 30f), "Kills", 18, Dim, TextAnchor.MiddleCenter);
-            Label(new Rect(x + 640f, y + 14f, 80f, 30f), "Deaths", 18, Dim, TextAnchor.MiddleCenter);
-            Label(new Rect(x + 740f, y + 14f, 140f, 30f), "Money", 18, Dim, TextAnchor.MiddleCenter);
-            y += 50f;
-            foreach (var c in members)
-            {
-                if (c.IsPlayer) Fill(new Rect(x + 10f, y, w - 20f, rowHeight), new Color(1f, 1f, 1f, 0.1f));
-                Color color = c.IsAlive ? Color.white : new Color(1f, 1f, 1f, 0.4f);
-                Label(new Rect(x + 20f, y, 480f, rowHeight), c.DisplayName + (c.IsAlive ? "" : "   (dead)"), 22, color);
-                // People with an online account: how long they have played Low Strike.
-                int played = c.IsHuman && Accounts.IsOnline ? Online.PlayedSeconds(c.IsPlayer ? Accounts.Current : c.DisplayName) : -1;
-                if (played >= 0) Label(new Rect(x + 20f, y, 500f, rowHeight), PlayedText(played), 17, Dim, TextAnchor.MiddleRight);
-                Label(new Rect(x + 540f, y, 80f, rowHeight), c.Kills.ToString(), 22, color, TextAnchor.MiddleCenter);
-                Label(new Rect(x + 640f, y, 80f, rowHeight), c.Deaths.ToString(), 22, color, TextAnchor.MiddleCenter);
-                bool showMoney = me == null || me.Team == team;
-                if (showMoney) Label(new Rect(x + 740f, y, 140f, rowHeight), "$" + c.Money, 22, MoneyGreen, TextAnchor.MiddleCenter);
-                y += rowHeight;
-            }
-            y += 20f;
+            float x = team == Team.Terrorists ? left : left + half + 10f;
+            Fill(new Rect(x, top, half, 60f + Mathf.Min(most, fit) * row), new Color(0f, 0f, 0f, 0.8f));
+            DrawTeamScores(x, top, half, team, row, fit);
         }
+    }
+
+    // A team's part of the scoreboard, at most `fit` rows; where it ends.
+    float DrawTeamScores(float x, float y, float w, Team team, float rowHeight, int fit)
+    {
+        var me = gm.Player != null ? gm.Player.Self : null;
+        bool hide = HideAndSeek;   // everyone's own points are in their money
+        var members = gm.Combatants.FindAll(c => c.Team == team);
+        if (hide) members.Sort((a, b) => a.Money != b.Money ? b.Money.CompareTo(a.Money) : b.Kills.CompareTo(a.Kills));
+        else members.Sort((a, b) => a.Kills != b.Kills ? b.Kills.CompareTo(a.Kills) : a.Deaths.CompareTo(b.Deaths));
+        int wins = team == Team.Terrorists ? gm.TerroristWins : gm.SwatWins;
+        Label(new Rect(x + 20f, y + 10f, w - 420f, 36f), $"{Loc.T(SideTitle(team))}   {wins}", 28, TeamColor(team));
+        Label(new Rect(x + w - 380f, y + 14f, 120f, 30f), hide ? "Found" : "Kills", 18, Dim, TextAnchor.MiddleCenter);
+        Label(new Rect(x + w - 280f, y + 14f, 120f, 30f), hide ? "Was found" : "Deaths", 18, Dim, TextAnchor.MiddleCenter);
+        Label(new Rect(x + w - 160f, y + 14f, 140f, 30f), hide ? "Points" : "Money", 18, Dim, TextAnchor.MiddleCenter);
+        y += 50f;
+        int more = 0;
+        if (members.Count > fit)   // the last row says how many are left out; the player is always there
+        {
+            int mine = members.FindIndex(c => c.IsPlayer);
+            if (mine >= fit - 1) members[fit - 2] = members[mine];
+            more = members.Count - (fit - 1);
+            members.RemoveRange(fit - 1, more);
+        }
+        int size = Mathf.RoundToInt(rowHeight * 0.65f);
+        foreach (var c in members)
+        {
+            if (c.IsPlayer) Fill(new Rect(x + 10f, y, w - 20f, rowHeight), new Color(1f, 1f, 1f, 0.1f));
+            Color color = c.IsAlive ? Color.white : new Color(1f, 1f, 1f, 0.4f);
+            Label(new Rect(x + 20f, y, w - 420f, rowHeight), c.DisplayName + (c.IsAlive ? "" : hide ? "   (found)" : "   (dead)"), size, color);
+            // People with an online account: how long they have played Low Strike.
+            int played = c.IsHuman && Accounts.IsOnline && w > 800f ? Online.PlayedSeconds(c.IsPlayer ? Accounts.Current : c.DisplayName) : -1;
+            if (played >= 0) Label(new Rect(x + 20f, y, w - 400f, rowHeight), PlayedText(played), Mathf.Min(17, size), Dim, TextAnchor.MiddleRight);
+            Label(new Rect(x + w - 360f, y, 80f, rowHeight), c.Kills.ToString(), size, color, TextAnchor.MiddleCenter);
+            Label(new Rect(x + w - 260f, y, 80f, rowHeight), c.Deaths.ToString(), size, color, TextAnchor.MiddleCenter);
+            bool showMoney = hide || me == null || me.Team == team;
+            if (showMoney) Label(new Rect(x + w - 160f, y, 140f, rowHeight), (hide ? "" : "$") + c.Money, size, MoneyGreen, TextAnchor.MiddleCenter);
+            y += rowHeight;
+        }
+        if (more > 0) Label(new Rect(x + 20f, y, w - 40f, rowHeight), $"and {more} more", size, Dim);
+        return y;
+    }
+
+    /// <summary>A list of names in rows `row` high: more than `rows` of them stand in columns side by side, in lower rows.
+    /// `dot` is the colour of a small square before a name, or nothing. Where the list ends.</summary>
+    float DrawNames(float x, float y, float w, float row, int rows, List<(string Text, Color Color, Color? Dot)> names)
+    {
+        if (names.Count > rows)
+        {
+            float full = row * rows;
+            row = Mathf.Min(row, 30f);
+            rows = Mathf.FloorToInt(full / row);
+        }
+        int columns = Mathf.Max(1, (names.Count + rows - 1) / rows);
+        float each = w / columns;
+        for (int i = 0; i < names.Count; i++)
+        {
+            var place = new Rect(x + i / rows * each, y + i % rows * row, each - 12f, row);
+            if (names[i].Dot is Color dot)
+            {
+                Fill(new Rect(place.x, place.center.y - 5f, 10f, 10f), dot);
+                place.xMin += 20f;
+            }
+            string text = Loc.T(names[i].Text);
+            Text(place, text, FitSize(text, 20, place.width), names[i].Color, TextAnchor.MiddleLeft);
+        }
+        return y + Mathf.Min(names.Count, rows) * row;
     }
 
     // ----------------------------------------------------------------- HUD
 
     void DrawHud()
     {
+        if (gm.Player != null && gm.SeekerWaits(gm.Player.Self))
+        {
+            DrawSeekerWaits();
+            DrawTopBar();
+            DrawVoice();
+            return;
+        }
+        DrawBlindness();
         DrawRadar();
         DrawTopBar();
+        DrawStillToCome();
         DrawKillFeed();
         DrawVoice();
 
@@ -1791,8 +2023,10 @@ public partial class GameUI : MonoBehaviour
             DrawHitMarker();
             DrawVitals(player.Self);
             DrawAmmo(player.Self);
+            DrawGrenades(player.Self);
             DrawMoney(player.Self);
             DrawBombHints(player.Self);
+            DrawModeHints(player.Self);
             DrawDamageFlash();
         }
         else if (gm.Spectated != null)
@@ -1803,6 +2037,7 @@ public partial class GameUI : MonoBehaviour
             Label(new Rect(0f, RefHeight - 82f, width, 30f), GameInput.Touch ? "Tap < or > to switch player" : "Left / right click to switch player", 18, Dim, TextAnchor.MiddleCenter);
         }
 
+        DrawModeWait();
         if (gm.State == MatchState.Freeze)
         {
             Label(new Rect(0f, 300f, width, 60f), $"ROUND {gm.Round}   -   GET READY  {Mathf.CeilToInt(gm.StateEndsAt - Time.time)}", 40, Color.white, TextAnchor.MiddleCenter);
@@ -1810,9 +2045,18 @@ public partial class GameUI : MonoBehaviour
                 Label(new Rect(0f, 360f, width, 36f), $"Free ammo:  {gm.PlayerAmmoResupply}", 24, Gold, TextAnchor.MiddleCenter);
         }
         if (gm.State == MatchState.RoundEnd && gm.Banner != null)
-            Label(new Rect(0f, 280f, width, 80f), gm.Banner, 56, gm.LastWinner.HasValue ? TeamColor(gm.LastWinner.Value) : Color.white, TextAnchor.MiddleCenter);
+            DrawBanner(gm.Banner, gm.LastWinner.HasValue ? TeamColor(gm.LastWinner.Value) : Color.white);
         else if (gm.Message != null && Time.time < gm.MessageUntil)
             Label(new Rect(0f, 220f, width, 60f), gm.Message, 42, Danger, TextAnchor.MiddleCenter);
+    }
+
+    // Under the rest of the display: grey inside smoke, white after a flashbang.
+    void DrawBlindness()
+    {
+        float smoke = gm.Grenades.ViewInSmoke;   // at 1 nothing shows through: the map is not even drawn (Grenades.BeforeDrawing)
+        if (smoke > 0f) Fill(new Rect(0f, 0f, width, RefHeight), new Color(0.72f, 0.73f, 0.75f, Mathf.SmoothStep(0f, 1f, smoke)));
+        float blind = gm.Player != null && gm.Player.Self.IsAlive && !FreeCam.On ? gm.Grenades.Blind : 0f;
+        if (blind > 0f) Fill(new Rect(0f, 0f, width, RefHeight), new Color(1f, 1f, 1f, blind));
     }
 
     // Voice chat, under the radar. In a LAN match it always shows the microphone: "Hold V to talk", "You" with the
@@ -1965,14 +2209,16 @@ public partial class GameUI : MonoBehaviour
 
     void DrawTopBar()
     {
-        float w = 460f, x = (width - w) / 2f;
+        float w = 460f, x = (width - w) / 2f;   // on a phone two buttons stand right beside it
         Panel(new Rect(x, 10f, w, 76f));
-        Label(new Rect(x + 15f, 14f, 150f, 44f), $"T  {gm.TerroristWins}", 34, TerroristColor);
-        Label(new Rect(x + w - 165f, 14f, 150f, 44f), $"{gm.SwatWins}  SWAT", 34, SwatColor, TextAnchor.MiddleRight);
+        bool hide = HideAndSeek;
+        int size = hide ? 21 : gm.Mode == GameMode.Deathmatch ? 28 : 34;   // Deathmatch: up to three digits a side
+        Label(new Rect(x + 15f, 14f, 150f, 44f), hide ? $"HIDERS  {gm.TerroristWins}" : $"T  {gm.TerroristWins}", size, TerroristColor);
+        Label(new Rect(x + w - 165f, 14f, 150f, 44f), hide ? $"{gm.SwatWins}  SEEKERS" : $"{gm.SwatWins}  SWAT", size, SwatColor, TextAnchor.MiddleRight);
 
         float remaining = gm.State == MatchState.Live ? Mathf.Max(0f, gm.StateEndsAt - Time.time)
                         : gm.State == MatchState.Freeze ? GameManager.RoundTime : 0f;
-        Color timerColor = gm.State == MatchState.Live && remaining < 15f ? Danger : Color.white;
+        Color timerColor = gm.State == MatchState.Live && gm.Hiding ? Gold : gm.State == MatchState.Live && remaining < 15f ? Danger : Color.white;
         string clock = $"{(int)remaining / 60}:{(int)remaining % 60:00}";
         if (gm.Bomb.State == BombState.Planted && gm.State == MatchState.Live)
         {
@@ -1983,10 +2229,32 @@ public partial class GameUI : MonoBehaviour
         }
         Label(new Rect(x, 12f, w, 48f), clock, 38, timerColor, TextAnchor.MiddleCenter);
 
+        if (gm.Mode == GameMode.Deathmatch)
+        {
+            Label(new Rect(x, 54f, w, 26f), remaining <= 0f && gm.State == MatchState.Live ? "The next kill wins" : $"first to {gm.KillsToWin} kills", 16, Dim, TextAnchor.MiddleCenter);
+            return;
+        }
+        if (hide)
+        {
+            Label(new Rect(x + 15f, 54f, 150f, 26f), $"{gm.AliveCount(Team.Terrorists)} hidden", 18, Dim);
+            if (gm.Seekers.Count > 1) Label(new Rect(x + w - 165f, 54f, 150f, 26f), $"{gm.Seekers.Count} seek", 18, Dim, TextAnchor.MiddleRight);
+            else if (gm.Seeker != null) Text(new Rect(x + w - 165f, 54f, 150f, 26f), gm.Seeker.DisplayName, FitSize(gm.Seeker.DisplayName, 18, 150f), SwatColor, TextAnchor.MiddleRight);
+            Label(new Rect(x, 54f, w, 26f), gm.Hiding ? "TIME TO HIDE" : $"first to {gm.RoundsToWin} points", 16, gm.Hiding ? Gold : Dim, TextAnchor.MiddleCenter);
+            return;
+        }
         Label(new Rect(x + 15f, 54f, 200f, 26f), $"{gm.AliveCount(Team.Terrorists)} alive", 18, Dim);
         Label(new Rect(x + w - 215f, 54f, 200f, 26f), $"{gm.AliveCount(Team.Swat)} alive", 18, Dim, TextAnchor.MiddleRight);
         Label(new Rect(x, 54f, w, 26f), gm.Warmup ? "WARMUP" : $"Round {gm.Round}  ·  first to {gm.RoundsToWin}", 16,
               gm.Warmup ? Gold : Dim, TextAnchor.MiddleCenter);
+    }
+
+    // So many bots that they are not all made yet (an admin's match): how many are there.
+    void DrawStillToCome()
+    {
+        if (gm.StillToCome == 0) return;
+        int here = gm.Combatants.Count;
+        Panel(new Rect((width - 460f) / 2f, 90f, 460f, 30f));
+        Label(new Rect((width - 460f) / 2f, 90f, 460f, 30f), $"{here} of {here + (long)gm.StillToCome} players are there", 18, Gold, TextAnchor.MiddleCenter);
     }
 
     void DrawRadar()
@@ -1997,10 +2265,12 @@ public partial class GameUI : MonoBehaviour
         var me = gm.Player != null ? gm.Player.Self : null;
         var bomb = gm.Bomb;
         bool terroristView = me == null || me.Team == Team.Terrorists;
+        if (gm.Crowded) DrawCrowdOnRadar(area, me);
         foreach (var c in gm.Combatants)
         {
-            if (!c.IsAlive || (me != null && c.Team != me.Team)) continue;
+            if (!c.IsAlive || (me != null && c.Team != me.Team) || HidesFrom(me, c)) continue;
             bool carrier = terroristView && bomb.State == BombState.Carried && bomb.Carrier == c;
+            if (gm.Crowded && !c.IsPlayer && !carrier) continue;
             float size = c.IsPlayer || carrier ? 10f : 8f;
             Fill(RadarDot(area, c.transform.position, size), carrier ? Danger : c.IsPlayer ? Color.white : TeamColor(c.Team));
         }
@@ -2014,6 +2284,40 @@ public partial class GameUI : MonoBehaviour
         }
     }
 
+    // The dots of a crowd (hundreds of them) go into a picture, made anew ten times a second: one by one they would take longer than
+    // everything else on the screen.
+    void DrawCrowdOnRadar(Rect area, Combatant me)
+    {
+        const int Side = 192, Dot = 6;
+        if (crowdDots == null)
+        {
+            crowdDots = new Texture2D(Side, Side, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            crowdPixels = new Color32[Side * Side];
+        }
+        if (Time.unscaledTime >= crowdDotsUntil)
+        {
+            crowdDotsUntil = Time.unscaledTime + 0.1f;
+            Array.Clear(crowdPixels, 0, crowdPixels.Length);
+            foreach (var c in gm.Combatants)
+            {
+                if (!c.IsAlive || c.IsPlayer || (me != null && c.Team != me.Team) || HidesFrom(me, c)) continue;
+                Vector2 p = gm.Map.ToRadar(c.transform.position);
+                int left = Mathf.RoundToInt(p.x * Side) - Dot / 2, low = Mathf.RoundToInt(p.y * Side) - Dot / 2;
+                Color32 color = TeamColor(c.Team);
+                for (int y = Mathf.Max(low, 0); y < Mathf.Min(low + Dot, Side); y++)
+                    for (int x = Mathf.Max(left, 0); x < Mathf.Min(left + Dot, Side); x++)
+                        crowdPixels[y * Side + x] = color;
+            }
+            crowdDots.SetPixels32(crowdPixels);
+            crowdDots.Apply(false);
+        }
+        GUI.DrawTexture(area, crowdDots);
+    }
+
+    Texture2D crowdDots;
+    Color32[] crowdPixels;
+    float crowdDotsUntil;
+
     Rect RadarDot(Rect area, Vector3 world, float size)
     {
         Vector2 p = gm.Map.ToRadar(world);
@@ -2026,7 +2330,7 @@ public partial class GameUI : MonoBehaviour
         float y = 20f;
         foreach (var k in gm.KillFeed)
         {
-            string weapon = $"  [{k.Weapon}{(k.Noscope ? " NOSCOPE" : "")}{(k.Headshot ? " + HEADSHOT" : "")}]  ";
+            string weapon = $"  [{Loc.T(k.Weapon)}{(k.Noscope ? " NOSCOPE" : "")}{(k.Wallbang ? " WALLBANG" : "")}{(k.Headshot ? " + HEADSHOT" : "")}]  ";
             float killerWidth = style.CalcSize(new GUIContent(k.Killer)).x;
             float weaponWidth = style.CalcSize(new GUIContent(weapon)).x;
             float victimWidth = style.CalcSize(new GUIContent(k.Victim)).x;
@@ -2047,12 +2351,14 @@ public partial class GameUI : MonoBehaviour
     {
         var cam = gm.MainCamera;
         var me = gm.Player != null ? gm.Player.Self : null;
+        // In a crowd only the names of those near: as many of them as in an ordinary match, more or less.
+        float far = gm.Crowded ? 70f * Mathf.Sqrt(4f * GameManager.MaxPerTeam / gm.Combatants.Count) : 70f;
         foreach (var c in gm.Combatants)
         {
-            if (!c.IsAlive || c.IsPlayer || (me != null && c.Team != me.Team)) continue;
+            if (!c.IsAlive || c.IsPlayer || (me != null && c.Team != me.Team) || HidesFrom(me, c)) continue;
             // Viewport coordinates, because the camera may draw to a smaller texture than the screen (RenderScaler).
-            Vector3 view = cam.WorldToViewportPoint(c.transform.position + Vector3.up * 2.1f);
-            if (view.z < 0.5f || view.z > 70f) continue;
+            Vector3 view = cam.WorldToViewportPoint(c.transform.position + Vector3.up * (Combatant.StandHeight * c.Size + 0.3f));
+            if (view.z < 0.5f || view.z > far) continue;
             var rect = new Rect(view.x * width - 100f, (1f - view.y) * RefHeight - 14f, 200f, 28f);
             Label(rect, c.DisplayName, 16, TeamColor(c.Team), TextAnchor.MiddleCenter);
         }
@@ -2186,6 +2492,12 @@ public partial class GameUI : MonoBehaviour
             Label(new Rect(x + 18f, y + 40f, 190f, 26f), weapon.AutoMode ? "AUTO  (right click)" : "SEMI  (right click)", 15, Gold);
         if (weapon.Data.IsMelee)
             Text(new Rect(x + 200f, y, w - 218f, 88f), "-", 40, Color.white, TextAnchor.MiddleRight);
+        else if (weapon.Data.IsGrenade)
+        {
+            if (!GameInput.Touch) Label(new Rect(x + 18f, y + 44f, 300f, 26f), "left click: far  ·  right click: near", 15, Gold);
+            Icons.Draw(new Rect(x + w - 66f, y + 20f, 48f, 48f), weapon.Data.Id, weapon.Mag > 0 ? Color.white : new Color(1f, 1f, 1f, 0.25f));
+            if (weapon.Mag > 1) Text(new Rect(x + w - 120f, y + 4f, 48f, 80f), weapon.Mag.ToString(), 34, Color.white, TextAnchor.MiddleRight);
+        }
         else
         {
             bool empty = weapon.Mag == 0;
@@ -2202,13 +2514,44 @@ public partial class GameUI : MonoBehaviour
         if (me.IsReloading)
         {
             Round(new Rect(x, y - 8f, w * me.ReloadProgress, 5f), Gold, 2.5f);
-            Label(new Rect(x, y - 42f, w, 30f), "RELOADING", 18, Gold, TextAnchor.MiddleCenter);
+            float room = w - (GameInput.Touch ? 0f : GrenadesWidth(me));
+            Label(new Rect(x, y - 42f, room, 30f), "RELOADING", 18, Gold, TextAnchor.MiddleCenter);
+        }
+    }
+
+    // The grenades carried: a picture for each kind (2: two flashbangs), the one in hand in gold. Above the gun's panel; on a
+    // phone, where the buttons are above it, to its left.
+    const float GrenadeCell = 46f;
+
+    static float GrenadesWidth(Combatant me)
+    {
+        int kinds = 0;
+        foreach (var grenade in WeaponData.GrenadesShown)
+            if (me.GrenadeCount(grenade.Grenade) > 0) kinds++;
+        return kinds > 0 ? kinds * GrenadeCell + 12f : 0f;
+    }
+
+    void DrawGrenades(Combatant me)
+    {
+        float w = GrenadesWidth(me);
+        if (w <= 0f) return;
+        var row = GameInput.Touch ? new Rect(width - 450f - w, RefHeight - 68f, w, 48f) : new Rect(width - 20f - w, RefHeight - 164f, w, 48f);
+        Round(row, new Color(0f, 0f, 0f, 0.5f), 12f);
+        float x = row.x + 6f;
+        foreach (var grenade in WeaponData.GrenadesShown)
+        {
+            int count = me.GrenadeCount(grenade.Grenade);
+            if (count == 0) continue;
+            bool held = me.HeldGrenade == grenade.Grenade;
+            Icons.Draw(new Rect(x + 6f, row.y + 7f, 34f, 34f), grenade.Id, held ? Gold : Color.white);
+            if (count > 1) Text(new Rect(x + 22f, row.y + 22f, 22f, 24f), count.ToString(), 18, held ? Gold : Color.white, TextAnchor.MiddleRight);
+            x += GrenadeCell;
         }
     }
 
     void DrawMoney(Combatant me)
     {
-        string money = $"$ {me.Money}";
+        string money = HideAndSeek ? Loc.T($"Points: {me.Money}") : $"$ {me.Money}";
         var pill = new Rect(20f, RefHeight - 160f, Style(30, TextAnchor.MiddleCenter).CalcSize(new GUIContent(money)).x + 40f, 44f);
         Round(pill, new Color(0f, 0f, 0f, 0.5f), 22f);
         Text(pill, money, 30, MoneyGreen, TextAnchor.MiddleCenter);
@@ -2220,6 +2563,20 @@ public partial class GameUI : MonoBehaviour
     }
 
     // ----------------------------------------------------------------- drawing helpers
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    Font webFont;
+#endif
+
+    // In a browser there are no fonts of the computer to borrow letters from, and the one inside Unity has no Ukrainian ones:
+    // they were not drawn at all. So the browser version writes everything with the whole of that font (Liberation Sans).
+    void UseWebFont()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if (webFont == null) webFont = Resources.Load<Font>("Fonts/LiberationSans");
+        if (webFont != null && GUI.skin.font != webFont) GUI.skin.font = webFont;
+#endif
+    }
 
     GUIStyle Style(int size, TextAnchor anchor, bool bold = true)
     {

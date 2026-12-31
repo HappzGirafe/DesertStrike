@@ -119,7 +119,7 @@ public class ViewModelInspect
         if (weapon.IsMelee) return Knife;
         if (weapon.Id == "rpg") return Launcher;
         if (weapon.ZoomFov > 0f) return Sniper;
-        return weapon.Slot == WeaponSlot.Secondary ? Pistol : Rifle;
+        return weapon.Slot == WeaponSlot.Secondary || weapon.IsGrenade ? Pistol : Rifle;
     }
 
     /// <summary>
@@ -143,6 +143,7 @@ public class ViewModelInspect
             if (count > 0) return sum / count;
         }
         if (weapon.IsMelee) return new Vector3(0f, -0.005f, -0.02f);
+        if (weapon.IsGrenade) return new Vector3(0f, -0.012f, -0.01f);
         if (weapon.Slot == WeaponSlot.Secondary) return new Vector3(0f, -0.045f, 0f);
         if (weapon.Id == "rpg") return new Vector3(0f, -0.09f, -0.03f);
         return new Vector3(0f, -0.07f, 0f);

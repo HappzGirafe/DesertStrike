@@ -7,15 +7,15 @@ using UnityEngine;
 /// The MARKET (1.22.8, online-server/market.py): players sell their items to each other for Tokens. BUY lists every
 /// item up for sale (the cheapest first for each item) by kind; SELL lists the account's items, at a price the player
 /// sets (the market keeps its tax, worked out as the server does); SELLING has the account's sales, which it can take
-/// back, and its last sales. A question (buy this? sell this?) is drawn instead of the screen, as the shop's is. Opened
+/// back, and its last sales; TRADE is for swapping items with another player (GameUI.Trade). A question (buy this? sell this?) is drawn instead of the screen, as the shop's is. Opened
 /// from the inventory's header, the start menu and an inventory row "On the market"; it needs the online log-in.
 /// </summary>
 public partial class GameUI
 {
-    enum MarketTab { Buy, Sell, Selling }
+    enum MarketTab { Buy, Sell, Selling, Trade }
     enum MarketAsk { None, Buy, Sell, Bought }
 
-    static readonly string[] MarketTabs = { "BUY", "SELL", "SELLING" };
+    readonly string[] marketTabs = { "BUY", "SELL", "SELLING", "TRADE" };
     static readonly string[] MarketKinds = { "ALL", "KNIVES", "GUNS", "GLOVES", "PEOPLE", "STICKERS" };
     const int MarketPageRows = 7;              // rows on a page of the BUY and SELL lists
     const int SalesPageRows = 6;               // and of the SELLING list (its title takes a row)
@@ -37,6 +37,7 @@ public partial class GameUI
     float nextMarketRefresh, nextMarketClick, nextMarketTurn;
     string marketAccount;                      // the account the screen is filled for (another one starts it again)
     string testMarketItem;                     // -ds-market <tab> <item>: the item picked once the market is known
+    string testMarketDo;                       // ... <price> or now: and sold at that price, or bought, at once
 
     readonly List<MarketListing> marketRows = new List<MarketListing>();   // BUY: the sales of the kind picked
     readonly List<MarketListing> mySales = new List<MarketListing>();      // SELLING: the account's own sales
@@ -50,7 +51,7 @@ public partial class GameUI
     {
         if (Edition.Demo)
         {
-            DemoToast("Not in the demo: get the full game");
+            ShowToast("Not in the demo: get the full game");
             return;
         }
         marketToMenu = !inventoryOpen;   // opened from the start menu: BACK goes back there
@@ -63,8 +64,12 @@ public partial class GameUI
         marketAsk = MarketAsk.None;
         askProblem = marketMessage = null;
         nextMarketRefresh = 0f;   // asks at once
+        ForgetTradeScreen();
         preview.Hide();
     }
+
+    // The start menu's MARKET button: with an offer to answer (its badge) it opens the offers.
+    void OpenMarketOrOffers() => OpenMarket(Online.TradeCount > 0 ? MarketTab.Trade : MarketTab.Buy);
 
     void CloseMarket()
     {
@@ -78,9 +83,11 @@ public partial class GameUI
     // The price box stops being typed in (another item, another tab, a question, the screen closed).
     void LetGoOfPrice()
     {
-        if (keyboardField == MarketPriceField) keyboardField = null;
-        if (GUI.GetNameOfFocusedControl() == MarketPriceField) GUIUtility.keyboardControl = 0;
+        if (IsMarketField(keyboardField)) keyboardField = null;
+        if (IsMarketField(GUI.GetNameOfFocusedControl())) GUIUtility.keyboardControl = 0;
     }
+
+    static bool IsMarketField(string id) => id == MarketPriceField || id == TradeNickField || id == TradeGiveField || id == TradeGetField;
 
     void SwitchMarketTab(MarketTab tab)
     {
@@ -88,28 +95,50 @@ public partial class GameUI
         marketPage = 0;
         marketMessage = null;
         LetGoOfPrice();
+        ForgetTradeScreen();
     }
 
     /// <summary>-ds-market buy|sell|selling [item] (tests): opens that tab (it fills once logged in online) and picks
-    /// the item ("ak47/Riptide") once the market is known. Not in the demo.</summary>
+    /// the item ("ak47/Riptide") once the market is known; "sell [item] [price]" and "buy [item] now" then do it, as the
+    /// buttons would. "trade [nickname] [what]": see ApplyTestTrade. Not in the demo.</summary>
     void OpenTestMarket(string[] args)
     {
         int i = Array.IndexOf(args, "-ds-market");
         if (i < 0 || Edition.Demo) return;
         string tab = i + 1 < args.Length ? args[i + 1].ToLowerInvariant() : "buy";
-        OpenMarket(tab == "sell" ? MarketTab.Sell : tab == "selling" ? MarketTab.Selling : MarketTab.Buy);
+        OpenMarket(tab == "sell" ? MarketTab.Sell : tab == "selling" ? MarketTab.Selling : tab == "trade" ? MarketTab.Trade : MarketTab.Buy);
         testMarketItem = i + 2 < args.Length && !args[i + 2].StartsWith("-") ? args[i + 2] : null;
+        testMarketDo = testMarketItem != null && i + 3 < args.Length && !args[i + 3].StartsWith("-") ? args[i + 3] : null;
     }
 
     void ApplyTestMarket()
     {
         string item = testMarketItem;
         testMarketItem = null;
+        if (marketTab == MarketTab.Trade)
+        {
+            ApplyTestTrade(item, testMarketDo);
+            return;
+        }
         int at = marketTab == MarketTab.Buy ? marketRows.FindIndex(s => s.item == item) : sellRows.IndexOf(item);
         if (at < 0) return;
         marketPage = at / MarketPageRows;
         if (marketTab == MarketTab.Buy) marketPick = marketRows[at].id;
         else PickToSell(item, Online.Market);
+        if (testMarketDo == null) return;
+        if (marketTab == MarketTab.Buy) AskMarket(MarketAsk.Buy, marketRows[at], item, marketRows[at].price);
+        else if (int.TryParse(testMarketDo, out int price)) AskMarket(MarketAsk.Sell, null, item, price);
+        ConfirmMarketAsk();
+    }
+
+    // Asks "Buy this?" or "Sell this?" (DrawMarketAsk).
+    void AskMarket(MarketAsk ask, MarketListing sale, string item, int price)
+    {
+        marketAsk = ask;
+        askListing = sale;
+        askItem = item;
+        askPrice = price;
+        askProblem = null;
     }
 
     // Asks for the market at once, then every half minute while the screen is open; another account starts it again.
@@ -125,6 +154,7 @@ public partial class GameUI
             marketAsk = MarketAsk.None;
             marketMessage = null;
             nextMarketRefresh = 0f;
+            ForgetTradeScreen();
         }
         if (account == null || Time.unscaledTime < nextMarketRefresh) return;
         bool asked = Online.RefreshMarket(problem =>
@@ -180,7 +210,8 @@ public partial class GameUI
         if (e.type == EventType.KeyDown && e.keyCode == KeyCode.Escape)
         {
             e.Use();
-            if (marketAsk == MarketAsk.None) CloseMarket();
+            if (marketAsk == MarketAsk.None && marketTab == MarketTab.Trade && tradeMaking) StopMakingTrade();
+            else if (marketAsk == MarketAsk.None) CloseMarket();
             else if (!Online.Busy) marketAsk = MarketAsk.None;   // not while the server is being asked
             return;
         }
@@ -199,7 +230,7 @@ public partial class GameUI
         if (!online)
         {
             preview.Hide();
-            WrapLabel(new Rect(x + 120f, y + 300f, w - 240f, 80f), "Log in online to buy and sell items with other players for Tokens.", 26, Color.white);
+            WrapLabel(new Rect(x + 120f, y + 300f, w - 240f, 80f), "Log in online to buy, sell and trade items with other players.", 26, Color.white);
             if (Button(new Rect(x + w / 2f - 160f, y + 420f, 320f, 62f), "LOG IN / SIGN UP", true, true, 22))
             {
                 OpenAccount("Log in online to use the market", online: true);
@@ -216,7 +247,8 @@ public partial class GameUI
                 nextMarketRefresh = 0f;
                 marketMessage = null;
             }
-            int tab = Segmented(new Rect(x + w / 2f - 300f, y + 84f, 600f, 50f), MarketTabs, (int)marketTab, size: 21);
+            marketTabs[(int)MarketTab.Trade] = Online.TradeCount > 0 ? $"{Loc.T("TRADE")} ({Online.TradeCount})" : "TRADE";
+            int tab = Segmented(new Rect(x + w / 2f - 360f, y + 84f, 720f, 50f), marketTabs, (int)marketTab, size: 21);
             if (tab >= 0 && tab != (int)marketTab) SwitchMarketTab((MarketTab)tab);
             if (market == null)
             {
@@ -229,17 +261,21 @@ public partial class GameUI
                 if (testMarketItem != null) ApplyTestMarket();
                 string hint = marketTab == MarketTab.Buy ? "Items other players sell, the cheapest first. Pick one to see it."
                             : marketTab == MarketTab.Sell ? $"Sell your items to other players: the market keeps {market.tax_percent}% of the price."
-                            : "Your items up for sale (cancel a sale to get the item back) and your last sales.";
+                            : marketTab == MarketTab.Selling ? "Your items up for sale (cancel a sale to get the item back) and your last sales."
+                            : TradeHint();
                 Label(new Rect(x, y + 140f, w, 30f), hint, 19, Dim, TextAnchor.MiddleCenter);
                 float top = y + 180f;
                 if (marketTab == MarketTab.Buy) DrawMarketBuy(x, top, w);
                 else if (marketTab == MarketTab.Sell) DrawMarketSell(x, top, w, market);
-                else DrawMarketSelling(x, top, w, market);
+                else if (marketTab == MarketTab.Selling) DrawMarketSelling(x, top, w, market);
+                else DrawMarketTrade(x, top, w);
             }
             if (marketMessage != null)
                 FitLabel(new Rect(x + 30f, y + h - 122f, w - 60f, 34f), marketMessage, 20, marketMessageBad ? Danger : MoneyGreen, TextAnchor.MiddleCenter);
         }
-        if (Button(new Rect(x + w / 2f - 150f, y + h - 80f, 300f, 56f), "BACK")) CloseMarket();
+        if (!Button(new Rect(x + w / 2f - 150f, y + h - 80f, 300f, 56f), "BACK")) return;
+        if (online && marketTab == MarketTab.Trade && tradeMaking) StopMakingTrade();
+        else CloseMarket();
     }
 
     // The kinds down the left, as the inventory lists its weapons; another kind starts its list again.
@@ -315,8 +351,9 @@ public partial class GameUI
         FitLabel(new Rect(x, y, w, 36f), ItemName(sale.item), 24, Color.white, TextAnchor.MiddleCenter);
         FitLabel(new Rect(x, y + 36f, w, 28f), sale.mine ? "Your sale" : $"Sold by {sale.seller}", 18, Dim, TextAnchor.MiddleCenter);
         Label(new Rect(x, y + 68f, w, 36f), $"{sale.price} Tokens", 28, Pumpkin, TextAnchor.MiddleCenter);
-        bool known = KnownItem(sale.item), had = Online.Owns(KindOf(sale.item), IdOf(sale.item)) || Online.IsSelling(sale.item);
-        bool enough = Online.Tokens >= sale.price;
+        bool known = KnownItem(sale.item), enough = Online.Tokens >= sale.price;
+        // One of each only, on a server before 1.22.10; since then another one can be bought.
+        bool had = !Online.KnowsCopies && (Online.Owns(KindOf(sale.item), IdOf(sale.item)) || Online.IsSelling(sale.item));
         var button = new Rect(x + 20f, y + 114f, w - 40f, 60f);
         if (sale.mine)
         {
@@ -325,16 +362,12 @@ public partial class GameUI
         else if (!known) Button(button, "NOT IN THIS VERSION", false, false, 22);   // an item of a newer game
         else if (had) Button(button, "YOU HAVE IT", false, false, 22);
         else if (!enough) Button(button, "NOT ENOUGH TOKENS", false, false, 22);
-        else if (Button(button, "BUY", true, !Online.Busy, 26))
-        {
-            marketAsk = MarketAsk.Buy;
-            askListing = sale;
-            askItem = sale.item;
-            askPrice = sale.price;
-            askProblem = null;
-        }
+        else if (Button(button, "BUY", true, !Online.Busy, 26)) AskMarket(MarketAsk.Buy, sale, sale.item, sale.price);
+        int copies = Online.CopiesOf(sale.item);
         if (!sale.mine && known && !had && !enough)
             Label(new Rect(x, button.yMax + 6f, w, 26f), $"You have {Mathf.Max(0, Online.Tokens)}", 18, Dim, TextAnchor.MiddleCenter);
+        else if (!had && copies > 0)
+            Label(new Rect(x, button.yMax + 6f, w, 26f), $"You have {copies} of these", 18, Dim, TextAnchor.MiddleCenter);
     }
 
     // SELL: the kinds, the account's items, and the one picked with its price (typed, or stepped with - and +) and what
@@ -358,7 +391,8 @@ public partial class GameUI
         {
             string item = sellRows[i];
             var row = new Rect(lx, top + (i - first) * 62f, lw, 56f);
-            DrawMarketRow(row, item, null, null, item == sellPick);
+            DrawMarketRow(row, item, null, null, item == sellPick, Online.CopiesOf(item) > 1 ? 58f : 0f);
+            DrawCopies(row, item);
             if (GUI.Button(row, GUIContent.none, GUIStyle.none) && item != sellPick) PickToSell(item, market);
         }
         MarketPager(new Rect(lx, top, lw, MarketPageRows * 62f), top + MarketPageRows * 62f + 8f, sellRows.Count, MarketPageRows);
@@ -401,11 +435,7 @@ public partial class GameUI
         if (Button(new Rect(dx + 20f, top + 420f, dw - 40f, 60f), "PUT UP FOR SALE", true, inRange && room && !Online.Busy, 24))
         {
             LetGoOfPrice();
-            marketAsk = MarketAsk.Sell;
-            askListing = null;
-            askItem = picked;
-            askPrice = sellPrice;
-            askProblem = null;
+            AskMarket(MarketAsk.Sell, null, picked, sellPrice);
         }
         string note = !inRange ? $"The price must be between {market.min_price} and {market.max_price} Tokens."
                     : !room ? $"You can sell at most {market.max_listings} items at once." : null;
@@ -491,8 +521,10 @@ public partial class GameUI
         string name = ItemName(askItem);
         FitLabel(new Rect(x + 30f, ty, w - 60f, 40f), name, 30, bought ? Gold : Color.white, TextAnchor.MiddleCenter);
         float by = y + h - 86f, bw = (w - 120f) / 2f;
+        int copies = Online.CopiesOf(askItem);
         if (bought)
         {
+            if (copies > 1) Label(new Rect(x, ty + 48f, w, 30f), $"You have {copies} of these", 21, Color.white, TextAnchor.MiddleCenter);
             var equip = EquipAction(askItem);
             if (equip != null && Button(new Rect(x + 40f, by, bw, 62f), "EQUIP", true, true, 24))
             {
@@ -508,13 +540,15 @@ public partial class GameUI
         {
             CenterWrap(new Rect(x + 60f, ty + 48f, w - 120f, 56f), $"Buy {name} from {askListing?.seller} for {askPrice} Tokens?", 22, Color.white);
             Label(new Rect(x, ty + 106f, w, 28f), $"You have {Mathf.Max(0, Online.Tokens)}", 19, Dim, TextAnchor.MiddleCenter);
+            if (copies > 0) Label(new Rect(x, ty + 134f, w, 28f), $"You have {copies} of these already. Buy one more?", 18, Dim, TextAnchor.MiddleCenter);
         }
         else
         {
             int tax = OnlineClient.MarketTax(askPrice, Online.Market?.tax_percent ?? 10);
             CenterWrap(new Rect(x + 60f, ty + 48f, w - 120f, 56f), $"Put {name} up for sale for {askPrice} Tokens?", 22, Color.white);
             Label(new Rect(x, ty + 106f, w, 28f), $"You get {askPrice - tax} Tokens when it is sold ({tax} Tokens of tax).", 19, MoneyGreen, TextAnchor.MiddleCenter);
-            Label(new Rect(x, ty + 134f, w, 28f), "It leaves your inventory until it is sold or you cancel the sale.", 18, Dim, TextAnchor.MiddleCenter);
+            FitLabel(new Rect(x + 30f, ty + 134f, w - 60f, 28f), copies > 1 ? $"One of your {copies} goes on the market until it is sold or you cancel the sale."
+                     : "It leaves your inventory until it is sold or you cancel the sale.", 18, Dim, TextAnchor.MiddleCenter);
         }
         if (askProblem != null) CenterWrap(new Rect(x + 50f, ty + 164f, w - 100f, 40f), askProblem, 19, Danger);
         bool busy = Online.Busy, can = !busy && (!buy || askListing != null && Online.Tokens >= askPrice);
@@ -548,7 +582,7 @@ public partial class GameUI
             int price = askPrice;
             Online.SellOnMarket(item, price, problem =>
             {
-                if (problem == null) TakeOffSoldSticker(item);
+                if (problem == null && Online.CopiesOf(item) == 0) TakeOffSoldSticker(item);   // (the last one of it)
                 if (marketAsk != MarketAsk.Sell) return;
                 if (problem != null)
                 {
@@ -556,7 +590,7 @@ public partial class GameUI
                     return;
                 }
                 marketAsk = MarketAsk.None;
-                sellPick = null;
+                if (Online.CopiesOf(item) == 0) sellPick = null;   // another one of it stays picked, at the same price
                 ShowMarketMessage($"{ItemName(item)} is on the market for {price} Tokens.", false);
                 SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.6f, 1f, false);
             });
@@ -594,6 +628,7 @@ public partial class GameUI
             };
         }
         if (kind == GloveSkins.ShopId) return KnownGlove(id) is GloveSkin gloves ? () => GloveSkins.Equip(gloves) : (Action)null;
+        if (kind == WrapKind) return KnownItem(item) ? () => EquipWrap(id) : (Action)null;
         if (SkinOfItem(item, out var weapon) is WeaponSkin skin) return () => WeaponSkins.Equip(weapon, skin);
         return null;
     }
@@ -622,7 +657,7 @@ public partial class GameUI
             FitLabel(new Rect(tx, row.y + 3f, tw, row.height * 0.56f), ItemName(item), 20, Color.white);
             FitLabel(new Rect(tx, row.y + row.height * 0.5f, tw, row.height * 0.46f), under, 16, Dim);
         }
-        else FitLabel(new Rect(tx, row.y, tw, row.height), ItemName(item), 20, Color.white);
+        else FitLines(new Rect(tx, row.y, tw, row.height), ItemName(item), 20, Color.white);   // a long name on two lines
         if (right != null) Text(new Rect(row.xMax - 142f, row.y, 130f, row.height), Loc.T(right), 20, Pumpkin, TextAnchor.MiddleRight);
     }
 
@@ -630,6 +665,7 @@ public partial class GameUI
     // question mark for an item this game does not know.
     void DrawItemIcon(Rect r, string item)
     {
+        if (KindOf(item) == WrapKind) item = WrapOn(WeaponData.Ak47, item);
         string kind = KindOf(item), id = IdOf(item);
         var color = RarityColor(PriceOfItem(item));
         if (kind == CharacterSkins.ShopId) DrawPersonIcon(r, color);
@@ -644,9 +680,10 @@ public partial class GameUI
     }
 
     // An item's big picture: the 3D preview for the skins, characters and gloves this game has, a sticker's picture,
-    // else its icon and that this version of the game does not have it.
+    // else its icon and that this version of the game does not have it. A wrap is shown on one weapon after the other.
     void DrawItemPreview(Rect r, string item)
     {
+        if (KindOf(item) == WrapKind) item = WrapOn(WeaponData.All[(int)(Time.unscaledTime / 1.5f) % WeaponData.All.Length], item);
         Round(r, new Color(0f, 0f, 0f, 0.3f), 14f);
         string kind = KindOf(item), id = IdOf(item);
         if (kind == CharacterSkins.ShopId && CharacterSkins.IsKnown(id))
@@ -672,7 +709,7 @@ public partial class GameUI
         if (kind == CharacterSkins.ShopId) return CharacterSkins.IsKnown(id);
         if (kind == GloveSkins.ShopId) return KnownGlove(id) != null;
         if (kind == StickerKind) return IsStickerLetter(id);
-        return SkinOfItem(item, out _) != null;
+        return SkinOfItem(kind == WrapKind ? WrapOn(WeaponData.Ak47, item) : item, out _) != null;
     }
 
     static bool IsStickerLetter(string id) => id != null && id.Length == 1 && id[0] >= 'A' && id[0] <= 'Z';

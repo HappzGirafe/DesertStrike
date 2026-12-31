@@ -28,6 +28,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_usp_muffler as usp_muffler  # noqa: E402
 import whiteout_marks as wm  # noqa: E402
 
 # Colours are as the game shows them (gamma space, 0-255); Blender gets them linear (see linear()).
@@ -252,6 +253,17 @@ def usp_marks(side):
     top.disc(1.72, 0.435, 0.02)
 
 
+def usp_muffler_marks(tube):
+    """One side of the muffler (1.22.10), unrolled: along world y, up from the middle of its side. Its ends are black."""
+    tube.chevrons(-6.25, 0.0, 0.16, 0.026, count=2)
+    tube.line(-5.90, 0.0, -5.60, 0.0, 0.02)
+    tube.text("WHITEOUT", -4.93, 0.0, 0.17)
+    tube.line(-4.24, 0.0, -3.94, 0.0, 0.02)
+    tube.barcode(-3.82, -3.46, -0.07, 0.07, seed=23)
+    tube.ticks(-6.30, -3.60, 0.30, 0.09, 0.035, 0.07, 0.012)
+    tube.line(-6.45, -0.30, -3.47, -0.30, 0.012)
+
+
 def awp_marks(side):
     for s in ("+X", "-X"):
         chassis = side("Cube.001", s)           # visible behind the front block: y -0.4..7.1, z 4.0..6.5
@@ -293,6 +305,7 @@ SPECS = {
         "white": ["Cube.002"],
         "black": ["Cube.001", "Cube.003", "Cube.004", "Cube.005", "Cube.006", "Cube.008"],
         "metal": [], "pearl": [],
+        "muffler": usp_muffler_marks,   # a pearl tube with black ends
     },
     "awp": {   # pearl chassis, forend and stock, pearl scope bells; black pads, magazine, scope, bipod; gunmetal action
         "picture": "Whiteout_AWP", "size": (2048, 2048), "bleed": 6, "marks": awp_marks, "bands": {},
@@ -346,6 +359,27 @@ def packed_picture(name, rgb, copy_dir=None):
     return image
 
 
+def add_muffler(spec, folder, bounds, copy_dir):
+    """The USP's muffler (USP_Muffler.blend): the tube in the gun's pearl with marks of its own, on a picture of its own.
+    """
+    parts, size = usp_muffler.add_to(folder), 1024
+    along, near, up, world = usp_muffler.picture_grid(size, size)
+    rgb = pearl(world, bounds)
+    pixel = 2 * math.pi * usp_muffler.RADIUS / size
+    cover = np.zeros(along.shape)
+    for reads, here in ((1, near), (-1, ~near)):
+        marks = wm.Side(reads)
+        spec["muffler"](marks)
+        cover = np.where(here, wm.ink(along, up, marks, pixel), cover)
+    rgb = rgb * (1.0 - cover[..., None]) + np.array(INK, dtype=np.float64) * cover[..., None]
+    image = packed_picture(spec["picture"] + "_Muffler", np.clip(np.round(rgb), 0, 255).astype(np.uint8)[::-1], copy_dir)
+    usp_muffler.own_picture(parts[usp_muffler.TUBE])
+    for name, look in ((usp_muffler.TUBE, material("Whiteout Muffler", None, PEARL_ROUGHNESS, 0.0, image)),
+                       (usp_muffler.CAP, bpy.data.materials["Whiteout Black"])):
+        parts[name].data.materials.clear()
+        parts[name].data.materials.append(look)
+
+
 def main():
     args = sys.argv[sys.argv.index("--") + 1:]
     key, out = args[0].lower(), os.path.abspath(args[1])
@@ -393,6 +427,8 @@ def main():
         obj.data.materials.append(materials[looks[name]])
         for poly in obj.data.polygons:
             poly.material_index = 0
+    if "muffler" in spec:
+        add_muffler(spec, os.path.dirname(source), bounds, copy_dir)
     bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
     bpy.context.scene["whiteout_skin"] = f"Made by Tools/make_whiteout_skins.py {key} from {os.path.basename(source)}"
     bpy.context.preferences.filepaths.save_version = 0   # making it again leaves no .blend1 behind

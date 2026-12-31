@@ -24,6 +24,7 @@ public static class FreeCam
     {
         if (gm == null || gm.State == MatchState.Menu) return "Freecam works in a match.";
         if (gm.Tutorial != null) return "No freecam in the tutorial.";
+        if (gm.Mode == GameMode.HideAndSeek) return "No freecam in hide and seek.";
         return null;
     }
 

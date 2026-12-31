@@ -9,7 +9,7 @@ public static class GameInput
     public static bool Touch => TouchControls.Active;
 
     /// <summary>Tests only (-ds-tutorial-test): pretend controls, read instead of the keyboard and mouse while set.</summary>
-    public class Pretend { public Vector2 Move, Look; public bool Jump, Crouch, Fire, Use, Buy; }
+    public class Pretend { public Vector2 Move, Look; public bool Jump, Crouch, Fire, AltFire, Grenade, Use, Buy, Scores; }
     public static Pretend Fake;
 
     /// <summary>-1..1 sideways (x) and forward (y). A phone's stick pushed a little walks slowly and silently.</summary>
@@ -23,8 +23,13 @@ public static class GameInput
     public static bool FireHeld => Fake != null ? Fake.Fire : Touch ? TouchControls.Held(TouchButton.Fire) : Input.GetMouseButton(0);
     public static bool FireDown => Fake != null ? Fake.Fire : Touch ? TouchControls.Down(TouchButton.Fire) : Input.GetMouseButtonDown(0);
 
-    /// <summary>Right click: scope (AWP) or semi/full-auto (TEC-DC9, M1911).</summary>
-    public static bool AltFireDown => Touch ? TouchControls.Down(TouchButton.Scope) : Input.GetMouseButtonDown(1);
+    /// <summary>Right click: scope (AWP) or semi/full-auto (TEC-DC9, M1911); with a grenade a near throw.</summary>
+    public static bool AltFireDown => Fake != null ? Fake.AltFire : Touch ? TouchControls.Down(TouchButton.Scope) : Input.GetMouseButtonDown(1);
+    public static bool AltFireHeld => Fake != null ? Fake.AltFire : Touch ? TouchControls.Held(TouchButton.Scope) : Input.GetMouseButton(1);
+
+    /// <summary>4: a grenade into the hands, pressed again the next kind (the phone's grenade button, there with a grenade to
+    /// take out).</summary>
+    public static bool GrenadeDown => Fake != null ? Fake.Grenade : Touch ? TouchControls.Down(TouchButton.Grenade) : Input.GetKeyDown(KeyCode.Alpha4);
 
     public static bool JumpDown => Fake != null ? Fake.Jump : Touch ? TouchControls.Down(TouchButton.Jump) : Input.GetKeyDown(KeyCode.Space);
     /// <summary>Jump held (flying up, Cheats).</summary>
@@ -73,7 +78,7 @@ public static class GameInput
     /// <summary>G: drops the gun in hand; with the knife in hand, the bomb.</summary>
     public static bool DropDown => Touch ? TouchControls.Down(TouchButton.Drop) : Input.GetKeyDown(KeyCode.G);
     public static bool BuyDown => Fake != null ? Fake.Buy : Touch ? TouchControls.Down(TouchButton.Buy) : Input.GetKeyDown(KeyCode.B);
-    public static bool ScoresHeld => Touch ? TouchControls.Held(TouchButton.Scores) : Input.GetKey(KeyCode.Tab);
+    public static bool ScoresHeld => Fake != null ? Fake.Scores : Touch ? TouchControls.Held(TouchButton.Scores) : Input.GetKey(KeyCode.Tab);
 
     /// <summary>Esc, a phone's pause button, or Android's back button (which Unity reports as Escape).</summary>
     public static bool PauseDown => Input.GetKeyDown(KeyCode.Escape) || (Touch && TouchControls.Down(TouchButton.Pause));

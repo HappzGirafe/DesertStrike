@@ -92,14 +92,20 @@ public class PartLook
 public class PartLooks
 {
     public List<PartLook> parts = new List<PartLook>();
+    public bool adds;   // a map's model that is not a whole map but stands in one (its props, a closed version's fences)
+
+    /// <summary>What Resources/&lt;path&gt;.json says (no parts when there is no such file).</summary>
+    public static PartLooks Read(string path)
+    {
+        var asset = Resources.Load<TextAsset>(path);
+        return asset != null ? JsonUtility.FromJson<PartLooks>(asset.text) : new PartLooks();
+    }
 
     /// <summary>The looks in Resources/&lt;path&gt;.json by part name (empty when there is no such file).</summary>
     public static Dictionary<string, PartLook> Load(string path)
     {
         var looks = new Dictionary<string, PartLook>();
-        var asset = Resources.Load<TextAsset>(path);
-        if (asset != null)
-            foreach (var look in JsonUtility.FromJson<PartLooks>(asset.text).parts) looks[look.name] = look;
+        foreach (var look in Read(path).parts) looks[look.name] = look;
         return looks;
     }
 }
@@ -186,30 +192,47 @@ public static class WeaponSkins
     public static WeaponSkin Equipped(WeaponData weapon)
     {
         if (runChoices.TryGetValue(weapon.Id, out var chosen) && Find(weapon, chosen) is WeaponSkin forRun) return forRun;
-        string id = Accounts.LoggedIn ? Accounts.EquippedSkin(weapon.Id) : PlayerPrefs.GetString(PrefsKey(weapon), "");
-        var skin = Find(weapon, id ?? "");
+        var skin = Find(weapon, Saved(weapon.Id) ?? "");
         return skin != null && CanUse(skin) ? skin : DefaultFor(weapon);
     }
 
-    /// <summary>False for a skin that needs an account while nobody is logged in, or one sold for Tokens, given by an
-    /// Advent door or won from a case that the online account has not got.</summary>
+    /// <summary>False for a skin that needs an account while nobody is logged in, a free one not unlocked with kills yet
+    /// (<see cref="FreeSkins"/>), or one sold for Tokens, given by an Advent door or won from a case that the online account
+    /// has not got.</summary>
     public static bool CanUse(WeaponSkin skin) =>
-        skin == null || ((!skin.Locked || Accounts.LoggedIn) &&
+        skin == null || ((!skin.Locked || Accounts.LoggedIn) && FreeSkins.Unlocked(skin) &&
                         (skin.TokenPrice <= 0 && !skin.AdventReward && skin.FromCase == null || Bought != null && Bought(skin)));
 
     /// <summary>Whether the online account has bought a skin sold for Tokens (set by OnlineClient).</summary>
     public static Func<WeaponSkin, bool> Bought;
 
-    /// <summary>The guest's equipped skins (weapon id -> skin id), which a new account starts with.</summary>
+    /// <summary>The guest's equipped skins (weapon id -> skin id) and what their kills unlocked (<see cref="FreeSkins"/>), which
+    /// a new account starts with.</summary>
     public static Dictionary<string, string> GuestChoices()
     {
         var choices = new Dictionary<string, string>();
         foreach (var weapon in WeaponData.All)
-        {
-            string id = PlayerPrefs.GetString(PrefsKey(weapon), "");
-            if (id.Length > 0) choices[weapon.Id] = id;
-        }
+            foreach (string key in new[] { weapon.Id, FreeSkins.KeyOf(weapon) })
+            {
+                string id = PlayerPrefs.GetString(PrefsStart + key, "");
+                if (id.Length > 0) choices[key] = id;
+            }
         return choices;
+    }
+
+    /// <summary>What is saved for this player, the logged-in account's or else the guest's: under a weapon's id the skin
+    /// equipped on it (<see cref="FreeSkins"/> has keys of its own). Null or "": nothing.</summary>
+    internal static string Saved(string key) => Accounts.LoggedIn ? Accounts.EquippedSkin(key) : PlayerPrefs.GetString(PrefsStart + key, "");
+
+    internal static void SaveFor(string key, string value)
+    {
+        if (Accounts.LoggedIn)
+        {
+            Accounts.SetEquippedSkin(key, value);
+            return;
+        }
+        PlayerPrefs.SetString(PrefsStart + key, value);
+        PlayerPrefs.Save();
     }
 
     /// <summary>This run acts as if the game did not have the skin (the -ds-forget-skin test option).</summary>
@@ -226,13 +249,8 @@ public static class WeaponSkins
     public static bool Equip(WeaponData weapon, WeaponSkin skin)
     {
         if (!CanUse(skin)) return false;
-        if (Accounts.LoggedIn)
-        {
-            Accounts.SetEquippedSkin(weapon.Id, skin.Id);
-            return true;
-        }
-        PlayerPrefs.SetString(PrefsKey(weapon), skin.Id);
-        PlayerPrefs.Save();
+        FreeSkins.KeepWorn(weapon);
+        SaveFor(weapon.Id, skin.Id);
         return true;
     }
 
@@ -525,5 +543,5 @@ public static class WeaponSkins
     public static Color? ParseColor(string html) =>
         !string.IsNullOrEmpty(html) && ColorUtility.TryParseHtmlString(html, out var color) ? color : (Color?)null;
 
-    static string PrefsKey(WeaponData weapon) => "DesertStrike.skin." + weapon.Id;
+    const string PrefsStart = "DesertStrike.skin.";
 }

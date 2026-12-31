@@ -128,7 +128,7 @@ public class PlayerTactics : MonoBehaviour
     }
 
     GameManager gm;
-    string mapId;
+    string mapId;                 // MapCatalog.LearnedAs
     // Online game host: only the styles the API sent (or that it has none of yet); elsewhere every saved one.
     readonly Dictionary<string, Profile> profiles = new Dictionary<string, Profile>();
     readonly List<TacticStyle> others = new List<TacticStyle>();   // other players' styles (no names), for the bots
@@ -147,7 +147,8 @@ public class PlayerTactics : MonoBehaviour
 
     void Update()
     {
-        if (gm.Map != null && gm.Map.Id != mapId) UseMap(gm.Map.Id);
+        string learned = gm.Map != null ? MapCatalog.LearnedAs(gm.Map.Id) : null;
+        if (learned != null && learned != mapId) UseMap(learned);
         if (gm.State != lastState)
         {
             bool host = !gm.Net.IsClient && gm.Tutorial == null;

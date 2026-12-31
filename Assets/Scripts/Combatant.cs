@@ -23,6 +23,14 @@ public class WeaponInstance
     /// <summary>The next shot has no spread (rested <see cref="FirstShotRest"/> s; not the knife or a shotgun's pellets).</summary>
     public bool FirstShotReady => Data.Pellets == 1 && !Data.IsMelee && Time.time - LastShotAt >= FirstShotRest;
 
+    /// <summary>A shotgun that has not fired for this many seconds shoots half as wide.</summary>
+    public const float ShotgunRest = 2f;
+
+    /// <summary>What the weapon's own spread (standing and moving) is multiplied by: a half for a rested shotgun (since
+    /// 1.22.10), else 1. <paramref name="early"/>: seconds off the rest, for a shot that came over the network.</summary>
+    public float RestFactor(float early = 0f) =>
+        Data.Pellets > 1 && Time.time - LastShotAt >= ShotgunRest - early ? 0.5f : 1f;
+
     public bool IsAutomatic => Data.Automatic || (Data.SelectFire && AutoMode);
     public float Spread => Data.Spread + (Data.SelectFire && AutoMode ? Data.AutoSpread : 0f);
 
@@ -48,16 +56,19 @@ public interface ICombatantController
 /// by the same rules. On a network client every combatant is a mirror: the host decides what happens to
 /// it and the client only shows it (and sends its own player's shots and actions to the host).
 /// </summary>
-public class Combatant : MonoBehaviour
+public partial class Combatant : MonoBehaviour
 {
     public const float StandHeight = 1.8f;
     public const float CrouchHeight = 1.2f;
+    /// <summary>How big whoever hides in hide and seek is, next to everyone else (since 1.22.14).</summary>
+    public const float HiderSize = 0.5f;
 
     public string DisplayName;
     public Team Team;
     public bool IsPlayer;          // the person playing on this PC
     public bool IsHuman;           // a person (on this PC or another), not a bot
     public bool IsMirror;          // network client copy of a combatant the host runs
+    public BotController Bot;      // host side: what plays it, if it is a bot
     public int NetId;
     public int SpawnCount;         // goes up on every respawn, so network copies can tell
     public int SkinSeed;           // picks the skins bots carry
@@ -77,6 +88,8 @@ public class Combatant : MonoBehaviour
     public bool Dummy;             // the tutorial's training bot: hits count, but it never gets hurt
     public int CheatFlags;         // host side: an admin's cheats the host carries out (Cheats.FlyFlag...)
     public string StandInFor;      // host side: a bot playing for this person, who left (GameManager.StandIn)
+    public bool Ready;             // hide and seek: hidden, ready for the search (GameManager.SayReady)
+    public float ProtectedUntil;   // Deathmatch: just back to life, nothing hurts them until then or until they fire
     public Transform Eye;
     public Transform Muzzle;
 
@@ -89,8 +102,12 @@ public class Combatant : MonoBehaviour
     public bool IsReloading => reloadEndTime > 0f;
     public float ReloadProgress => IsReloading ? Mathf.Clamp01(1f - (reloadEndTime - Time.time) / Current.Data.ReloadTime) : 0f;
 
-    public Vector3 EyePosition => Eye != null ? Eye.position : transform.position + Vector3.up * (Height - 0.15f);
-    public Vector3 HeadPosition => transform.position + Vector3.up * (Height - 0.17f);
+    /// <summary>1, or <see cref="HiderSize"/> while they hide in hide and seek: how tall and wide they are, and what can be hit
+    /// (<see cref="Height"/> is in metres already). They run and jump as everyone does.</summary>
+    public float Size => Team == Team.Terrorists && GameManager.Instance != null && GameManager.Instance.SmallHiders ? HiderSize : 1f;
+
+    public Vector3 EyePosition => Eye != null ? Eye.position : transform.position + Vector3.up * (Height - 0.15f * Size);
+    public Vector3 HeadPosition => transform.position + Vector3.up * (Height - 0.17f * Size);
     public Vector3 ChestPosition => transform.position + Vector3.up * (Height * 0.68f);
 
     public event Action WeaponChanged;
@@ -130,7 +147,38 @@ public class Combatant : MonoBehaviour
         }
         Current = null;
         previous = null;
+        if (!keepGear || !GameManager.Instance.GrenadesOn) TakeAllGrenades();
+        else if (!GameManager.Instance.InPlay(WeaponData.Frag)) TakeGrenades(GrenadeKind.Frag);
         Equip(BestSlot(), instant: true);
+    }
+
+    /// <summary>A round of hide and seek: only the knife, and for the seeker a pistol.</summary>
+    public void ResetForHiding(bool seeker)
+    {
+        ResetForRound(false);
+        if (!seeker) RemoveWeapon(WeaponSlot.Secondary);
+    }
+
+    /// <summary>Every gun loaded, and all its spare ammo (Deathmatch, at the start of a life).</summary>
+    public void FillGuns()
+    {
+        foreach (var weapon in new[] { Primary, Secondary })
+            if (weapon != null) weapon.Mag = weapon.Data.MagSize;
+        FillSpareAmmo();
+    }
+
+    public void FillSpareAmmo()
+    {
+        if (Primary != null) Primary.Reserve = Mathf.Max(Primary.Reserve, Primary.Data.ReserveAmmo);
+        if (Secondary != null) Secondary.Reserve = Mathf.Max(Secondary.Reserve, Secondary.Data.ReserveAmmo);
+    }
+
+    /// <summary>To the other side (hide and seek: the seeker changes every round), in its clothes.</summary>
+    public void ChangeTeam(Team team, string character)
+    {
+        Team = team;
+        CharacterSkin = CharacterSkins.IsKnown(character) ? character : CharacterSkins.DefaultId;
+        if (TryGetComponent<CharacterBody>(out var body)) body.SetCharacterSkin(CharacterSkin);
     }
 
     /// <summary>
@@ -156,6 +204,7 @@ public class Combatant : MonoBehaviour
         {
             case WeaponSlot.Primary: return Primary;
             case WeaponSlot.Secondary: return Secondary;
+            case WeaponSlot.Grenade: return Grenade;
             default: return Knife;
         }
     }
@@ -171,6 +220,7 @@ public class Combatant : MonoBehaviour
     {
         var weapon = Get(slot);
         if (weapon == null || weapon == Current) return false;
+        if (weapon.Data.IsGrenade) return EquipGrenade(weapon.Data.Grenade);
         SetCurrent(weapon, instant ? 0f : 0.4f);
         if (IsMirror)
         {
@@ -184,6 +234,7 @@ public class Combatant : MonoBehaviour
 
     public bool TryBuy(WeaponData weapon)
     {
+        if (weapon.IsGrenade) return TryBuyGrenade(weapon);
         if (!weapon.AvailableTo(Team) || Money < weapon.Price) return false;
         if (Get(weapon.Slot)?.Data == weapon) return false;
         Money -= weapon.Price;
@@ -198,7 +249,7 @@ public class Combatant : MonoBehaviour
     /// just in hand). Only for a combatant with the cheat (<see cref="CheatFlags"/>).</summary>
     public bool TakeCheatWeapon(WeaponData weapon)
     {
-        if (weapon == null || !IsAlive || (CheatFlags & Cheats.AllWeaponsFlag) == 0) return false;
+        if (weapon == null || weapon.IsGrenade || !IsAlive || (CheatFlags & Cheats.AllWeaponsFlag) == 0) return false;
         if (weapon.IsMelee || Get(weapon.Slot)?.Data == weapon) return Equip(weapon.Slot);
         var instance = new WeaponInstance(weapon) { SellPrice = 0 };
         if (weapon.Slot == WeaponSlot.Primary) Primary = instance;
@@ -207,10 +258,12 @@ public class Combatant : MonoBehaviour
         return true;
     }
 
-    /// <summary>Sells the gun in a slot back (never the knife) for its <see cref="WeaponInstance.SellPrice"/>.</summary>
+    static bool IsGunSlot(WeaponSlot slot) => slot == WeaponSlot.Primary || slot == WeaponSlot.Secondary;
+
+    /// <summary>Sells the gun in a slot back (never the knife or a grenade) for its <see cref="WeaponInstance.SellPrice"/>.</summary>
     public bool TrySell(WeaponSlot slot)
     {
-        var weapon = slot == WeaponSlot.Knife ? null : Get(slot);
+        var weapon = IsGunSlot(slot) ? Get(slot) : null;
         if (weapon == null) return false;
         Money = Mathf.Min(GameManager.MaxMoney, Money + weapon.SellPrice);
         if (slot == WeaponSlot.Primary) Primary = null;
@@ -223,7 +276,7 @@ public class Combatant : MonoBehaviour
     /// <summary>Takes the gun out of a slot (dropped on the ground): the hands go to the best weapon left.</summary>
     public void RemoveWeapon(WeaponSlot slot)
     {
-        var weapon = slot == WeaponSlot.Knife ? null : Get(slot);
+        var weapon = IsGunSlot(slot) ? Get(slot) : null;
         if (weapon == null) return;
         if (slot == WeaponSlot.Primary) Primary = null;
         else Secondary = null;
@@ -279,16 +332,18 @@ public class Combatant : MonoBehaviour
         if (!IsAlive || Current == null || IsReloading) return false;
         if (Time.time < nextFireTime - fireRateSlack * Current.Data.FireInterval) return false;
         if (!Current.Data.IsMelee && Current.Mag <= 0) return false;
+        if (Current.Data.IsGrenade) return ThrowGrenade(direction, near: spreadDegrees > 0.5f);
 
         var weapon = Current.Data;
         nextFireTime = Mathf.Max(nextFireTime, Time.time) + weapon.FireInterval;
         Current.LastShotAt = Time.time;
+        ProtectedUntil = 0f;
         if (!weapon.IsMelee) Current.Mag--;
 
         Vector3 origin = EyePosition;
         Vector3 tracerFrom = Muzzle != null ? Muzzle.position : origin;
         SoundFX.PlayShot(weapon, origin, IsPlayer);
-        if (!weapon.IsMelee) Effects.MuzzleFlash(tracerFrom);
+        if (!weapon.IsMelee) Effects.MuzzleFlash(tracerFrom, weapon.Muffled);
 
         var gm = GameManager.Instance;
         if (IsMirror)
@@ -306,7 +361,7 @@ public class Combatant : MonoBehaviour
             for (int i = 0; i < weapon.Pellets; i++)
                 Ballistics.Fire(this, origin, Ballistics.ApplySpread(direction, spreadDegrees), weapon, tracerFrom);
 
-        gm.ReportNoise(origin, Team, weapon.IsMelee ? 6f : 60f);
+        gm.ReportNoise(origin, Team, weapon.ShotNoise);
         return true;
     }
 
@@ -325,31 +380,37 @@ public class Combatant : MonoBehaviour
         return true;
     }
 
-    public HitResult TakeHit(Combatant attacker, WeaponData weapon, Vector3 point, out bool headshot)
+    /// <param name="share">How much of its damage the bullet still does (less after it went through something).</param>
+    public HitResult TakeHit(Combatant attacker, WeaponData weapon, Vector3 point, out bool headshot, float share = 1f)
     {
         headshot = false;
         if (!CanBeHurtBy(attacker)) return HitResult.None;
 
-        float height = point.y - transform.position.y;
-        headshot = !weapon.IsMelee && height > Height - 0.32f;
+        float height = point.y - transform.position.y, size = Size;
+        headshot = !weapon.IsMelee && height > Height - 0.32f * size;
         float damage = weapon.Damage;
         // An arm: off to the side of the body, between the hips and the shoulders (only weapons with limb damage).
         Vector2 side = new Vector2(point.x - transform.position.x, point.z - transform.position.z);
-        bool arm = weapon.LimbDamage > 0 && height > Height * 0.42f && side.magnitude > 0.3f;
+        bool arm = weapon.LimbDamage > 0 && height > Height * 0.42f && side.magnitude > 0.3f * size;
         if (headshot) damage = weapon.HeadDamage > 0 ? weapon.HeadDamage : damage * 4f;
         else if (height < Height * 0.42f || arm)
             damage = weapon.LimbDamage > 0 ? UnityEngine.Random.Range(weapon.LimbDamage, weapon.LimbDamageMax + 1) : damage * 0.75f;
         else if (weapon.BodyDamageMax > weapon.Damage) damage = UnityEngine.Random.Range(weapon.Damage, weapon.BodyDamageMax + 1);
-        return ApplyDamage(attacker, weapon, damage, headshot);
+        return ApplyDamage(attacker, weapon, damage * share, headshot);
     }
 
     public HitResult TakeExplosion(Combatant attacker, WeaponData weapon, float damage) =>
         CanBeHurtBy(attacker) ? ApplyDamage(attacker, weapon, damage, false) : HitResult.None;
 
-    // Teammates can only hurt each other with friendly fire on; your own rocket always can.
-    bool CanBeHurtBy(Combatant attacker) =>
-        IsAlive && !IsMirror
-        && (attacker == null || attacker == this || attacker.Team != Team || GameManager.Instance.FriendlyFire);
+    // Teammates can only hurt each other with friendly fire on; your own rocket always can. In hide and seek only the
+    // seeker finds the others.
+    bool CanBeHurtBy(Combatant attacker)
+    {
+        if (!IsAlive || IsMirror || Time.time < ProtectedUntil) return false;
+        var gm = GameManager.Instance;
+        if (gm.Mode == GameMode.HideAndSeek) return attacker != null && attacker.Team == Team.Swat && Team == Team.Terrorists && !gm.Hiding;
+        return attacker == null || attacker == this || attacker.Team != Team || gm.FriendlyFire;
+    }
 
     HitResult ApplyDamage(Combatant attacker, WeaponData weapon, float damage, bool headshot)
     {
@@ -364,6 +425,7 @@ public class Combatant : MonoBehaviour
             GameManager.Instance.Tutorial?.OnDummyHit();
             return HitResult.Hit;
         }
+        if (GameManager.Instance.Mode == GameMode.HideAndSeek) damage = 1000f;   // found: one hit is enough
         if (Armor > 0 && (!headshot || Helmet))
         {
             float toHealth = damage * weapon.ArmorPenetration;
@@ -441,6 +503,7 @@ public class Combatant : MonoBehaviour
 
     void SetCurrent(WeaponInstance weapon, float drawDelay)
     {
+        if (weapon != null && weapon.Data.IsGrenade) GameManager.Instance.Grenades.News = true;   // the other games hear at once which one
         previous = Current;
         Current = weapon;
         reloadEndTime = 0f;
@@ -450,6 +513,7 @@ public class Combatant : MonoBehaviour
 
     void Update()
     {
+        if (!IsMirror) PutAwayAfterThrow();
         if (reloadEndTime > 0f && Time.time >= reloadEndTime)
         {
             reloadEndTime = 0f;

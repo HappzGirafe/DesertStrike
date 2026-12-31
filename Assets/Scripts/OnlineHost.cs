@@ -26,13 +26,14 @@ public class OnlineHost : MonoBehaviour
     const float MatchOverPause = 12f;   // the result stays on the players' screens this long
     const float EmptyMatchEnd = 30f;    // a match nobody is connected to ends after this long
 
-    [Serializable] class HostPlayer { public string user_id; public string team; public bool connected; public int kills; }
+    [Serializable] class HostPlayer { public string user_id; public string team; public bool connected, won; public int kills; }
 
     [Serializable]
     class Report
     {
         public string room_id = "", state = "lobby", version = "", map = "";
         public string difficulty = "";   // the bots' difficulty the match is played on: the API pays by it, not by the room's setting
+        public string mode = "";         // and the game mode (1.22.11)
         public int protocol, match_number, terrorist_wins, swat_wins;
         public List<HostPlayer> players = new List<HostPlayer>();
     }
@@ -42,7 +43,7 @@ public class OnlineHost : MonoBehaviour
     [Serializable]
     class Room
     {
-        public string id, name, map, difficulty, owner_id, closed_site;
+        public string id, name, map, difficulty, owner_id, closed_site, mode;   // mode: null from an API before 1.22.11 (the bomb)
         public int team_size, terrorists, swat, rounds;   // terrorists / swat 0: an older API (both team_size)
         public bool friendly_fire, start;
         public List<Member> members = new List<Member>();
@@ -82,7 +83,7 @@ public class OnlineHost : MonoBehaviour
             return;
         }
         gm.Net.HostName = "Online room";
-        Debug.Log($"[Server] Game host {SlotId} on UDP port {Port}, reporting to {ControlUrl} (Low Strike {Application.version}, protocol {NetSession.Protocol})");
+        Debug.Log($"[Server] Game host {SlotId} on UDP port {Port}, reporting to {ControlUrl} (Low Strike {Edition.Build}, protocol {NetSession.Protocol})");
     }
 
     void Update()
@@ -120,12 +121,13 @@ public class OnlineHost : MonoBehaviour
             room_id = net.RoomId ?? "",
             state = gm.State == MatchState.Menu ? "lobby" : gm.State == MatchState.MatchOver ? "over" : "playing",
             protocol = NetSession.Protocol,
-            version = Application.version,
+            version = Edition.Build,
             match_number = matchNumber,
             terrorist_wins = gm.TerroristWins,
             swat_wins = gm.SwatWins,
             map = gm.Map != null ? gm.Map.Id : "",
             difficulty = gm.Difficulty.ToString(),
+            mode = GameManager.ModeId(gm.Mode),
         };
         foreach (var peer in net.Peers)
             if (peer.AccountId != null)
@@ -134,6 +136,7 @@ public class OnlineHost : MonoBehaviour
                     user_id = peer.AccountId,
                     team = peer.Spectator ? "spectator" : peer.Team == Team.Swat ? "swat" : "t",
                     connected = !peer.Away,
+                    won = Won(peer),
                     kills = peer.Player != null ? peer.Player.Self.Kills : gm.StandInKills(peer) ?? 0,   // the API pays Tokens for them (not for a bot's)
                 });
 
@@ -171,6 +174,12 @@ public class OnlineHost : MonoBehaviour
         }
     }
 
+    // Whether the match was won for them (their team's, or in hide and seek their own points). Someone who left while a bot
+    // plays on for them: with their team.
+    bool Won(NetSession.Peer peer) =>
+        peer.Player != null ? gm.WonMatch(peer.Player.Self)
+        : gm.Mode != GameMode.HideAndSeek && !peer.Spectator && peer.Team == (gm.TerroristWins > gm.SwatWins ? Team.Terrorists : Team.Swat);
+
     void Apply(Answer answer)
     {
         var net = gm.Net;
@@ -197,7 +206,7 @@ public class OnlineHost : MonoBehaviour
         if (gm.State != MatchState.Menu) return;
         Enum.TryParse(room.difficulty, out BotDifficulty difficulty);
         gm.ApplyRoomSettings(room.map, room.terrorists > 0 ? room.terrorists : room.team_size, room.swat > 0 ? room.swat : room.team_size,
-                             difficulty, room.rounds, room.friendly_fire, room.closed_site);
+                             difficulty, room.rounds, room.friendly_fire, room.closed_site, GameManager.ModeOf(room.mode));
         if (room.start && net.Peers.Exists(p => !p.Away))
         {
             matchNumber++;

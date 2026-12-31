@@ -19,6 +19,21 @@
 # Blender automatic backups
 *.blend1
 
+# Models from BlenderKit (Royalty Free): allowed inside the built game, not as open files in a public repository.
+# Street's light copies of them, and the owner's .blend files they come from (README: "Models from BlenderKit in a map").
+/Assets/Resources/Maps/street/props/
+/Assets/Resources/Maps/street/props.meta
+/Assets/Resources/Maps/street/closedA/
+/Assets/Resources/Maps/street/closedA.meta
+/Assets/Resources/Maps/street/closedB/
+/Assets/Resources/Maps/street/closedB.meta
+/Art/Blender/street_map.blend
+/Art/Blender/street_closedA.blend
+/Art/Blender/street_closedB.blend
+/Art/Blender/street_small.blend
+/Art/Blender/street_small_closedA.blend
+/Art/Blender/street_small_closedB.blend
+
 # IDE files
 .vs/
 .vscode/

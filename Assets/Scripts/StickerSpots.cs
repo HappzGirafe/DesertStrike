@@ -61,7 +61,7 @@ public static class StickerSpots
             var placement = WeaponStickers.AtPlacement(letters, slot);
             Mesh mesh = null;
             bool owned = false;
-            if (placement.OnSurface || (placement.Size > 0f && !Mathf.Approximately(placement.Size, 1f)))
+            if (placement.OnSurface || placement.Turn != 0f || (placement.Size > 0f && !Mathf.Approximately(placement.Size, 1f)))
             {
                 Mesh original = placement.OnSurface ? null : (entry ??= PlacesOf(root, weapon, skin)).Meshes[slot];
                 mesh = Surface(root, weapon, skin).Project(placement, original, weapon.Slot == WeaponSlot.Primary);
@@ -175,7 +175,8 @@ public static class StickerSpots
         { 0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3 };
 
     /// <summary>A built gun's parts as the search reads them: each mesh's corners in the gun root's space, its
-    /// triangles, and whether it is a Main part (named Main or Slide). Stickers already on it are left out.</summary>
+    /// triangles, and whether it is a Main part (named Main or Slide). Stickers already on it are left out, and so is a
+    /// muffler: stickers stay where they were before the USP had one, in older games too.</summary>
     public static List<StickerSearch.Part> PartsOf(Transform root)
     {
         var parts = new List<StickerSearch.Part>();
@@ -184,7 +185,7 @@ public static class StickerSpots
         foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
         {
             var mesh = filter.sharedMesh;
-            if (mesh == null || filter.name.StartsWith("Sticker")) continue;
+            if (mesh == null || NotForStickers(filter)) continue;
             Matrix4x4 toRoot = root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
             var part = new StickerSearch.Part { Main = filter.name.StartsWith("Main") || filter.name.StartsWith("Slide") };
             if (mesh.isReadable)
@@ -200,6 +201,11 @@ public static class StickerSpots
                     all.AddRange(indices);
                 }
                 part.Triangles = all.ToArray();
+                // Mirrored in Blender (a scale below zero, as most of the game's guns have): the corners of its triangles go
+                // round the other way here, and StickerSurface would take its outside for its inside.
+                if (toRoot.determinant < 0f)
+                    for (int t = 0; t + 2 < part.Triangles.Length; t += 3)
+                        (part.Triangles[t + 1], part.Triangles[t + 2]) = (part.Triangles[t + 2], part.Triangles[t + 1]);
             }
             else
             {
@@ -216,6 +222,9 @@ public static class StickerSpots
         return parts;
     }
 
+    static bool NotForStickers(MeshFilter filter) =>
+        filter.name.StartsWith("Sticker") || filter.name.StartsWith(WeaponModels.Muffler);
+
     /// <summary>
     /// What a model's stored places were worked out for, without reading its triangles: each part's name, vertex and
     /// index counts, box, and place within the model, all as the model file has them. A model changed since the build
@@ -229,7 +238,7 @@ public static class StickerSpots
         foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
         {
             var mesh = filter.sharedMesh;
-            if (mesh == null || filter.name.StartsWith("Sticker")) continue;
+            if (mesh == null || NotForStickers(filter)) continue;
             long indexCount = 0;
             for (int sub = 0; sub < mesh.subMeshCount; sub++) indexCount += mesh.GetIndexCount(sub);
             text.Append(filter.name).Append(' ').Append(mesh.vertexCount).Append(' ').Append(indexCount);

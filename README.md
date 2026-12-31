@@ -22,8 +22,13 @@ it together with `docs/play`, `docs/media` and `online.json` and pushes it to th
 | Windows | [**LowStrike-Windows.exe**](https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-Windows.exe) | the whole game in one file |
 | macOS | [**LowStrike-macOS.zip**](https://github.com/HappzGirafe/DesertStrike/releases/latest/download/LowStrike-macOS.zip) | Intel and Apple Silicon |
 
-Both files are in the [`Builds`](Builds) folder of this repository, and every version is also on the
+Every version, for Android and Linux too, is on the
 [Releases](https://github.com/HappzGirafe/DesertStrike/releases) page.
+
+**Two numbers.** 1.22.10 is the version's name, the one players see. Every build also has a number of its own, which tells the
+online server what the game can do (`Edition.Build`): 1.22.9 is build 1.22.18, and 1.22.10 is build 1.22.19. This page and the
+comments in the code count in builds. What is "since 1.22.10" to "since 1.22.18" here came to everybody with 1.22.9, and
+promo codes ("since 1.22.19") with 1.22.10.
 
 ## Play
 
@@ -53,7 +58,8 @@ Both files are in the [`Builds`](Builds) folder of this repository, and every ve
 **On a phone** the game is played with on-screen controls: the left thumb moves (a stick appears where you touch;
 pushing it a little walks quietly), dragging on the right looks around, and the buttons are **FIRE** (drag it to
 aim while shooting), **JUMP**, **CROUCH** (on/off), **R** reload, **GUN** next weapon, **SCOPE** / **AUTO** when the
-weapon has it, **PLANT** / **DEFUSE** (hold) and **DROP** when the bomb matters, **BUY** in your spawn, **MIC** to talk
+weapon has it, **PLANT** / **DEFUSE** (hold) and **DROP** when the bomb matters, the grenades when you have some (then
+**FIRE** held and let go throws far, the button in SCOPE's place near), the eye to **inspect** the gun, **BUY** in your spawn, **MIC** to talk
 in LAN games, **TAB** scores and **II** pause; **<** and **>** switch players while spectating. **Settings >
 TOUCH CONTROLS** moves the buttons: drag one where you want it, tap one to change its size with the slider, RESET
 puts them all back (saved on the phone). Text fields (nickname, password, friends, IP) open the phone's keyboard;
@@ -62,10 +68,36 @@ graphics with the 3D at 75%; LAN games work over WiFi. On iPhone, finding LAN ga
 an extra permission from Apple (the multicast networking entitlement), so there you join a LAN game by its IP address.
 
 The main menu lets you pick your team (Terrorists, SWAT, or watch the bots), how many players each team has (typed
-in, or - and +: 1 to 10 per team, and the teams may differ, e.g. 2 against 5; bots fill the places people do not),
+in, or - and +: 1 to 10 per team, and the teams may differ, e.g. 2 against 5; bots fill the places people do not; admins can
+[remove that limit](#admin-panel)),
 bot difficulty, the map, the number of rounds to win and friendly fire. **Site in play** is for small matches (no
 team over 3): **Site A** or **Site B** plays on that site with the other site's half of the map shut, **Whole map**
 keeps both sites open (bigger teams always have the whole map).
+
+**Game modes** (since 1.22.11; the same choice is in the LAN lobby and in an online room's settings):
+
+- **Bomb**: rounds with the bomb, as always.
+- **Deathmatch**: Terrorists against SWAT without the bomb and without rounds. Whoever dies is back after 2 seconds, away
+  from the enemy, safe for the first 1.5 seconds, with armor, full ammo, their guns and $16000, and may buy anywhere at any
+  time. The first team with 30, 50, 80 or 160 kills wins, or the one with more after 10 minutes (as many: the next kill
+  decides). For Tokens a kill counts half here.
+- **Hide and seek**: one player seeks (as SWAT, with a pistol), everyone else hides (as Terrorists, with only the knife,
+  which hurts nobody). They have 2 minutes to hide while the seeker sees nothing (**E**, on a phone the tick: "I am hidden";
+  when all of them are, the search begins; 30 seconds when only bots hide). One hit finds someone, and there is no shooting
+  through walls. The first one found seeks in the next round. Whoever is not found when the time is up (2 to 5 minutes, by
+  the number of players) wins the point for the hiders; finding everyone wins it for the seeker. First to 2, 3, 5 or 8.
+  **Every fourth one found seeks too** (since 1.22.17): the 4th, 8th, 12th... found in a round is back 2.5 seconds later where
+  the seeker began, as a seeker, until the round ends; when everyone is found, all who seek then get the point. So that
+  nobody who is found can give the others away, those who hide do not see each other on the radar or by name any more.
+  A bot that hides runs as soon as it sees a seeker (since 1.22.17, at every difficulty): to a corner out of sight, by a way
+  that is soon out of sight too and does not lead past them, and on to the next one while they are still after it.
+  Whoever hides is half as big (since 1.22.14: 90 cm tall, 60 cm crouched, and as thin), so they fit through narrow gaps and
+  under low things; they run and jump as everyone does. In LAN and online games only while everybody has 1.22.14 or newer,
+  else all are of the usual size.
+
+Deathmatch and hide and seek need 1.22.11 from everyone in the game; older games are told to update. In the bomb mode old
+and new games play together, and then nobody has grenades (with a 1.22.11 game among them only the plain grenade is
+missing, which came in 1.22.12).
 
 ### Accounts
 
@@ -73,7 +105,7 @@ At every start the game asks you to **log in or sign up** (or to play as a guest
 other account on the computer has (3 to 16 letters, digits, `_` or `-`; bots' names are taken) and a password
 (at least 4 characters). With an account you can play against **Extreme** bots; as a
 guest these show a padlock. The skins you equip are kept with your account, and a new
-account starts with the skins you had as a guest.
+account starts with the skins you had as a guest (and with the kills and free skins, see **Inventory and skins**).
 
 Accounts are saved on the computer in `accounts.json` in the game's data folder, which updates do not touch
 (Windows: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\Low Strike`, macOS:
@@ -130,21 +162,40 @@ Open **Inventory > Advent** to collect **10–30 Tokens** from each door. The se
 from December 1 to 24. Open them in order. Earlier doors remain available through the end of December. Door 12 unlocks
 the **Candy Cane** wrap for all weapons and the knife. Door 24 grants the **Candy Cane Shotgun**.
 
-**CASES** in the main menu (and in the inventory) are opened with Tokens. The skin cases give a random skin you have
-not got yet (the dearer a skin, the rarer it is):
+**CASES** in the main menu (and in the inventory) are opened with Tokens. Since 1.22.10 every case shows its chances on its
+card, and Tokens can come out of every one. Each opening gives one prize; a skin you have already comes once more (see
+"The same skin more than once" below), so a case can always be opened. Four of them (`SKIN_CASE_ODDS` in
+`online-server/tokens.py`):
 
-| Case | Price | What can come out |
-| --- | --- | --- |
-| Neon case | 85 | any neon wrap (all 56) |
-| Old case | 120 | AWPOLD, karambit, nogektestskin, digle, and every Gold and Pink Scribble skin |
-| Knife box (since 1.22.8) | 600 | every knife model: karambit, Balisong, Gold Karambit, Gold Balisong, nogektestskin, and the Bayonet, the Kukri, the Crimson Karambit and the Crimson Balisong, which only this box gives |
-| Glove box (since 1.22.8) | 500 | three pairs of gloves, Shadow, Skull Wraps and Teal Rider, which only this box gives |
+| Neon case (85 Tokens) | Chance | | Old case (120 Tokens) | Chance |
+| --- | --- | --- | --- | --- |
+| Neon Cyan, on one of the 14 weapons | 16% | | Gold, on one of the 14 weapons | 28% |
+| Neon Pink | 16% | | Pink Scribble | 28% |
+| Neon Green | 16% | | Knife: karambit | 3% |
+| Neon Yellow | 16% | | AWP: AWPOLD | 2% |
+| | | | Desert Eagle: digle | 2% |
+| | | | Knife: nogektestskin | 1% |
+| Tokens: 25, 50, 100 or 250 | 20%, 10%, 4% and 2% (36% in all) | | Tokens: 25, 50, 100 or 250 | 18%, 11%, 5% and 2% (36% in all) |
 
-For a player with none of its knives, the Knife box gives the karambit 25.4% of the time, the Balisong 13.6%, the Gold
-Karambit, Gold Balisong and nogektestskin 10.2% each, the Bayonet and the Kukri 8.5% each, and the Crimson
-Karambit and Crimson Balisong 6.8% each (the weight of each knife is 1 / its price: 400, 750, 1000, 1000, 1000,
-1200, 1200, 1500, 1500). The Glove box works the same way: Shadow 40.0%, Skull Wraps 33.3%, Teal Rider 26.7%. What you
-have (or have up for sale on the market) never comes out again, and once you have everything in a box it does not open.
+| Knife box (600 Tokens) | Chance | | Glove box (500 Tokens) | Chance |
+| --- | --- | --- | --- | --- |
+| karambit | 16% | | Shadow gloves | 26% |
+| Balisong | 8% | | Skulls gloves | 20% |
+| Gold Karambit, Gold Balisong | 7% each | | Rider gloves | 14% |
+| nogektestskin, Bayonet, Kukri | 6% each | | | |
+| Crimson Karambit, Crimson Balisong | 4% each | | | |
+| Tokens: 100, 250, 500 or 1000 | 20%, 11%, 4% and 1% (36% in all) | | Tokens: 100, 250, 500 or 1000 | 22%, 12%, 5% and 1% (40% in all) |
+
+The Crimson knives, the Bayonet and the Kukri come only out of the Knife box, the three pairs of gloves only out of the
+Glove box. The Tokens in a case are far fewer than it costs (19, 20, 78 and 87 on average per opening). Games before 1.22.10
+open these four as they always did: a skin the player has not got yet, the dearer the rarer, without chances on the card,
+until they have them all; the server tells the versions apart (`ALL_ODDS_FROM`).
+
+**The same skin more than once** (since 1.22.10): an account can have any number of the same skin, knife, gloves, character
+or sticker. A case gives another one of what you have already, and its page says how many you have now. In the inventory
+"x3" beside a name says that you have three, and the **+** on the row of a skin the shop sells buys one more of it. Sell
+the spare ones on the market, one at a time; the last one can be sold too. Games before 1.22.10 know one of each: they show
+the item once, and there a prize you have already becomes Tokens, as before (`COPIES_FROM` in `online-server/tokens.py`).
 
 The **Ice case** (since 1.22.7, a blue ice chest) costs **700 Tokens**; its card shows its chances, and each opening
 gives one of these:
@@ -157,17 +208,17 @@ gives one of these:
 | Ice gloves | 15% |
 | Tokens: 100, 250, 500 or 1000 | 30%, 15%, 7% and 2% (54% in all) |
 
-A prize you have already becomes Tokens: the server rolls again among the four Token prizes (30 : 15 : 7 : 2), and the
-strip stops on what the case rolled, with "You already have ..." under the Tokens. The case never runs out, since
-Tokens can always come. Its strip of prizes rolls by the same chances, and the colour of a prize is its rarity: gold
+A prize you have already comes once more. (Until 1.22.10, and in older games still, it becomes Tokens: the server rolls
+again among the four Token prizes, 30 : 15 : 7 : 2, and the strip stops on what the case rolled, with "You already have ..."
+under the Tokens.) Its strip of prizes rolls by the same chances, and the colour of a prize is its rarity: gold
 for the 1% Ice Mummy, violet under 5%, blue for the rest, grey for Tokens. The characters, the M4A1 Ice skin and the
 Ice gloves are not sold (`NOT_SOLD` in `online-server/tokens.py`; an admin can still give them). Games before 1.22.7
 neither list nor open the Ice case. The case's picture is `Assets/Resources/Cases/IceCase.png`; without it the game
 draws a case, like the others'.
 
-Since 1.22.8 two more boxes work like the Ice case: one prize per opening, at these chances (`ODDS_CASES` in
-`online-server/tokens.py`), and a prize you have already (or have up for sale on the market) becomes Tokens, rolled
-again among the box's Token prizes at their own chances:
+Since 1.22.8 two more boxes work like it: one prize per opening, at these chances (`ODDS_CASES` in
+`online-server/tokens.py`), and a prize you have already comes once more too (in games before 1.22.10 it becomes Tokens,
+rolled again among the box's Token prizes at their own chances):
 
 | White box (500 Tokens) | Chance | | LS box (400 Tokens) | Chance |
 | --- | --- | --- | --- | --- |
@@ -179,21 +230,34 @@ again among the box's Token prizes at their own chances:
 | White gloves | 10% | | 1000 Tokens | 2% |
 | Tokens: 100, 250, 500 or 1000 | 22%, 10%, 3% and 1% (36% in all) | | | |
 
-The fifteen new items (the two Crimson knives, the Bayonet and the Kukri, the four Whiteout skins, the Porcelain and
-Riptide AK-47s, the White and LS gloves, the Glove box's three pairs) come only out of their box: they are in `SHOP` (nominal prices, so an admin can give them: Crimson Karambit and
-Crimson Balisong 1500 each, Bayonet and Kukri 1200 each, M4A1 Whiteout 1200, Desert Eagle Whiteout 1000, USP Whiteout 900, AWP Whiteout 1500,
-Porcelain 1200, White gloves 1000, Riptide 1200, LS gloves 1500, Shadow 1000, Skull Wraps 1200, Teal Rider 1500) and in `NOT_SOLD`. Games before 1.22.8 neither list
-nor open the four boxes (the server answers "Update Low Strike to open the Knife box." and so on), and their shop list
+The ten new items (the two Crimson knives, the four Whiteout skins, the Porcelain and Riptide AK-47s, the White and LS
+gloves) come only out of their box: they are in `SHOP` (nominal prices, so an admin can give them: Crimson Karambit and
+Crimson Balisong 1500 each, M4A1 Whiteout 1200, Desert Eagle Whiteout 1000, USP Whiteout 900, AWP Whiteout 1500,
+Porcelain 1200, White gloves 1000, Riptide 1200, LS gloves 1500) and in `NOT_SOLD`. Games before 1.22.8 neither list
+nor open the three boxes (the server answers "Update Low Strike to open the Knife box." and so on), and their shop list
 does not name the new items; everything else they get is as before.
 
 **The market** (since 1.22.8) lets players sell their items to each other for Tokens. You put an item up for sale at
-the price you choose, **10 to 100,000 Tokens**, with at most **30 items up at once**. While it is up it leaves your
-inventory but is still yours: the shop does not sell it to you again, a case does not give it to you, and you can take
-the sale back at any time (the item comes back as it was). A buyer pays the price; the seller gets it **less a 10% tax**,
-rounded up to whole Tokens, so every sale pays at least 1 (100 -> 10 tax -> 90 for the seller, 15 -> 2 -> 13,
-10 -> 1 -> 9). The tax goes to nobody. You cannot buy your own sale, nor an item you have. The server
+the price you choose, **10 to 100,000 Tokens**, with at most **30 items up at once** (since 1.22.10 also several of the
+same item, each with its own price). While it is up it leaves your inventory but is still yours: you can take the sale back
+at any time (the item comes back as it was). A buyer pays the price; the seller gets it **less a 10% tax**, rounded up to
+whole Tokens, so every sale pays at least 1 (100 -> 10 tax -> 90 for the seller, 15 -> 2 -> 13, 10 -> 1 -> 9). The tax goes
+to nobody. You cannot buy your own sale; an item you have already you can buy once more (not in games before 1.22.10). The server
 (`online-server/market.py`) does each sale in one step, so two buyers can never both get the same item, and it keeps
 your last sales. Games before 1.22.8 cannot use the market ("Update Low Strike to use the market.").
+
+**Trading** (since 1.22.11; **MARKET > TRADE**): offer another player some of your items for some of theirs, up to 8 different
+ones a side and 20 of each. Tokens can be added on one side; whoever gets them receives them less the market's 10% tax. An
+offer that asks for nothing is a present. The other player sees it the next time they are online (the main menu tells them),
+and accepts it, declines it, or answers with an offer of their own; an offer nobody answers ends after 7 days. Nothing is
+taken away while an offer is open: whether both still have everything is checked at the moment of the trade, which the
+server (`online-server/trades.py`) does in one step. Items that are up for sale on the market have to come back first.
+
+**Promo codes** (since 1.22.19; **PROMO CODE** in the main menu): type a code that an admin made, for example `merryxmas`, and get
+what is on it: Tokens, an item, or a **wrap**, which is one look for all weapons at once, the knife too. Capital or small letters
+are the same, and spaces do not count. Each player can use a code once; an item they have already comes once more. How admins make
+codes is under **Admin panel**; the server (`online-server/promo.py`) does each use in one step, so that a code for ten players
+never works for an eleventh. The online server needs 1.22.19 too ("This online server has no promo codes yet.").
 
 The Halloween skins (AK-47 and M4A1 Halloween 150, Knife: Classic Halloween 500, RPG: Web 400) are **not sold any
 more** since 1.22.6 (the Halloween case went in 1.22.5). Whoever bought one keeps it, and an admin can still give them;
@@ -214,8 +278,28 @@ with a padlock and "Ice case", clicking it opens the cases, and bots never carry
 Admin accounts (online: **001**, **pups183** and **pups183mobile**) have an **ADMIN** button next to ACCOUNT in the
 main menu. The panel finds any player by nickname (**ME** shows your own account) and shows their Tokens and
 Halloween skins. **GIVE** / **TAKE AWAY** gives or takes the amount typed (or **+10** ... **+1000**; never below 0), and
-each skin can be given or taken back. The right side lists what admins did lately. The server decides who is an admin
+each item can be given or taken back, since 1.22.11 also several at a time (1 to 100: the same one more often). The right side lists what admins did lately. The server decides who is an admin
 (`ADMIN_NICKS` in its `.env`), checks every request, and logs everything done in the panel.
+
+**Promo codes** (since 1.22.19) are the panel's second page. Type the new code (3 to 20 letters A-Z, digits, `-` or `_`), pick what
+it gives (**TOKENS**: 1 to 100,000; **SKIN**: any one item of the game, found by its kind or a part of its name; **WRAP**: a neon
+wrap, Gold, Pink Scribble or Candy Cane on all 14 weapons) and how many players can use it (nothing typed: everyone). The line
+beside **MAKE THE CODE** says in words what will happen. Under it are all the codes with how often each was used; **REMOVE** (click
+twice) ends one, and whoever used it keeps what it gave. At most 100 codes at once.
+
+**Remove the player limit** (**SETTINGS**, a row only admins see) lets an admin set any number of players in a team instead of
+10, with no most at all (since 1.22.18; in 1.22.17 it was 99): in matches against bots, in LAN games they host and in online
+rooms they make. Beyond the ten places a map has for a side, the others start beside those, and the more there are, the farther
+away. A match starts with as many as the computer makes in a moment (the line under the clock says how many are there), and the
+others come in during the warm-up, the time to hide or a Deathmatch. Only the computer itself is the limit: when its frames take
+a second each, no more come, and **THIS COMPUTER CANNOT TAKE MORE** says how many are there (a million against a million, typed
+on the laptop below, became 2320 against 2320).
+
+In a LAN game or an online room with more than 10 in a team everyone needs 1.22.17, with more than 99 everyone needs 1.22.18
+(older games are told so; the online server and its game hosts have to be as new). Bots in such a crowd watch the eight nearest
+enemies all the time and the others in turn. It is a lot of work for a computer: on a laptop without a graphics card (Intel UHD
+620, High, 960x540) 10 against 10 on Dune ran at about 85 frames a second and 20 against 20 at about 75; on Street 99 against 99
+ran at 22 to 32, 250 against 250 at 14 to 30, 500 against 500 at 7 to 14 and 1000 against 1000 at 4 to 7.
 
 **Freecam (everyone):** in a match (not the tutorial), **`** (the key left of 1; on a phone **CONSOLE** in the pause
 menu, there for everyone) opens the console; **/freecam** and Enter let the camera fly on its own while your player
@@ -269,6 +353,7 @@ is open on the network at the time.
 | Frame limit | 30 / 60 / 120 FPS / Unlimited | Default 60. The game never draws more frames than this, so the computer is not at full load all the time. On a MacBook Air, 30 or 60 keeps it much cooler. |
 | 3D resolution | 100% / 75% / 50% | The 3D view is drawn at fewer pixels and stretched to the screen; menus and the HUD stay sharp. The biggest help when the graphics chip is the limit. |
 | Show FPS counter | Off / On | Shown under the radar, with the CPU and GPU time per frame (see below) |
+| Game volume | 0 – 100% | How loud the game is: shots, steps and all its other sounds. A shot plays when you let go of the slider, so you hear the difference (in a paused match too). Voice chat stays as loud as it is: each voice has its own volume in the pause menu. |
 | Mouse sensitivity | 0.3 – 8 | |
 
 **Reading the FPS counter:** `CPU` is how many milliseconds the processor works on one frame, `GPU` how many the
@@ -397,9 +482,11 @@ deploy the API first (it refuses rooms, bot knowledge and tactics on a map it do
 | Left click / Right click | Shoot / scope (AWP), or switch semi/full-auto (TEC-DC9, M1911) |
 | R | Reload |
 | 1 / 2 / 3, Q, mouse wheel | Primary / pistol / knife, last weapon, cycle |
+| 4 | Grenades (again: the next one). Hold and let go of the left button to throw with all your strength, the right one with half of it |
+| F | Inspect the weapon |
 | Space / Ctrl / Shift | Jump / crouch / walk silently |
 | B | Buy menu (in your team's spawn: buying the first 25 s of a round, selling the first 30 s) |
-| E | Plant the bomb (Terrorists, on site A or B) / defuse it (SWAT) — hold |
+| E | Plant the bomb (Terrorists, on site A or B) / defuse it (SWAT) — hold. In hide and seek: "I am hidden" |
 | G | Drop the bomb |
 | Tab | Scoreboard |
 | V | Voice chat: hold to talk (LAN and online games) |
@@ -414,17 +501,28 @@ shows it twice the size; **RESET** goes back to the default. Saved on the comput
 
 | Weapon | Team | Price | Ammo | Notes |
 | --- | --- | --- | --- | --- |
-| Glock-18 / USP | T / SWAT | $200 | 20/120, 12/100 | Starting pistols |
+| Glock-18 / USP | T / SWAT | $200 | 20/120, 12/100 | Starting pistols; the USP has a muffler (below) |
 | TEC-DC9 | T | $500 | 12/24 | Right click: semi-auto or full-auto |
 | M1911 | SWAT | $500 | 10/30 | Right click: semi-auto or full-auto |
 | Desert Eagle | Both | $700 | 7/35 | |
 | Uzi | Both | $1200 | 24/96 | Very fast fire, but a big spread (model: `Art/Blender/Usi.blend`) |
-| MP5 / Pump Shotgun | Both | $1500 / $1700 | 30/120, 8/32 | |
+| MP5 / Pump Shotgun | Both | $1500 / $1700 | 30/120, 8/32 | The shotgun shoots half as wide when it has not fired for 2 seconds |
 | AK-47 / M4A1 | T / SWAT | $2500 / $3100 | 30/90 | |
 | AWP | Both | $4750 | 10/30 | Scope with right click; no-scope shots work too |
 | RPG | Both | $10000 | 1/14 | Rocket with splash damage (your own rocket hurts you at half damage) |
 | Kevlar / + Helmet | Both | $650 / $1000 | | |
 | Defuse Kit | SWAT | $400 | | Defuse in 5 s instead of 10 s |
+| Grenade | Both | $300 | 1 | Blows up 1.7 s after the throw and hurts everyone within 7 m that no wall protects, yourself too: 94 at the feet, 53 at 3.5 m, 30 at 5 m, with armor about 60% of that |
+| Smoke grenade | Both | $300 | 1 | A cloud nobody sees through (bots neither) for 16 s; it puts out fire |
+| Flashbang | Both | $200 | 2 | Blinds everyone who sees it for up to 4.5 s, friends and yourself too |
+| Decoy | Both | $50 | 1 | Lies there and shoots like your gun for 14 s; bots come to look |
+| Molotov | Both | $400 | 1 | Burns on the ground for 7 s and hurts everyone in it |
+
+**Grenades** (since 1.22.11, the plain one since 1.22.12): at most 4 at a time. They are kept from round to round by whoever survives.
+Since 1.22.13 they are thrown twice as hard: 36 m/s with the left button and half of that with the right one (`FarSpeed` in
+`Grenades.cs`; before it was 18 and 7.5). Over open ground, looking straight ahead, a smoke grenade lies still 67 m or 25 m
+away, and the plain one goes off 56 m or 24 m away. Where the match runs decides how hard, so an online room throws like the
+server's version. Grenades stay on the map: over the outer walls they come back as if the walls went on up (`GameMap.FindEdge`).
 
 **Selling:** the bottom of the buy menu sells your own guns back (not the knife), in your spawn during the first
 30 seconds of a round: the full price in the round you bought the gun, half the price after that. The free starting
@@ -435,9 +533,19 @@ pistol gives nothing.
 **INVENTORY** in the main menu lets you pick a skin for every weapon, with a turning 3D preview.
 Hover a skin to preview it and click to equip it; the choice is saved. Bots carry random skins.
 
+**Free skins are earned** (since 1.22.17): every weapon's Desert Camo, Jungle, Urban Digital and Arctic, and the Birthday RPG,
+which cost no Tokens. **Five kills with a weapon unlock one of its free skins, with the knife one kill is enough**, and you
+pick which one: the inventory shows a padlock and "3/5 kills", then **UNLOCK** and a green dot beside the weapon (and a note
+during the match). Kills count in every match except the tutorial, against bots and people, in LAN and online games too.
+What you wore before stays yours, and the default look needs nothing. The kills and the skins unlocked are kept with the
+account (an online account has them on every device), a guest's on this device (`FreeSkins.cs`).
+
 Every weapon has: Default, Desert Camo, Jungle, Urban Digital, Arctic, Gold and Pink Scribble (75 Tokens each, the
 knife's 100), and the neon wraps Neon Cyan, Neon Pink, Neon Green and Neon Yellow (a dark circuit pattern whose traces
 glow; 90 Tokens each, the knife's 100). The knife also has the Balisong (a butterfly knife built in code, 750 Tokens).
+Some knives have their own moves in your hands, a different one each time: the karambits, the Balisongs, and since 1.22.16
+the **Bayonet** and the **Kukri** (`KnifeTricks.cs`: two ways to come out, three tricks on F and two strokes each; how fast
+and hard a knife hits is the same for all of them).
 Custom skins: AWP_1skin (AWP), and skins with their own model:
 nogektestskin and karambit (knife), digle (Desert Eagle), Web (RPG) and AWPOLD (AWP: the older AWP with the green
 AWP1Skin body, `AWPOLD.blend`).
@@ -478,7 +586,7 @@ A skin folder can hold any of these:
 (the karambit uses `[0, 0, 180]`). The game first points every model's blade or barrel forward by itself, then adds this turn.
 A rifle or launcher turned this way still takes the weapon's usual place (the RPG's Web skin uses `[0, 180, 0]`).
 
-**The Birthday RPG** (since 1.22.9; free, in the inventory) is a party popper with a cake on top that shoots bitcoins: the
+**The Birthday RPG** (since 1.22.9; free: since 1.22.17 for five kills with the RPG) is a party popper with a cake on top that shoots bitcoins: the
 coin flips through the air with a trail of confetti, and bursts into confetti and small coins that bounce and lie on the
 floor for a moment (`PartyRocket.cs`, `PartyCoin.cs`, `Confetti.cs`; fewer pieces on Medium, Low and phones). That is only
 for show: it flies, hits and hurts exactly like the plain RPG, whose explosion stays too. Games before 1.22.9 show another
@@ -507,9 +615,11 @@ Each gun keeps its own skin: a gun picked up from the ground looks the way it di
 
 The **STICKERS** row under the inventory's 3D preview puts up to 4 letters on a gun. Open a slot and click a letter
 to equip it. Each new letter costs **10 Tokens** to unlock on the online account and can be reused. Existing stickers
-keep their positions. Drag on the preview to move the selected sticker. Use **TURN** and **TILT** to reach other sides,
-and **SIZE** to resize it. **RESET PLACEMENT** returns it to its original slot. Placements stay with the gun across
-skins and are saved locally per account. Whoever picks up a dropped gun gets it with its stickers.
+keep their positions. Drag on the preview to move the selected sticker. **TURN** (or the mouse wheel) turns the sticker
+where it is, by up to 180 degrees either way, and **SIZE** resizes it; the gun stands still (since 1.22.14; before, TURN and
+TILT turned the gun). **LEFT**, **TOP**, **RIGHT** and **BOTTOM** show the gun's other sides. **RESET PLACEMENT** returns it
+to its original slot, upright. Placements stay with the gun across skins and are saved locally per account. Whoever picks up
+a dropped gun gets it with its stickers. Games older than 1.22.14 show a turned sticker upright in the same place.
 
 Other players see your stickers in LAN games. With a game from before stickers (1.22) everything plays as before;
 only the stickers do not show. Online rooms show other players' stickers once their game server runs this version;
@@ -606,10 +716,43 @@ map (a spare copy parked beside it), an object with several materials becomes on
 whose faces point inwards (Blender draws both sides, the game only the front) is turned outwards. Pictures the
 `.blend` cannot find (made on another computer, with a "текстури" folder) are looked for by name in `Art/Textures`.
 
+**Street** (since 1.22.11) began as a script's work from the owner's drawing on paper:
+`blender -b --factory-startup --python Tools/street_map.py` builds `Art/Blender/street_built.blend`. That script says what
+stands where; the models are in `Tools/street/` (houses, the lorry, vehicles, furniture, trees, signs and so on), each one
+a function of its own, and `blender -b --factory-startup --python Tools/street_models.py -- "Art/Blender/Street models"
+[part of a name]` saves every model as a `.blend` of its own (233 of them). Since 1.22.15 the game's Street is the owner's
+own: `street_map.blend`, `street_closedA.blend` and `street_closedB.blend`, that map with things added and moved by hand in
+Blender. Since 1.22.18 it has twice the area, 127 by 91 metres instead of 90 by 65:
+`blender -b -Y --factory-startup --python Tools/street_bigger.py` makes the three files anew out of the owner's own, kept as
+`street_small.blend`, `street_small_closedA.blend` and `street_small_closedB.blend`. The two houses, the lorry and all the
+owner put in stay as big as they are and move apart, and what lies between them is laid out from the tables in that script:
+a shop to walk through, a market, a barn with a loft, garages, a vegetable garden, a playground and road works are new. It
+writes over all three files, so do not run it again after changing them in Blender. `powershell -ExecutionPolicy Bypass -File Tools/export_maps.ps1 street` brings all three into the game (about six
+minutes: the light copies below). `Tools/maps/street.json` gives the owner's pillar in the house a colour and hangs the wall
+clock on it. Older games have a Street with other walls, so rooms and LAN
+games on it take only games since 1.22.18; and what bots learned on the smaller one is kept apart from the new one's
+(`LearnedAs` in `GameMap.cs`).
+
+Its walls named `Block_...` are invisible: people and bots stop at them, bullets, grenades and looks go through (any
+Blender map can have such walls). `-ds-test walk` works out where on a map (`-ds-map`) a person can get to and where they
+would be stuck, and draws it (`walk.png`, with `-ds-capture`); with `-ds-closed-site A|B` it also lists every way onto the
+closed side (`-ds-quit-done` ends the game when the test is done, about half a minute; a small hider's walk, two minutes).
+
+**Models from BlenderKit in a map** (Street's hay bale, money, lamp, boxes, fences and so on) are made for pictures: tens
+of thousands of faces and many big pictures each. `Tools/map_props.py` makes light copies of them while the map is exported
+(1.3 million triangles become 13 thousand, all on one picture), and the map itself is exported without them. They go to
+`Maps/<map>/props`, which the game puts into the map; small things that lie about are named `... Litter`, and people and
+bullets go through them. BlenderKit's licence (Royalty Free) allows such models in a game, but **not as open files in a
+public repository**: `Maps/street/props`, `closedA` and `closedB` are in `.gitignore`, as the owner's `.blend` files must
+stay out too. A copy of the project without them still works: Street is a little barer, and the game walls a closed site off
+itself.
+
 **Closed versions.** A map can have its own version for small matches with one site's half shut, made by hand:
 `<map>_closedA.blend` / `<map>_closedB.blend` (Dune, Village, Halloween, Industrial: `industrialClosed_A.blend` and `industrial_closedB.blend`), exported to
-`Maps/<map>/closedA` and `closedB` (they share the map's textures). When a small match closes that site the game
-loads that version instead of building walls, checks that no spawn can walk onto the closed site (if one can, it
+`Maps/<map>/closedA` and `closedB` (they share the map's textures). Street's (`street_closedA.blend`, `street_closedB.blend`)
+hold only what they add to the normal map, its fences (`"adds"` in their `parts.json`), and a piece of fence more across the
+gap each had left at the crashed cars (`Tools/maps/street_closedA.json`, `street_closedB.json`: `"fences"`). When a small match closes that site
+the game loads that version instead of building walls, checks that no spawn can walk onto the closed site (if one can, it
 says where the way in goes, in Blender's coordinates, and adds its own walls too), and marks the half nobody can
 reach for the bots. Maps and sites without one get the game's walls as before.
 
@@ -626,7 +769,11 @@ The game reads the rest from objects with these names when the map loads:
 | `Site_Tiles` with `Decal_A`, `Decal_B` | The bombsites: the tiles nearer the painted A are site A, the others site B |
 
 Everything else is solid, except objects whose names contain Leaves, Web, Glow, Ghost or Water, and the houses'
-trim (House_Trim, Shutter_*, Roof_Ridge, Chimney_Cap), which would only narrow the gaps between houses. From these the game
+trim (House_Trim, Shutter_*, Roof_Ridge, Chimney_Cap), which would only narrow the gaps between houses. Bots see nobody
+through Leaves (big enough ones, not a tuft of grass). An object named `Window_...` is a window that bots do not shoot
+through (people do), with its glass beside it as `... Clear_Glass`; one for each window, as Street has them: the windows
+of the other maps' houses are all one object, painted on solid walls. `"windows"` in `Tools/maps/<map>.json` puts invisible
+ones, `Window_Hole_...`, across the holes in a wall that have nothing in them (Street's abandoned house). From these the game
 also bakes the bots' NavMesh, plans their routes to the sites, and draws the radar from above, leaving out objects
 named `...Ceiling...` (roofs over rooms people walk in, like site B's) so the radar shows the rooms. A new map also needs
 a line in `MapCatalog` (`GameMap.cs`) with its name, description and lighting (Halloween is lit as night).
@@ -648,11 +795,37 @@ a line in `MapCatalog` (`GameMap.cs`) with its name, description and lighting (H
 - **First shot:** a gun that has not fired for 3 seconds fires its next shot exactly where it is aimed, with no
   spread at all (the crosshair closes up to show it); not the pump shotgun's pellets. Bots get it too, but their
   own aim is still not perfect.
+- **The pump shotgun** spreads its pellets 15% less since 1.22.10 (3.825 degrees, 4.675 running). One that has not fired for
+  **2 seconds** spreads them half as wide (`WeaponInstance.RestFactor`), standing or running; the crosshair shows it. In
+  the air it is as wild as ever.
+- **The USP's muffler** (since 1.22.10) is on every USP skin, painted to match. Its shots are quiet and hardly flash: players
+  hear them up to 45 m away instead of 110 m, and enemy bots notice them within 25 m instead of 60 m. The damage is the same.
+- **Shooting through things** (since 1.22.11): bullets go through doors, planks, thin walls and the corners of crates and lose
+  some of their damage there (20% to 65%, by the thickness), through three things at most. How thick a thing may be depends
+  on the gun (`Pierce` in `WeaponData.cs`: 22 cm for the pump shotgun, 28 to 32 cm for pistols and submachine guns, 45 cm
+  Desert Eagle, 50 to 55 cm rifles, 80 cm SVD, 95 cm AWP). The knife and the RPG do not. The kill feed says WALLBANG.
+- **Bots and grenades** (since 1.22.11): they buy up to three with the money left after gun and armor (in the first round some
+  take them instead of armor). Since 1.22.14 they know throws by heart, as players do (`BotController.Lineups.cs`): while
+  everyone waits for the round to start, each works out what it throws from where on its way: at the places the other side's
+  people like to stand, just before its way comes in sight of them, round the corners, and onto the ways the others come by at
+  that time. They tell each other where they see someone and throw there (that is what they keep the plain grenade for; it
+  reaches 25 m, a molotov 45 m), and at whoever defuses the bomb; they put smoke between themselves and someone far away, over
+  the plant and over the defuse. They keep flashbangs out of their teammates' eyes and look away from their own. All bots
+  together take at most 2 ms of a frame for working throws out.
+- **Bots, leaves and windows** (since 1.22.16): bushes and the crowns of trees hide you from bots as they hide you from people;
+  bullets, grenades and people go through them as before. Bots do not shoot or throw through windows, with glass or boards in
+  them, open or empty. Someone they see behind one they go after through the door, or watch from their post (Terrorists on
+  their way to a site carry on); shot at through one, they first get out of the way behind something near, and come then.
+  People do shoot through windows.
 - Each round every Terrorist bot goes for site A or B, each with a 50% chance; the bomb goes where its carrier
   went.
 - Everyone moves like a person: legs walk and run in step with their speed, bend into a squat when crouching
   (a smaller target, head included), tuck up in a jump, and on death the knees give way and the body falls away
   from whoever shot it, arms and gun over its head. Bots sometimes crouch while holding an angle.
+- **Bots reload in cover** (since 1.22.10, on every difficulty): with an enemy about they run behind the nearest thing that
+  hides them (a wall, a crate, a car), crouch if it is low, and come back when the gun is loaded. At their post they step
+  behind something near, or crouch. With nothing to hide behind they dodge from side to side, and if an enemy comes close
+  they pull the pistol. SWAT do not hide while a planted bomb is about to go off.
 - Free ammo at the start of every round (from round 2): pistols +20, Uzi +48, MP5 / AK-47 / M4A1 +40, pump shotgun +8,
   AWP +10, SVD +15, RPG +5 reserve ammo (set per weapon by `RoundAmmoBonus` in `WeaponData.cs`).
 
@@ -676,16 +849,30 @@ All in `Assets/Scripts`:
 | `WeaponData.cs` | Weapon stats and prices |
 | `GameUI.cs` | Menus, HUD, buy menu, scoreboard (IMGUI) |
 | `Rocket.cs` | RPG rocket flight and explosion damage |
+| `GameManager.Modes.cs`, `BotController.Modes.cs`, `GameUI.Modes.cs` | Deathmatch and hide and seek: their rules, how bots play them, what the screen shows |
+| `Grenades.cs`, `GrenadeModels.cs`, `Combatant.Grenades.cs`, `BotController.Grenades.cs`, `BotController.Lineups.cs`, `Splinters.cs` | The five grenades: flight and effects, their models, carrying and throwing them, bots, the bits a blast throws about |
+| `NetSession.Extras.cs` | What 1.22.11 and 1.22.12 add to the network messages (grenades, modes), so that older games still understand the rest |
+| `NetSession.Parts.cs` | Messages too big for one packet, in pieces (matches with more than 10 players in a team, since 1.22.17) |
+| `GameManager.Crowd.cs`, `NetSession.Crowd.cs`, `Everyone.cs` | Matches without any player limit (since 1.22.18): how the bots come in while the match runs, what guests are sent of so many, and where everyone stands, read once a frame |
+| `FreeSkins.cs` | The kills that unlock the free skins (since 1.22.17) |
+| `SmokeCloud.cs`, `Shaders/Smoke.shader` | A smoke grenade's cloud: one mesh, lit and turned by the graphics card (since 1.22.16; inside one, Intel graphics draw 2.5 times as many frames) |
+| `BotController.Cover.cs`, `BotController.Windows.cs` | How bots reload in cover, and what they do about windows |
+| `ViewModelInspect.cs`, `KarambitSpin.cs`, `Balisong.cs`, `KnifeTricks.cs` | How weapons come out and are looked over on F; the knives' own moves |
+| `GameUI.Trade.cs` | The TRADE screen (the server's side is `online-server/trades.py`) |
+| `SelfTests.cs`, `SelfTests.Modes.cs` | Checks started with `-ds-test` (below) |
 | `WeaponSkins.cs`, `SkinPreview.cs` | Pistol skins, the equipped choice, and the inventory's 3D preview |
 | `WeaponStickers.cs`, `StickerSpots.cs`, `StickerSearch.cs`, `GameUI.Stickers.cs`, `NetSession.Stickers.cs` | Stickers: the letters chosen for each weapon (saved), putting them on guns, where they go on any gun model, the inventory's STICKERS row and letter picker, and stickers in network games |
 | `GameUI.Admin.cs` | The admin panel (admin accounts only; the server's side is `online-server/admin.py`) |
+| `GameUI.Promo.cs` | Promo codes: the PROMO CODE screen, and the admin panel's page that makes them (the server's side is `online-server/promo.py`) |
+| `Resources/Fonts/LiberationSans.ttf` | The letters of the browser version (Liberation Sans, SIL Open Font License, its text beside it): a browser lends a game no fonts, and the one inside Unity has no Ukrainian letters |
 | `Tutorial.cs`, `GameUI.Halloween.cs` | The tutorial's steps and training bot; its panel, the tutorial offer, buying skins with Tokens |
 | `Ballistics.cs`, `Effects.cs`, `SoundFX.cs`, `WeaponModels.cs` | Hitscan, visuals, generated sounds, gun models |
-| `GameSettings.cs` | Graphics quality, frame limit, FPS counter, sensitivity (saved) |
+| `GameSettings.cs` | Graphics quality, frame limit, FPS counter, volume, sensitivity (saved) |
 | `Accounts.cs` | Accounts on this computer: sign up, log in (hashed passwords), each account's skins and friends |
 | `Friends.cs` | Friend requests and who is online on the network (its own thread, so it runs in the background too) |
 | `GameInput.cs`, `TouchControls.cs` | All player input in one place: keyboard and mouse, or the on-screen controls on a phone |
 | `VisibilityCuller.cs` | Skips drawing players hidden behind walls, tested right before each frame |
+| `MapShadows.cs` | The maps' shadows from light meshes of their own (since 1.22.18; on Intel graphics Street runs a third faster) |
 | `EffectPool.cs` | Reuses effect and sound objects instead of creating new ones per shot |
 | `RenderScaler.cs` | Draws the 3D view at the chosen 3D resolution and stretches it to the screen |
 | `PerfStats.cs` | FPS, CPU and GPU time per frame, draw-call counts (FPS counter and `-ds-perf`) |
@@ -693,7 +880,7 @@ All in `Assets/Scripts`:
 Test options for the built game: `-ds-perf` logs FPS, CPU/GPU time, draw batches and how many players in view were
 drawn every 5 s, `-ds-nocull` turns the wall culling off for comparing, `-ds-quality low|medium|high`,
 `-ds-fps <limit>` and `-ds-scale <0.25-1>` set graphics for one run without saving, `-ds-autostart -ds-side spectate`
-starts a bots-only match, `-ds-map <dune|village|christmas|industrial|bone>` plays that map (not saved; a hidden one such as halloween only in a
+starts a bots-only match, `-ds-map <dune|village|christmas|industrial|bone|street>` plays that map (not saved; a hidden one such as halloween only in a
 build that has its files),
 `-ds-radar-png <file>` saves the map's radar picture, `-ds-view "x,y,z,tx,ty,tz;..."` shows the map from these
 camera spots (looking at the second point, 2 s each, without the menu; one screenshot each with `-ds-capture`),
@@ -710,8 +897,20 @@ accepts every request and `-ds-hide-status on|off` sets the online status (two g
 when its window is not in front. Tests skip the log-in screen
 (`-ds-account-screen [signup]` shows it); `-ds-login <nickname> <password>` logs in (signing up when there is no such
 account), and `-ds-accounts-file <file>` keeps test accounts out of the real `accounts.json`.
-`-ds-difficulty <easy|normal|hard|extreme>` sets the bots, `-ds-players <1-5>` the players per team, and
-`-ds-attack <a|b>` sends the Terrorist bots to that site every round. `-ds-tutorial` starts the tutorial at once, and
+`-ds-difficulty <easy|normal|hard|extreme>` sets the bots, `-ds-players <n>` or `<terrorists>v<swat>` the players per team (any number), and
+`-ds-attack <a|b>` sends the Terrorist bots to that site every round. `-ds-mode <bomb|deathmatch|hideseek>` plays that mode
+(`-ds-mode-time <seconds>` and `-ds-hide-time <seconds>` make it shorter, `-ds-seeker me|bot|guest|<name>` says who seeks first,
+`-ds-no-small-hiders` keeps whoever hides as big as everyone), `-ds-no-grenades` plays without grenades, `-ds-bot-grenades` logs what
+bots do with theirs (`-ds-bot-grenades-for t|swat` gives them only to that team's bots), and `-ds-test wallbang|grenades|frag|aim|throws|net-grenades|mode|walk|small|stickers` checks shooting through
+things, the grenades (all of them, whom the plain one hurts, how well bots throw them, where throws from all over the map end up, or as a LAN guest), the mode, where one can walk (in hide and seek: one of the small ones), how big those who hide are (in a LAN or online game: how big everyone is in that copy of it), or turned stickers, and writes it to the log.
+`-ds-test leaves|windows|smoke|knives` checks what bots see through leaves, whether they shoot through any window (Street; with
+`-ds-windows <first> <how many>` also what they do about someone behind each of these), how fast smoke is drawn (alone, with
+`-ds-fps 0`), or shows every move of the knife in hand (`-ds-hold knife -ds-equip Knife Kukri`; `-ds-knife <name>` one of them,
+`-ds-knife-steps <n>` in so many pictures, `-ds-knife-fps <n>` so many a second; `-ds-knife-busy` cuts the tricks short with hits, other weapons, a grenade and death instead and checks that the knife comes back). `-ds-see-through-leaves` and `-ds-shoot-through-windows` give bots back what they
+could until 1.22.15, to compare. `-ds-test run|fourth|free|big|limit` checks hiding bots that see the seeker (`-ds-seeker me`), that every
+fourth one found seeks too, the kills that unlock free skins (it saves them: use another `-ds-accounts-file`), and a match with many
+players (where they start, how fast it runs), and how many players this account may have in a team. `-ds-test volume` measures how
+loud the game and a voice come out at several volumes (with `-ds-host`, and a guest: voices are only in network games), and `-ds-volume <percent>` sets the volume for one run. `-ds-tutorial` starts the tutorial at once, and
 `-ds-cheats-test` (logged in as an admin) turns every cheat on with the console, flies up and
 shoots with the aimbot, goes through three guns, dives through the floor, flies out of the spawn and buys there after
 the buy time, and logs what each cheat did; `-ds-pause-menu` opens the pause menu once the match is on, and
@@ -720,10 +919,11 @@ for everyone, and off again after that long. `-ds-tutorial-test` plays it throug
 `-ds-capture`) and presses FINISH. On a Blender map the log says how far it is to
 walk from each spawn to each site ("no way" means the bots cannot get there), `-ds-navmesh-obj <file>` saves
 where bots can walk as an `.obj`, and `-ds-hide <text>` stops drawing the map parts whose names contain it (with
-`-ds-perf`, to find what costs frame time).
+`-ds-perf`, to find what costs frame time); `-ds-part-shadows` lets every part of a map cast its own shadow, as until 1.22.17.
 Stickers: `-ds-stickers "all=ABCD;awp=Z_Z"` (or `none`) sets the stickers for one run without saving (a weapon id or
 name, or `all`; `_` an empty place; quote it), `-ds-sticker-picker <1-4> [letter]` (with `-ds-inventory <weapon>`)
-opens the letter picker on that place (and tries that letter on), `-ds-preview-yaw <degrees>` keeps the inventory's
+opens the letter picker on that place (and tries that letter on), `-ds-sticker-side <0-3>` shows the gun from the left, the top,
+the right or below there and `-ds-sticker-close` from near, as while a sticker is turned, `-ds-preview-yaw <degrees>` keeps the inventory's
 preview turned that way (270: the stickers' side) and `-ds-sticker-zoom` keeps it moved in on the stickers,
 `-ds-sticker-spots [folder]` logs where the stickers go on every gun model, how long finding it took and whether the
 stored places match (with a folder it also writes each model's triangles there), `-ds-sticker-gallery` shows an

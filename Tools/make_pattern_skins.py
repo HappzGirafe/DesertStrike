@@ -12,7 +12,7 @@ The skins (the game's own designs):
     a navy grip, a gunmetal barrel.
   - Ink Riot (USP, 400): a black-and-white street print. The slide is torn in two: the front white paper with
     "INK RIOT" in bold black ink, halftone dots and a barcode, the back black with "LOW STRIKE" in white. The frame
-    and the grip are black with white print, and an "LS" stamp on the grip.
+    and the grip are black with white print, and an "LS" stamp on the grip. Its muffler (1.22.10) says "SHHH".
   - Deep Contour (Glock-18, 300): a sea chart: the depths in bands of blue, contour lines in pale cyan (every fifth
     one bolder), a faint survey grid, little peak marks and a scale bar.
   - Synthwave (Glock-18, 450): a neon night: a striped sunset sun over dark mountains and a magenta grid on the
@@ -34,6 +34,7 @@ import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_usp_muffler as usp_muffler  # noqa: E402
 import make_whiteout_skins as ws  # noqa: E402  (the islands: Island, pack, set_uvs, world_faces, packed_picture)
 import paint2d as p2  # noqa: E402
 import whiteout_marks as wm  # noqa: E402  (the skins' stroke font)
@@ -390,6 +391,33 @@ def draw_ink_riot(designs, rng):
         splat(grip, rng, u, v, r, PAPER)
 
 
+def draw_ink_muffler(tube, rng):
+    """One side of the muffler, unrolled (v = 0 is its middle): paper torn off black at both ends, "SHHH" in the middle."""
+    step = 0.05
+    for row, v in enumerate(np.arange(tube.v0, -0.12, step * 0.87)):   # halftone along the lower edge, as on the slide
+        for u in np.arange(tube.u0 + (row % 2) * step / 2, tube.u1, step):
+            r = 0.024 * min(1.0, max(0.0, (-0.14 - v) / 0.22)) ** 0.8
+            if r > 0.002:
+                tube.disc(u, v, r, INK)
+    for end, inwards, width in ((tube.u0, 1, 0.42), (tube.u1, -1, 0.34)):
+        jag, v = [], tube.v0 - 0.1
+        while v < tube.v1 + 0.1:
+            jag.append((end + inwards * (width + 0.16 * v + rng.uniform(-0.04, 0.04)), v))
+            v += rng.uniform(0.025, 0.05)
+        tube.fill([(end - inwards * 0.1, tube.v0 - 0.1)] + jag + [(end - inwards * 0.1, tube.v1 + 0.1)], INK)
+    middle = (tube.u0 + tube.u1) / 2
+    tube.text("SHHH", middle + 0.03, -0.02, 0.36, "#9C9C9C", stroke=1.35)
+    tube.text("SHHH", middle, 0.0, 0.36, INK, stroke=1.35)
+    tube.text("LS-45", tube.u0 + 1.02, 0.27, 0.075, INK, stroke=1.1)
+    barcode(tube, tube.u1 - 0.95, tube.u1 - 0.55, 0.22, 0.315, INK, np.random.default_rng(46))
+    for u, v, r in ((tube.u0 + 0.75, -0.02, 0.04), (tube.u1 - 0.7, -0.1, 0.03)):
+        splat(tube, rng, u, v, r, INK)
+    for u, v, r in ((tube.u0 + 0.16, 0.12, 0.028), (tube.u1 - 0.13, -0.05, 0.024)):
+        splat(tube, rng, u, v, r, PAPER)
+    for v in (tube.v0, tube.v1):                 # black along the top and the bottom, where the two sides meet
+        tube.stroke([(tube.u0 - 0.1, v), (tube.u1 + 0.1, v)], 0.09, INK)
+
+
 # ------------------------------------------------------------------------------------------------ Deep Contour
 
 HILLS = [   # (u, v, height, spread): the sea floor's rises and hollows
@@ -576,6 +604,7 @@ SPECS = {
         "groups": {"slide": ["Cube.002"], "frame": ["Cube.003"], "grip": ["Cube.006"]},
         "plain": {"Cube.001": (INK, 0.4, 0.0), "Cube.008": (INK, 0.4, 0.0), "Cube.004": (INK, 0.4, 0.0),
                   "Cube.005": (PAPER, 0.4, 0.0)},
+        "muffler": (PAPER, draw_ink_muffler, (INK, 0.4, 0.0)),   # the tube's ground and drawing, and its ends
     },
     "contour": {   # the Glock: the slide and the frame painted; navy trigger guard, black sights
         "weapon": "glock", "picture": "Glock18_DeepContour", "out": "Glock18_DeepContour.blend",
@@ -640,6 +669,26 @@ def material(name, colour="#808080", roughness=0.5, metallic=0.0, emission=0.0, 
 def to_bytes(picture):
     """Floats 0..1, rows from the bottom -> 8-bit rows, top row first (as PNG stores them)."""
     return np.clip(np.round(picture * 255.0), 0, 255).astype(np.uint8)[::-1]
+
+
+def add_muffler(spec, folder, copy_dir):
+    """The USP's muffler (USP_Muffler.blend), its tube with a picture of its own: one side's design, on the far side
+    turned front to back like the slide's, so its text reads the right way there too."""
+    base, draw, ends = spec["muffler"]
+    parts = usp_muffler.add_to(folder)
+    tube, size = parts[usp_muffler.TUBE], 1024
+    half = math.pi / 2 * usp_muffler.RADIUS
+    design = Design(usp_muffler.TUBE_FRONT, usp_muffler.TUBE_BACK, -half, half, 0.0, size / (4 * half) * 1.3, base, False)
+    draw(design, np.random.default_rng(20261228))
+    along, near, up, _ = usp_muffler.picture_grid(size, size)
+    u = np.where(near, along, usp_muffler.TUBE_FRONT + usp_muffler.TUBE_BACK - along)
+    image = ws.packed_picture(spec["picture"] + "_Muffler", to_bytes(design.sample(u, up)), copy_dir)
+    usp_muffler.own_picture(tube)
+    looks = {usp_muffler.TUBE: material(spec["picture"] + " Muffler", roughness=spec["roughness"], metallic=spec["metallic"], image=image),
+             usp_muffler.CAP: material(spec["picture"] + " Muffler Cap", *ends)}
+    for name, look in looks.items():
+        parts[name].data.materials.clear()
+        parts[name].data.materials.append(look)
 
 
 def main():
@@ -720,6 +769,8 @@ def main():
         obj.data.materials.append(mat)
         for poly in obj.data.polygons:
             poly.material_index = 0
+    if "muffler" in spec:
+        add_muffler(spec, os.path.dirname(source), copy_dir)
     bpy.data.orphans_purge(do_local_ids=True, do_linked_ids=True, do_recursive=True)
     bpy.context.scene["pattern_skin"] = f"Made by Tools/make_pattern_skins.py {key} from {os.path.basename(source)}"
     bpy.context.preferences.filepaths.save_version = 0   # making it again leaves no .blend1 behind

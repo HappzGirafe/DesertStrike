@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -37,6 +38,7 @@ public class OnlineUser
 public class RoomInfo
 {
     public string id, name, map, status, owner, owner_id, difficulty, code, closed_site;
+    public string mode;   // GameManager.ModeId (null: an API before 1.22.11, where every room plays with the bomb)
     public int team_size, terrorists, swat, max_players, players, spectators, rounds;
     public bool @private, friendly_fire, is_member, is_owner, server_online;
 
@@ -67,7 +69,7 @@ public class CaseInfo
 public class CaseWin
 {
     public string Item;        // the prize: "ak47/Neon Cyan", "character/Grinch", "glove/ice" or "tokens/250"
-    public string Duplicate;   // what the case rolled when the account had it already (its prize is Tokens), else ""
+    public string Duplicate;   // servers before 1.22.10: what the case rolled when the account had it already (its prize is Tokens), else ""
     public int Prize;          // the Tokens it gave, else 0
 }
 
@@ -100,6 +102,31 @@ public class MarketInfo
     public List<MarketSale> sold = new List<MarketSale>();
 }
 
+/// <summary>An offer to trade, as this account sees it (online-server/trades.py, 1.22.11): what it would give and what it
+/// would get.</summary>
+[Serializable]
+public class TradeOffer
+{
+    public int id;
+    public string nick;         // the other player
+    public bool mine;           // this account made it, and the other one has to answer
+    public List<ItemCount> give = new List<ItemCount>(), get = new List<ItemCount>();
+    public int give_tokens, get_tokens;
+    public string state;        // open, done, declined, cancelled or expired
+    public double at, ended_at; // seconds since 1970 (UTC)
+    public string lacking;      // "", or whose items (or Tokens) are not all there right now: "me", "them"
+
+    public bool Open => state == "open";
+}
+
+/// <summary>The account's trades: the rules, the open offers (made to it and by it, the newest first) and the last ended ones.</summary>
+[Serializable]
+public class TradeInfo
+{
+    public int tax_percent = 10, max_kinds = 8, max_count = 20, max_tokens = 100000, days = 7;
+    public List<TradeOffer> offers = new List<TradeOffer>();
+}
+
 /// <summary>The admin panel's view of a player's account (online-server/admin.py).</summary>
 [Serializable]
 public class AdminPlayer
@@ -107,16 +134,40 @@ public class AdminPlayer
     public string nick, created_at;
     public int tokens, today, day_limit, played;
     public List<string> owned = new List<string>();
+    public List<ItemCount> copies = new List<ItemCount>();   // 1.22.10 servers: the items they have more than once
     public List<ShopItem> shop = new List<ShopItem>();
+    public List<string> gifts = new List<string>();          // 1.22.11 servers: what can be given besides the shop's items
 }
 
+/// <summary>How many of an item ("ak47/Gold") an account has, when it has more than one (servers from 1.22.10).</summary>
+[Serializable] public class ItemCount { public string item; public int count; }
+
 [Serializable] public class AdminLogEntry { public double at; public string admin, target, action; }
+
+/// <summary>A promo code as admins see it (online-server/promo.py, 1.22.19): what it gives ("tokens/200", an item as "awp/Neon
+/// Cyan", or a look for all weapons as "wrap/Neon Cyan"), how many players used it and how many can (0: everyone), and which admin made it, when.</summary>
+[Serializable]
+public class PromoCode
+{
+    public int id, used, most;
+    public string code, gives, by;
+    public double at;
+}
+
+/// <summary>Every promo code there is, the newest first, and the items and the wraps a code can give.</summary>
+[Serializable]
+public class PromoCodes
+{
+    public int max_tokens = 100000, max_players = 1000000;
+    public List<PromoCode> codes = new List<PromoCode>();
+    public List<string> items = new List<string>(), wraps = new List<string>();
+}
 [Serializable] public class HealthInfo { public string status, game_version; public int protocol, servers, rooms_free, players_online; }
 
 [Serializable]
 public class RoomSettingsBody
 {
-    public string name = "", map = "dune", difficulty = "Normal", team = "t", closed_site = "B";
+    public string name = "", map = "dune", difficulty = "Normal", team = "t", closed_site = "B", mode = "bomb";
     public int team_size = 5, terrorists = 5, swat = 5, rounds = 8;   // team_size: the bigger team (older APIs read only that)
     public bool friendly_fire, @private;
 
@@ -150,7 +201,7 @@ public class OnlineClient : MonoBehaviour
     [Serializable] class AuthAnswer { public string token; public OnlineUser user; }
     [Serializable] class Error { public string detail; }
     [Serializable] class PlayedAnswer { public List<PlayedInfo> players = new List<PlayedInfo>(); }
-    [Serializable] class PresenceAnswer { public List<FriendInfo> friends = new List<FriendInfo>(); public bool hidden; public int requests, invites, played = -1; public string room_id; }
+    [Serializable] class PresenceAnswer { public List<FriendInfo> friends = new List<FriendInfo>(); public bool hidden; public int requests, invites, played = -1, trades = -1, traded = -1; public string room_id; }
     [Serializable] class FriendsAnswer { public List<FriendInfo> friends = new List<FriendInfo>(); public List<RequestInfo> incoming = new List<RequestInfo>(), outgoing = new List<RequestInfo>(); }
     [Serializable] class RoomsAnswer { public List<RoomInfo> rooms = new List<RoomInfo>(); public int servers, rooms_free; }
     [Serializable] class JoinAnswer { public RoomInfo room; public string udp_host, join_ticket; public int udp_port, protocol; }
@@ -179,22 +230,29 @@ public class OnlineClient : MonoBehaviour
         public string won, duplicate;   // POST /tokens/open: the prize, and (a case with odds) the item it replaced
         public int prize;               // the Tokens a case with odds gave
         public List<string> owned = new List<string>();
+        public List<ItemCount> copies = new List<ItemCount>();   // 1.22.10: how many of each item it has more than once
         public List<string> selling = new List<string>();   // 1.22.8: the account's items up for sale on the market
         public List<ShopItem> shop = new List<ShopItem>();
         public List<CaseInfo> cases = new List<CaseInfo>();
     }
     [Serializable] class MarketAnswer { public MarketInfo market; public int listed; public string bought; }
+    [Serializable] class TradeAnswer { public TradeInfo trades; public int offered, traded; }
+    [Serializable] class TraderAnswer { public string nick; public List<ItemCount> items = new List<ItemCount>(); }
+    [Serializable] class TradeBody { public int id; }
+    [Serializable] class OfferBody { public string nick; public List<ItemCount> give, get; public int give_tokens, get_tokens, instead_of; }
     [Serializable] class SellBody { public string item; public int price; }
     [Serializable] class SaleBody { public int id; }
-    [Serializable] class MatchBody { public int kills, rounds; public bool won; public float seconds; public string difficulty; }
+    [Serializable] class MatchBody { public int kills, rounds; public bool won; public float seconds; public string difficulty, mode; }
     [Serializable] class CaseBody { public string @case; }
     [Serializable] class AdventBody { public int season, day; }
-    [Serializable] class BuyBody { public string weapon, skin; }
+    [Serializable] class BuyBody { public string weapon, skin; public bool another; }
     [Serializable] class AdminTokensBody { public string nick; public int amount; }
-    [Serializable] class AdminSkinBody { public string nick, weapon, skin; public bool owned; }
+    [Serializable] class AdminSkinBody { public string nick, weapon, skin; public bool owned; public int count; }
     [Serializable] class AdminNickBody { public string nick; }
     [Serializable] class AdminCodeAnswer { public string nick, code; public int hours; }
     [Serializable] class AdminLogAnswer { public List<AdminLogEntry> entries = new List<AdminLogEntry>(); }
+    [Serializable] class NewPromoBody { public string code, gives; public int most; }
+    [Serializable] class PromoIdBody { public int id; }
     [Serializable] class LanPassAnswer { public string pass; public int seconds; }
     [Serializable] class LanPassCheck { public bool admin; public string nick; }
     [Serializable] class PassBody { public string pass; }
@@ -249,7 +307,9 @@ public class OnlineClient : MonoBehaviour
     public string LastEarnedNote { get; private set; }
     readonly HashSet<string> ownedSkins = new HashSet<string>();
     readonly HashSet<string> selling = new HashSet<string>();
+    readonly Dictionary<string, int> copies = new Dictionary<string, int>();   // the items the account has more than once
     // JSON names looked for in an answer: JsonUtility leaves a list out of an answer that has none (an older server).
+    const string CopiesKey = "\"copies\"";
     const string SellingKey = "\"selling\"";
     const string MarketKey = "\"market\"";
     readonly Dictionary<string, int> skinPrices = new Dictionary<string, int>();
@@ -266,6 +326,14 @@ public class OnlineClient : MonoBehaviour
     /// <summary>Whether the account has this skin (or character, "character", or gloves, "glove"): bought with Tokens,
     /// won from a case, or given by an Advent door or an admin.</summary>
     public bool Owns(string weapon, string skin) => ownedSkins.Contains(weapon + "/" + skin);
+
+    /// <summary>Whether this online server lets an account have an item more than once (from 1.22.10): cases give another one
+    /// instead of Tokens, and the shop and the market sell another one.</summary>
+    public bool KnowsCopies { get; private set; }
+
+    /// <summary>How many of an item ("ak47/Riptide") the account has: 0, 1 or more. Those up for sale do not count.</summary>
+    public int CopiesOf(string item) =>
+        item == null || !ownedSkins.Contains(item) ? 0 : copies.TryGetValue(item, out int count) ? count : 1;
 
     /// <summary>A skin's price in Tokens (the server's, else <paramref name="fallback"/>, skin.json's).</summary>
     public int PriceOf(string weapon, string skin, int fallback) => skinPrices.TryGetValue(weapon + "/" + skin, out int price) ? price : fallback;
@@ -287,7 +355,8 @@ public class OnlineClient : MonoBehaviour
         foreach (var owned in answer.owned) ownedSkins.Add(owned);
         // The Ice gloves may have come (a case, an admin) or become known (just logged in): the hands are built again.
         if (ownedChanged) GloveSkins.OwnershipChanged();
-        if (ownedChanged || OwnedItems.Count != ownedSkins.Count)
+        KnowsCopies = text.Contains(CopiesKey);
+        if (UseCopies(answer.copies) || ownedChanged || OwnedItems.Count != ownedSkins.Count)
         {
             OwnedItems.Clear();
             OwnedItems.AddRange(ownedSkins);
@@ -305,6 +374,17 @@ public class OnlineClient : MonoBehaviour
         foreach (var item in answer.shop) skinPrices[item.weapon + "/" + item.skin] = item.price;
         if (answer.cases != null) Cases = answer.cases;
         Advent = answer.advent;
+    }
+
+    // How many of each item the account has, from an answer (none in an older server's). Whether that changed.
+    bool UseCopies(List<ItemCount> now)
+    {
+        now ??= new List<ItemCount>();
+        now.RemoveAll(entry => entry == null || string.IsNullOrEmpty(entry.item) || entry.count < 2);
+        if (now.Count == copies.Count && now.TrueForAll(entry => copies.TryGetValue(entry.item, out int had) && had == entry.count)) return false;
+        copies.Clear();
+        foreach (var entry in now) copies[entry.item] = entry.count;
+        return true;
     }
 
     void Earned(int amount, string note = null)
@@ -351,11 +431,12 @@ public class OnlineClient : MonoBehaviour
     }
 
     /// <summary>A match this game ran (against bots, or a LAN game) is over: the API pays for it (capped a day).</summary>
-    public void ReportMatch(int kills, bool won, int rounds, float seconds, string difficulty)
+    public void ReportMatch(int kills, bool won, int rounds, float seconds, string difficulty, string mode)
     {
         if (!LoggedIn) return;
-        Debug.Log($"[Online] Match over ({kills} kills, {(won ? "won" : "lost")}, {difficulty} bots): asking for Tokens");
-        Ask(null, "POST", "/tokens/match", new MatchBody { kills = kills, won = won, rounds = rounds, seconds = seconds, difficulty = difficulty }, text =>
+        kills = Mathf.Min(kills, mode == GameManager.ModeId(GameMode.Deathmatch) ? 255 : 60);   // tokens.py: MAX_KILLS. It pays for no more, and believes no more
+        Debug.Log($"[Online] Match over ({mode}, {kills} kills, {(won ? "won" : "lost")}, {difficulty} bots): asking for Tokens");
+        Ask(null, "POST", "/tokens/match", new MatchBody { kills = kills, won = won, rounds = rounds, seconds = seconds, difficulty = difficulty, mode = mode }, text =>
         {
             UseTokens(text);
             var answer = JsonUtility.FromJson<TokensAnswer>(text);
@@ -395,13 +476,14 @@ public class OnlineClient : MonoBehaviour
         });
     }
 
-    /// <summary>Buys a skin with Tokens; <paramref name="done"/> gets what went wrong, or null.</summary>
-    public void BuySkin(string weapon, string skin, Action<string> done)
+    /// <summary>Buys a skin with Tokens (<paramref name="another"/>: one more of one the account has already);
+    /// <paramref name="done"/> gets what went wrong, or null.</summary>
+    public void BuySkin(string weapon, string skin, bool another, Action<string> done)
     {
         string account = User?.id;
         tokenRevision++;
         busy++;
-        Ask(null, "POST", "/tokens/buy", new BuyBody { weapon = weapon, skin = skin }, text =>
+        Ask(null, "POST", "/tokens/buy", new BuyBody { weapon = weapon, skin = skin, another = another }, text =>
         {
             busy--;
             if (User?.id != account) return;
@@ -411,6 +493,84 @@ public class OnlineClient : MonoBehaviour
         {
             busy--;
             done?.Invoke(message);
+        });
+    }
+
+    // ----------------------------------------------------------------- promo codes (online-server/promo.py, 1.22.19)
+
+    /// <summary>Uses a promo code: what is on it goes to the account, once. <paramref name="done"/> gets what it gave, as a
+    /// case's prize ("awp/Neon Cyan", "wrap/Neon Cyan" for all weapons, or "tokens/200"), and null; or null and what went wrong.</summary>
+    public void UsePromoCode(string code, Action<CaseWin, string> done)
+    {
+        string account = User?.id;
+        if (account == null)
+        {
+            done?.Invoke(null, "Log in online to use a promo code.");
+            return;
+        }
+        tokenRevision++;   // a balance asked for before this must not hide what the code gave
+        busy++;
+        Ask(null, "POST", "/promo/use", new CodeBody { code = code }, text =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            UseTokens(text);
+            var answer = JsonUtility.FromJson<TokensAnswer>(text);
+            Debug.Log($"[Online] The promo code gave {answer.won} (now {Tokens} Tokens, {CopiesOf(answer.won)} of it)");
+            done?.Invoke(new CaseWin { Item = answer.won, Duplicate = "", Prize = answer.prize }, null);
+        }, (status, message) =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            Debug.Log($"[Online] The promo code was refused ({status}): {message}");
+            RefreshTokens();   // the balance asked for before was dropped (tokenRevision)
+            done?.Invoke(null, PromoProblem(status, message));
+        });
+    }
+
+    // An online server from before 1.22.19 does not know these addresses at all.
+    static string PromoProblem(long status, string message) =>
+        status == 404 && message == "Not Found" ? "This online server has no promo codes yet." : message;
+
+    /// <summary>Admins: every promo code, and what one can give; null until it was asked for (RefreshPromoCodes).</summary>
+    public PromoCodes PromoCodes { get; private set; }
+
+    /// <summary>Asks for the promo codes; <paramref name="failed"/> gets what went wrong, if anything did.</summary>
+    public void RefreshPromoCodes(Action<string> failed)
+    {
+        if (!IsAdmin || Busy) return;
+        int revision = tokenRevision;
+        Ask("admin-promo", "GET", "/admin/promo", null, text =>
+        {
+            if (revision == tokenRevision && IsAdmin) PromoCodes = JsonUtility.FromJson<PromoCodes>(text);   // else a newer answer is there, or on its way
+        }, (status, message) => failed?.Invoke(PromoProblem(status, message)));
+    }
+
+    /// <summary>Makes a promo code that gives <paramref name="gives"/> ("tokens/200", an item as "awp/Neon Cyan", or a wrap as
+    /// "wrap/Neon Cyan") to so many players (0: everyone), to each once. <paramref name="done"/> gets what went wrong, or null.</summary>
+    public void AdminMakePromo(string code, string gives, int most, Action<string> done) =>
+        PromoPost("/admin/promo", new NewPromoBody { code = code, gives = gives, most = most }, done);
+
+    /// <summary>Ends a promo code: nobody can use it any more, and whoever did keeps what it gave.</summary>
+    public void AdminEndPromo(int id, Action<string> done) => PromoPost("/admin/promo/remove", new PromoIdBody { id = id }, done);
+
+    void PromoPost(string path, object body, Action<string> done)
+    {
+        tokenRevision++;
+        busy++;
+        Ask(null, "POST", path, body, text =>
+        {
+            busy--;
+            if (!IsAdmin) return;
+            PromoCodes = JsonUtility.FromJson<PromoCodes>(text);
+            Debug.Log($"[Admin] {path} {JsonUtility.ToJson(body)}: now {PromoCodes.codes.Count} promo codes");
+            RefreshAdminLog();
+            done?.Invoke(null);
+        }, (status, message) =>
+        {
+            busy--;
+            Debug.Log($"[Admin] {path} refused ({status}): {message}");
+            done?.Invoke(PromoProblem(status, message));
         });
     }
 
@@ -511,6 +671,124 @@ public class OnlineClient : MonoBehaviour
         return answer;
     }
 
+    // ----------------------------------------------------------------- trading (online-server/trades.py, 1.22.11)
+
+    /// <summary>The account's offers to trade; null until GET /trades has answered for this account.</summary>
+    public TradeInfo Trades { get; private set; }
+    /// <summary>Offers of other players that wait for this account's answer (-1: a server without trading, or not known yet).</summary>
+    public int TradeCount { get; private set; } = -1;
+    /// <summary>Trades made since they were last looked at: other players accepted this account's offers, on this computer or
+    /// while it was off. GameUI empties it.</summary>
+    public readonly Queue<TradeOffer> NewTrades = new Queue<TradeOffer>();
+    int tradesMade = -1;                 // what GET /presence last said: another number is a trade made
+    double tradesSeenAt = -1.0;          // when the last trade already told about was made (kept per account; -1: not read yet)
+    const string TradesSeenKey = "DesertStrike.trades.seen.";
+    const string TradesKey = "\"trades\"";
+
+    /// <summary>Asks for the offers (and the Tokens and items with them). False when it does not ask now, as RefreshMarket.</summary>
+    public bool RefreshTrades(Action<string> done = null)
+    {
+        if (!LoggedIn || Busy || asking.Contains("trades")) return false;
+        int revision = tokenRevision;
+        string account = User.id;
+        Ask("trades", "GET", "/trades", null, text =>
+        {
+            if (revision == tokenRevision && User?.id == account)
+            {
+                UseTokens(text);
+                UseTrades(text);
+            }
+            done?.Invoke(null);
+        }, (code, message) => done?.Invoke(User?.id != account ? null : code == 404 ? "This online server has no trading yet." : message));
+        return true;
+    }
+
+    /// <summary>What a player has to trade: <paramref name="done"/> gets their nickname and items, or what went wrong.</summary>
+    public void AskTrader(string nick, Action<string, List<ItemCount>, string> done)
+    {
+        busy++;
+        Ask(null, "GET", "/trades/player?nick=" + UnityWebRequest.EscapeURL((nick ?? "").Trim()), null, text =>
+        {
+            busy--;
+            var answer = JsonUtility.FromJson<TraderAnswer>(text);
+            done(answer.nick, answer.items ?? new List<ItemCount>(), null);
+        }, (code, message) =>
+        {
+            busy--;
+            done(null, null, message);
+        });
+    }
+
+    /// <summary>Offers a player a trade (<paramref name="insteadOf"/>: as the answer to that offer of theirs, or 0).
+    /// <paramref name="done"/> gets the offer's id, or what went wrong.</summary>
+    public void OfferTrade(string nick, List<ItemCount> give, List<ItemCount> get, int giveTokens, int getTokens, int insteadOf, Action<int, string> done) =>
+        TradePost("/trades/offer", new OfferBody { nick = nick, give = give, get = get, give_tokens = giveTokens, get_tokens = getTokens, instead_of = insteadOf },
+                  answer => done?.Invoke(answer.offered, null), problem => done?.Invoke(0, problem));
+
+    /// <summary>Accepts an offer: the items and Tokens change hands at once.</summary>
+    public void AcceptTrade(int id, Action<string> done) => TradePost("/trades/accept", new TradeBody { id = id }, answer => done?.Invoke(null), done);
+
+    /// <summary>Declines an offer made to this account, or takes back one of its own.</summary>
+    public void DeclineTrade(int id, Action<string> done) => TradePost("/trades/decline", new TradeBody { id = id }, answer => done?.Invoke(null), done);
+
+    void TradePost(string path, object body, Action<TradeAnswer> ok, Action<string> fail)
+    {
+        string account = User?.id;
+        if (account == null)
+        {
+            fail?.Invoke("Log in online to trade.");
+            return;
+        }
+        tokenRevision++;   // as MarketPost
+        busy++;
+        Ask(null, "POST", path, body, text =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            UseTokens(text);
+            var answer = UseTrades(text);
+            Debug.Log($"[Online] Trade: {path} {JsonUtility.ToJson(body)} done (now {Tokens} Tokens, {OwnedItems.Count} kinds of items)");
+            ok?.Invoke(answer);
+        }, (code, message) =>
+        {
+            busy--;
+            if (User?.id != account) return;
+            Debug.Log($"[Online] Trade: {path} refused ({code}): {message}");
+            RefreshTrades();   // it may be over by now
+            fail?.Invoke(message);
+        });
+    }
+
+    TradeAnswer UseTrades(string text)
+    {
+        var answer = JsonUtility.FromJson<TradeAnswer>(text);
+        if (answer.trades?.offers == null || !text.Contains(TradesKey)) return answer;
+        Trades = answer.trades;
+        TradeCount = Trades.offers.FindAll(o => o.Open && !o.mine).Count;
+        // The trades made since the last time (the first time on this computer: only from now on).
+        if (tradesSeenAt < 0.0 && !testApi)
+            double.TryParse(PlayerPrefs.GetString(TradesSeenKey + User.id, "-1"), NumberStyles.Float, CultureInfo.InvariantCulture, out tradesSeenAt);
+        double newest = Math.Max(0.0, tradesSeenAt);
+        foreach (var offer in Trades.offers)
+        {
+            if (offer.state != "done") continue;
+            if (tradesSeenAt >= 0.0 && offer.ended_at > tradesSeenAt) NewTrades.Enqueue(offer);
+            newest = Math.Max(newest, offer.ended_at);
+        }
+        if (newest == tradesSeenAt) return answer;
+        tradesSeenAt = newest;
+        if (!testApi) PlayerPrefs.SetString(TradesSeenKey + User.id, newest.ToString("R", CultureInfo.InvariantCulture));
+        return answer;
+    }
+
+    void ForgetTrades()
+    {
+        Trades = null;
+        TradeCount = tradesMade = -1;
+        tradesSeenAt = -1.0;
+        NewTrades.Clear();
+    }
+
     // An online room's match is paid by the API when its game host reports the end: a few seconds after the match,
     // the tokens are asked for again and the difference shown.
     void WatchRoomMatchTokens(float now)
@@ -566,9 +844,10 @@ public class OnlineClient : MonoBehaviour
     public void AdminTokens(string nick, int amount, Action<AdminPlayer, string> done) =>
         AdminAsk("POST", "/admin/tokens", new AdminTokensBody { nick = nick, amount = amount }, done);
 
-    /// <summary>Gives a player a skin of the shop, or takes it back.</summary>
-    public void AdminSkin(string nick, string weapon, string skin, bool owned, Action<AdminPlayer, string> done) =>
-        AdminAsk("POST", "/admin/skins", new AdminSkinBody { nick = nick, weapon = weapon, skin = skin, owned = owned }, done);
+    /// <summary>Gives a player this many of an item (one of the shop's, or a gift), or takes that many away. 0: as before
+    /// 1.22.11, one if the player has none, or all of them away (a server older than that does that for any number).</summary>
+    public void AdminSkin(string nick, string weapon, string skin, bool give, int count, Action<AdminPlayer, string> done) =>
+        AdminAsk("POST", "/admin/skins", new AdminSkinBody { nick = nick, weapon = weapon, skin = skin, owned = give, count = count }, done);
 
     /// <summary>A one-time code for a player who cannot log in (online-server/recovery.py): the admin passes it on, the
     /// player sets a new password with it (FORGOT PASSWORD? > I HAVE A CODE). done gets (code, hours, problem).</summary>
@@ -647,6 +926,7 @@ public class OnlineClient : MonoBehaviour
                 testNick = args[i + 1];
                 testPassword = args[i + 2];
                 testAction = args[i + 3];
+                Restoring = true;   // as with a saved login: an admin's things are not taken away until it is known who this is
                 if (i + 4 < args.Length && !args[i + 4].StartsWith("-")) testTeam = args[i + 4];
             }
             if (args[i] == "-ds-online-start" && i + 1 < args.Length) int.TryParse(args[i + 1], out testStartAt);
@@ -775,6 +1055,11 @@ public class OnlineClient : MonoBehaviour
                 Friends = answer.friends;
                 RequestCount = answer.requests;
                 InviteCount = answer.invites;
+                TradeCount = answer.trades;
+                if (answer.traded != tradesMade)   // the first time after the log-in, or a trade was made since
+                {
+                    if (answer.traded <= 0 || RefreshTrades()) tradesMade = answer.traded;
+                }
                 if (InviteCount > 0 && Invites.Count != InviteCount) nextFriends = 0f;
             });
         }
@@ -911,7 +1196,9 @@ public class OnlineClient : MonoBehaviour
         syncedProfile = JsonUtility.ToJson(CurrentProfile());
         nextPresence = nextRooms = nextFriends = 0f;
         Market = null;   // another account's market ("mine") until this one's comes
+        ForgetTrades();
         selling.Clear();
+        copies.Clear();
         MarketRevision++;
         RefreshTokens();
         Debug.Log($"[Online] Logged in as {user.nick}");
@@ -961,8 +1248,12 @@ public class OnlineClient : MonoBehaviour
         if (ownedSkins.Count > 0) GloveSkins.OwnershipChanged();   // the Ice gloves come off with the account
         ownedSkins.Clear();
         OwnedItems.Clear();
+        copies.Clear();
+        KnowsCopies = false;
         selling.Clear();
         Market = null;
+        PromoCodes = null;
+        ForgetTrades();
         MarketRevision++;
         AskLink = false;
         if (Accounts.IsOnline) Accounts.LogOut();
@@ -1256,6 +1547,7 @@ public class OnlineClient : MonoBehaviour
         name = room.name, map = room.map, difficulty = room.difficulty, team_size = room.team_size, terrorists = room.Terrorists,
         swat = room.Swat, rounds = room.rounds,
         friendly_fire = room.friendly_fire, @private = room.@private, closed_site = string.IsNullOrEmpty(room.closed_site) ? "B" : room.closed_site,
+        mode = string.IsNullOrEmpty(room.mode) ? "bomb" : room.mode,
     };
 
     public void InviteFriend(string userId, Action<string> done)
@@ -1338,7 +1630,7 @@ public class OnlineClient : MonoBehaviour
                 request.SetRequestHeader("Content-Type", "application/json");
             }
             request.downloadHandler = new DownloadHandlerBuffer();
-            request.SetRequestHeader("X-Game-Version", Application.version);
+            request.SetRequestHeader("X-Game-Version", Edition.Build);
             if (!string.IsNullOrEmpty(bearer)) request.SetRequestHeader("Authorization", "Bearer " + bearer);
             request.timeout = 12;
             yield return request.SendWebRequest();
@@ -1365,7 +1657,7 @@ public class OnlineClient : MonoBehaviour
             {
                 try
                 {
-                    detail = JsonUtility.FromJson<Error>(text)?.detail;
+                    detail = Edition.Named(JsonUtility.FromJson<Error>(text)?.detail);
                 }
                 catch (Exception)
                 {
@@ -1430,6 +1722,7 @@ public class OnlineClient : MonoBehaviour
             testLoggedIn = true;
             LogIn(testNick, testPassword, false, problem =>
             {
+                Restoring = false;
                 if (problem == null) return;
                 Debug.Log($"[Online] Test: log in failed ({problem}); signing up");
                 LogIn(testNick, testPassword, true, again =>
@@ -1450,7 +1743,7 @@ public class OnlineClient : MonoBehaviour
                 {
                     name = testNick + " room", map = gm.Map.Id, team_size = gm.TeamSize, terrorists = gm.TerroristCount, swat = gm.SwatCount,
                     difficulty = gm.Difficulty.ToString(), rounds = gm.RoundsToWin, friendly_fire = gm.FriendlyFire, team = testTeam,
-                    closed_site = gm.ClosedSiteSetting,
+                    closed_site = gm.ClosedSiteSetting, mode = GameManager.ModeId(gm.Mode),
                 }, problem => Debug.Log(problem == null ? "[Online] Test: room created" : "[Online] Test: could not create a room: " + problem));
             }
             else if (testAction == "join" && Rooms.Count > 0)

@@ -54,7 +54,7 @@ public class BotKnowledge : MonoBehaviour
     public int Matches { get; private set; }
 
     GameManager gm;
-    string mapId;
+    string mapId;                 // MapCatalog.LearnedAs
     // [team]: where people of that team got kills from, and where they stood (downloaded); and this run's own kills
     readonly List<Spot>[] kills = { new List<Spot>(), new List<Spot>() };
     readonly List<Spot>[] stands = { new List<Spot>(), new List<Spot>() };
@@ -77,7 +77,8 @@ public class BotKnowledge : MonoBehaviour
 
     void Update()
     {
-        if (gm.Map != null && gm.Map.Id != mapId) UseMap(gm.Map.Id);
+        string learned = gm.Map != null ? MapCatalog.LearnedAs(gm.Map.Id) : null;
+        if (learned != null && learned != mapId) UseMap(learned);
         if (gm.State != lastState)
         {
             // A match over, or left: what people did goes to the online server.
@@ -87,7 +88,7 @@ public class BotKnowledge : MonoBehaviour
             if (gm.State == MatchState.RoundEnd) preAims = favoured = 0;
             lastState = gm.State;
         }
-        if (gm.State != MatchState.Live || gm.Net.IsClient || Time.time < nextSample) return;
+        if (gm.State != MatchState.Live || gm.Net.IsClient || gm.Mode != GameMode.Bomb || Time.time < nextSample) return;
         nextSample = Time.time + 2f;
         foreach (var c in gm.Combatants)
             if (c.IsAlive && (c.IsHuman || learnFromBots)) Count(c.Team, 0, c.transform.position, Vector3.zero);
@@ -141,7 +142,7 @@ public class BotKnowledge : MonoBehaviour
         }
         best.Sort((a, b) => b.score.CompareTo(a.score));
         foreach (var (_, point) in best)
-            if (Ballistics.HasLineOfSight(eye, point))
+            if (Ballistics.CanSee(eye, point))
             {
                 preAims++;
                 return point;
@@ -161,6 +162,14 @@ public class BotKnowledge : MonoBehaviour
     /// <summary>A place where players of the other team often are: worth checking when hunting.</summary>
     public bool EnemyHaunt(Team team, Vector3 from, out Spot found) =>
         PickReachable(new List<Spot>(stands[TeamIndex(team == Team.Terrorists ? Team.Swat : Team.Terrorists)]), from, out found);
+
+    /// <summary>The strong spots of a team: where its players get their kills from, and where they mostly are (for grenades).</summary>
+    public IEnumerable<Vector3> SpotsOf(Team team)
+    {
+        int i = TeamIndex(team);
+        foreach (var s in Both(kills[i], freshKills[i])) if (s.Weight >= 0.25f) yield return s.Position;
+        foreach (var s in stands[i]) if (s.Weight >= 0.4f) yield return s.Position;
+    }
 
     static IEnumerable<Spot> Both(List<Spot> a, List<Spot> b)
     {

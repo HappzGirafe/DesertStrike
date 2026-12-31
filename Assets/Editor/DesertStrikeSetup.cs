@@ -201,8 +201,9 @@ public static class DesertStrikeSetup
     // The game's version (Application.version): shown by the systems, and online rooms need the server's release
     // (a fix like 1.21.1 plays with a 1.21 server). Phones only install a higher code over an older one: major * 10000
     // + minor * 100 + fix since the 1.20.1 beta (1.20 was 120, the beta 12001, 1.21 is 12100).
-    const string GameVersion = "1.22.9";
-    const int MobileVersionCode = 12209;
+    // It is the name players see; the number the online server goes by is Edition.Build.
+    const string GameVersion = "1.22.10";
+    const int MobileVersionCode = 12219;
 
     // Phones: always landscape (either way round).
     static void SetMobileSettings()

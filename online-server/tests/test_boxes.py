@@ -4,7 +4,8 @@ against an isolated in-memory account database, without a network: the owner's p
 box or buy one of the new skins), that the Knife box and the Glove box give only what the account lacks (never one it
 has up for sale on the market) and say when it has them all, that a prize the account has already becomes Tokens,
 that none of the boxes' items can be bought, that the new skins can (from 1.22.8), and that an admin can give and take
-them.
+them. From 1.22.10 every case has odds and Tokens in it, and a prize the account has already comes once more as a copy
+(AllOddsTests), while 1.22.8 and 1.22.9 get the answers they got.
 
 Run:  .venv/Scripts/python.exe tests/test_boxes.py      (from online-server/; prints the odds it measured)
 """
@@ -49,7 +50,22 @@ NEW_SHOP = {"mp5/Indigo Paisley": 350, "usp/Ink Riot": 400, "glock/Deep Contour"
 CASE_IDS = ["neon", "old", "knife", "gloves", "ice", "white", "ls"]   # as a 1.22.8 game is offered them
 TOKEN_PRIZES = {"tokens/100": 100, "tokens/250": 250, "tokens/500": 500, "tokens/1000": 1000}
 OLDER = (None, "1.19", "1.22.5", "1.22.7", "1.22.7.9")   # games that do not know the boxes (and a request without a version)
-NEWER = ("1.22.8", "1.22.10", "1.23", "2.0")
+NEWER = ("1.22.8", "1.22.9", "1.22.10", "1.23", "2.0")
+# Every case with odds, and Tokens in all of them (2026-12-28), for games from 1.22.10: the skins' chances, then the Tokens'.
+NEON_WEAPONS = ["knife", "glock", "usp", "tec9", "m1911", "deagle", "uzi", "mp5", "shotgun", "ak47", "m4a1", "awp", "rpg", "svd"]
+ALL_ODDS = {
+    "neon": ("Neon case", 85, {**{f"{weapon}/Neon {colour}": 16 / 14 for weapon in NEON_WEAPONS for colour in ("Cyan", "Pink", "Green", "Yellow")},
+                               "tokens/25": 20, "tokens/50": 10, "tokens/100": 4, "tokens/250": 2}),
+    "old": ("Old case", 120, {"knife/karambit": 3, "awp/AWPOLD": 2, "deagle/digle": 2, "knife/nogektestskin": 1,
+                              **{f"{weapon}/{look}": 2 for look in ("Gold", "Pink Scribble") for weapon in NEON_WEAPONS},
+                              "tokens/25": 18, "tokens/50": 11, "tokens/100": 5, "tokens/250": 2}),
+    "knife": ("Knife box", 600, {"knife/karambit": 16, "knife/Balisong": 8, "knife/Gold Karambit": 7, "knife/Gold Balisong": 7,
+                                 "knife/nogektestskin": 6, "knife/Bayonet": 6, "knife/Kukri": 6, "knife/Crimson Karambit": 4,
+                                 "knife/Crimson Balisong": 4, "tokens/100": 20, "tokens/250": 11, "tokens/500": 4, "tokens/1000": 1}),
+    "gloves": ("Glove box", 500, {"glove/shadow": 26, "glove/skulls": 20, "glove/rider": 14, "tokens/100": 22, "tokens/250": 12,
+                                  "tokens/500": 5, "tokens/1000": 1}),
+}
+WITH_ALL_ODDS = ("1.22.10", "1.22.11", "1.23", "2.0")
 ROLLS = 200_000          # rolls of the dice alone, for the White and LS boxes' odds
 KNIFE_OPENINGS = 6_000   # Knife box openings through the server (a skin case has no dice of its own to roll alone)
 SEED = 20261215
@@ -81,7 +97,7 @@ class BoxTests(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("CREATE TABLE users (id TEXT PRIMARY KEY, nick TEXT NOT NULL, nick_key TEXT NOT NULL, "
                         "created_at REAL NOT NULL DEFAULT 0, played_seconds REAL NOT NULL DEFAULT 0)")
-        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA)
+        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA + market.COPIES_SCHEMA)
         self.db.execute("INSERT INTO users (id, nick, nick_key) VALUES ('player', 'Player', 'player'), ('boss', 'Boss', 'boss')")
         self.limits = []
 
@@ -157,6 +173,11 @@ class BoxTests(unittest.TestCase):
         """The player's owned_skins rows: "weapon/skin" -> the price kept with it."""
         return {f"{r['weapon']}/{r['skin']}": r["price"] for r in
                 self.db.execute("SELECT weapon, skin, price FROM owned_skins WHERE user_id = 'player'")}
+
+    def copies(self):
+        """How many the player has of each item: "weapon/skin" -> copies."""
+        return {f"{r['weapon']}/{r['skin']}": r["copies"] for r in
+                self.db.execute("SELECT weapon, skin, copies FROM owned_skins WHERE user_id = 'player'")}
 
     def refused(self, call, status):
         with self.assertRaises(HTTPException) as caught:
@@ -409,6 +430,134 @@ class BoxTests(unittest.TestCase):
             if answer["won"] == "ak47/Riptide":
                 self.assertEqual(self.stored()["ak47/Riptide"], 400)
                 self.db.execute("DELETE FROM owned_skins WHERE skin = 'Riptide'")   # so that it can come again
+
+
+class AllOddsTests(BoxTests):
+    """The cases as games from 1.22.10 get them. (Every test of BoxTests runs here too: older games' answers stay.)"""
+
+    def test_every_case_has_odds_and_tokens(self):
+        self.assertEqual(tokens.ALL_ODDS_FROM, (1, 22, 10))
+        self.assertEqual(set(tokens.SKIN_CASE_ODDS), set(tokens.CASES))
+        for version in WITH_ALL_ODDS:
+            listed = {case["id"]: case for case in self.get(version)["cases"]}
+            self.assertEqual(list(listed), CASE_IDS, version)
+            for key, case in listed.items():
+                self.assertEqual(len(case["odds"]), len(case["items"]), key)
+                self.assertTrue(math.isclose(sum(case["odds"]), 100), f"{key}: {sum(case['odds'])}")
+                self.assertTrue(any(item.startswith("tokens/") for item in case["items"]), key)
+                self.assertEqual(len(set(case["items"])), len(case["items"]), key)   # nothing listed twice
+            for key, (name, price, wanted) in ALL_ODDS.items():
+                self.assertEqual((listed[key]["name"], listed[key]["price"]), (name, price))
+                self.assertEqual(sorted(listed[key]["items"]), sorted(wanted), key)
+                for item, chance in zip(listed[key]["items"], listed[key]["odds"]):
+                    self.assertAlmostEqual(chance, wanted[item], places=9, msg=f"{key}: {item}")
+                # The same skins as the case has for older games, every one in SHOP (the game knows its price).
+                self.assertEqual({item for item in wanted if not item.startswith("tokens/")}, set(items_of(key)), key)
+                self.assertTrue(all(tuple(item.split("/", 1)) in tokens.SHOP for item in items_of(key)), key)
+            # The Ice, White and LS cases as 1.22.8 games have them.
+            before = {case["id"]: case for case in self.get("1.22.8")["cases"]}
+            for key in ("ice", "white", "ls"):
+                self.assertEqual(listed[key], before[key])
+
+    def test_1228_and_1229_games_get_the_answers_they_got(self):
+        for version in ("1.22.8", "1.22.9", "1.22.9.5"):
+            listed = {case["id"]: case for case in self.get(version)["cases"]}
+            self.assertEqual(list(listed), CASE_IDS, version)
+            for key, (name, price, _) in ALL_ODDS.items():
+                self.assertEqual(listed[key], {"id": key, "name": name, "price": price, "items": items_of(key)}, (version, key))
+        # And they still open them the old way: a skin the player lacks every time, no "prize" in the answer.
+        self.set_tokens(85 * 56 + 85)
+        won = [self.open("neon", "1.22.9") for _ in range(56)]
+        self.assertEqual({answer["won"] for answer in won}, set(items_of("neon")))
+        self.assertFalse(any("prize" in answer or "duplicate" in answer for answer in won))
+        self.assertEqual(self.refused(lambda: self.open("neon", "1.22.9"), 409), "You have every skin of this case already.")
+
+    def test_an_opening_takes_the_price_and_gives_one_prize(self):
+        for key, (_, price, wanted) in ALL_ODDS.items():
+            self.set_tokens(price - 1)
+            self.assertEqual(self.refused(lambda: self.open(key, "1.22.10"), 409), "Not enough Tokens.", key)
+            seen = set()
+            for _ in range(150):
+                self.db.execute("DELETE FROM owned_skins")
+                self.set_tokens(price)
+                answer = self.open(key, "1.22.10")
+                won, prize = answer["won"], answer["prize"]
+                seen.add(won.split("/")[0] == "tokens")
+                self.assertIn(won, wanted, key)
+                self.assertEqual((answer["duplicate"], answer["tokens"], self.balance()), ("", prize, prize), key)
+                self.assertEqual(prize, int(won.split("/")[1]) if won.startswith("tokens/") else 0, key)
+                self.assertEqual(self.stored(), {} if prize else {won: price}, key)
+            self.assertEqual(seen, {True, False}, key)   # both kinds came
+
+    def test_an_item_the_player_has_comes_once_more(self):
+        self.assertEqual(tokens.COPIES_FROM, (1, 22, 10))
+        for key in CASE_IDS:
+            price = tokens.CASES[key][1] if key in tokens.CASES else tokens.ODDS_CASES[key][1]
+            self.db.execute("DELETE FROM market_listings")
+            self.db.execute("DELETE FROM owned_skins")
+            mine = [item for item in items_of(key) if not item.startswith("tokens/")]
+            self.give(*mine)
+            have = Counter(mine)
+            if key == "old":
+                self.sell("knife/karambit", 400)   # up for sale: the next one won is a karambit in the inventory again
+                del have["knife/karambit"]
+            self.set_tokens(price * 200)
+            paid = 0
+            for _ in range(200):
+                answer = self.open(key, "1.22.10")   # never refused: there is always a prize
+                won, prize = answer["won"], answer["prize"]
+                if won.startswith("tokens/"):
+                    self.assertEqual(prize, int(won.split("/")[1]), key)
+                    paid += prize
+                else:
+                    self.assertEqual(prize, 0, key)
+                    have[won] += 1
+                self.assertEqual(answer["duplicate"], "", key)   # nothing becomes Tokens
+                self.assertEqual(sorted(answer["owned"]), sorted(have), key)   # each named once ...
+                self.assertEqual({c["item"]: c["count"] for c in answer["copies"]}, {i: n for i, n in have.items() if n > 1}, key)
+            self.assertEqual((self.balance(), self.copies()), (paid, dict(have)), key)
+            self.assertGreater(max(have.values()), 1, key)
+            self.assertEqual(self.get()["selling"], ["knife/karambit"] if key == "old" else [])
+            self.assertEqual(set(self.stored().values()) - {price}, {0}, key)   # the first one's price stays
+
+    def test_a_1229_game_with_copies_on_the_account(self):
+        # The same account in an older game: each item is named once, there is no "copies", and one it has becomes Tokens.
+        white = [item for item in WHITE if item not in TOKEN_PRIZES]
+        self.give(*white)
+        self.db.execute("UPDATE owned_skins SET copies = 3 WHERE skin = 'Porcelain'")
+        self.assertEqual(self.get("1.22.10")["copies"], [{"item": "ak47/Porcelain", "count": 3}])
+        self.set_tokens(500 * 60)
+        for version in ("1.22.8", "1.22.9"):
+            answer = self.get(version)
+            self.assertNotIn("copies", answer, version)
+            self.assertEqual(sorted(answer["owned"]), sorted(white), version)
+            for _ in range(30):
+                answer = self.open("white", version)
+                self.assertIn(answer["won"], TOKEN_PRIZES, version)
+                self.assertNotIn("copies", answer, version)
+        self.assertEqual(self.copies(), {**{item: 1 for item in white}, "ak47/Porcelain": 3})
+
+    def test_the_tokens_in_a_case_are_far_less_than_it_costs(self):
+        for key, case in {case["id"]: case for case in self.get("1.22.10")["cases"]}.items():
+            average = sum(int(item.split("/")[1]) * chance / 100 for item, chance in zip(case["items"], case["odds"])
+                          if item.startswith("tokens/"))
+            print(f"\n{case['name']}: an opening of {case['price']} gives {average:.1f} Tokens on average, and a skin in "
+                  f"{sum(c for i, c in zip(case['items'], case['odds']) if not i.startswith('tokens/')):.0f}% of them")
+            self.assertLess(average, 0.5 * case["price"], key)
+
+    def test_the_odds_over_many_rolls(self):
+        rng = random.Random(SEED)
+        for key, (name, _, wanted) in ALL_ODDS.items():
+            counts = Counter()
+            for _ in range(ROLLS):
+                (kind, what), rolled = tokens.roll_prize(tokens.SKIN_CASE_ODDS[key], set(), rng)
+                self.assertIsNone(rolled)
+                counts[f"{kind}/{what}"] += 1
+            self.assertEqual(set(counts), set(wanted), key)
+            if len(wanted) < 20:
+                report(f"The {name}'s odds measured (a new player, seeded dice)", counts, ROLLS, wanted)
+            for item, percent in wanted.items():
+                self.assertTrue(within(counts[item], ROLLS, percent), f"{key} {item}: {100 * counts[item] / ROLLS:.3f}%")
 
 
 if __name__ == "__main__":

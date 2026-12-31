@@ -128,7 +128,7 @@ def install(app, internal, s):
         print(f"[bots] learned from a {mode or '?'} match on {map_id} ({source}): {len(cells)} cells")
 
     def answer(map_id: str) -> dict:
-        if map_id not in s.MAPS:
+        if map_id not in s.LEARNED_MAPS:
             raise HTTPException(404, "Unknown map.")
         with lock:
             hit = cache.get(map_id)
@@ -167,7 +167,7 @@ def install(app, internal, s):
 
     @app.post("/bot-knowledge")
     def post_knowledge(body: Upload, request: Request, user=Depends(s.current_user)):
-        if body.map not in s.MAPS:
+        if body.map not in s.LEARNED_MAPS:
             raise HTTPException(422, "Unknown map.")
         cells = check_cells(body.cells)
         s.limit(request, "knowledge-post", 1, 50, user["id"])   # one match's counts a minute at most
@@ -183,7 +183,7 @@ def install(app, internal, s):
     @internal.post("/internal/bot-knowledge")
     def post_internal(body: Upload, request: Request):
         internal_key(request)
-        if body.map not in s.MAPS:
+        if body.map not in s.LEARNED_MAPS:
             raise HTTPException(422, "Unknown map.")
         cells = check_cells(body.cells)
         if cells:

@@ -132,7 +132,7 @@ def install(app, internal, s):
             raise HTTPException(403, "wrong key")
 
     def check_map(map_id: str):
-        if map_id not in s.MAPS:
+        if map_id not in s.LEARNED_MAPS:
             raise HTTPException(404, "Unknown map.")
 
     def sample(map_id: str, leave_out=()) -> list:

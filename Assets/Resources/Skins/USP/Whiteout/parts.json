@@ -76,6 +76,28 @@
       "emissionTexture": "",
       "alpha": "OPAQUE",
       "cutoff": 0.5
+    },
+    {
+      "name": "Muffler",
+      "texture": "Whiteout_USP_Muffler",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.6,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Muffler Cap",
+      "texture": "",
+      "color": "#141518",
+      "metallic": 0.0,
+      "smoothness": 0.42,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
     }
   ]
 }

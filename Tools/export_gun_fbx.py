@@ -1,7 +1,8 @@
 """Exports a weapon .blend from Art/Blender to an .fbx the game can load.
 
 Usage (from the project folder; Tools/export_models.ps1 runs it for every model):
-    blender -b Art/Blender/<file>.blend --python Tools/export_gun_fbx.py -- <output .fbx> [--roles "Main=A,B;Grip=C"] [--copy-textures]
+    blender -b Art/Blender/<file>.blend --python Tools/export_gun_fbx.py -- <output .fbx> [--roles "Main=A,B;Grip=C"]
+            [--add "<other file>.blend=A,B"] [--copy-textures]
 
   A weapon's default model:      Assets/Resources/Models/<weapon name>/model.fbx
   A skin that brings its model:  Assets/Resources/Skins/<weapon name>/<skin name>/model.fbx
@@ -13,6 +14,8 @@ handle) the grip colour, and "Detail" (barrel, magazine, sights...) the detail c
     "peredr" (in front of the handle) -> Guard     "ruchka" / "rychka" / "wood" -> Grip
     "nogen" (knife blade)             -> Blade     "skin" / "stvol" / "steel" / "ocnova" -> Slide (main)
     anything else                     -> Detail
+--add puts parts of another .blend next to this one on the gun, under their own names (the USP's muffler:
+"USP_Muffler.blend=Muffler,Muffler Cap"); neither file is changed.
 --copy-textures makes the model's own look its default: each part's texture (or colour, glow and transparency)
 from Blender is copied next to the .fbx and listed in parts.json (<name>_parts.json for other .fbx names), which
 the game reads. (FBX itself cannot carry Blender 5's material
@@ -32,6 +35,7 @@ import bpy
 args = sys.argv[sys.argv.index("--") + 1:]
 out_path = os.path.abspath(args[0])
 roles_spec = args[args.index("--roles") + 1] if "--roles" in args else None
+added = args[args.index("--add") + 1] if "--add" in args else None
 copy_textures = "--copy-textures" in args
 blend_dir = os.path.dirname(bpy.data.filepath)
 textures_dir = os.path.abspath(os.path.join(blend_dir, "..", "Textures"))
@@ -48,6 +52,21 @@ for image in bpy.data.images:
 if relinked:
     bpy.ops.wm.save_mainfile()
     print("Relinked textures to", textures_dir)
+
+added_names = []
+if added:   # after the save above, so only the export has them
+    added_file, _, names = added.partition("=")
+    added_names = [name.strip() for name in names.split(",") if name.strip()]
+    with bpy.data.libraries.load(os.path.join(blend_dir, added_file), link=False) as (there, here):
+        if set(added_names) - set(there.objects):
+            raise SystemExit(f"{added_file} has no {sorted(set(added_names) - set(there.objects))}")
+        here.objects = list(added_names)
+    for obj in here.objects:
+        bpy.context.scene.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+    if sorted(obj.name for obj in here.objects) != sorted(added_names):
+        raise SystemExit(f"This file has parts named {added_names} already")
+    print("Added", added_names, "from", added_file)
 
 for mesh in bpy.data.meshes:   # after the save above, so only the export loses them
     used = {index for polygon in mesh.polygons for index in polygon.vertices}
@@ -99,7 +118,9 @@ if roles_spec:
         for name in names.split(","):
             if name.strip():
                 roles[name.strip()] = role.strip()
-assigned = {obj.name: roles.get(obj.name, "Detail") if roles_spec else role_by_texture(obj) for obj in meshes}
+roles.update({name: name for name in added_names})
+assigned = {obj.name: roles.get(obj.name, "Detail") if roles_spec or obj.name in added_names else role_by_texture(obj)
+            for obj in meshes}
 for obj in meshes:
     obj.name = assigned[obj.name]
 

@@ -76,6 +76,28 @@
       "emissionTexture": "",
       "alpha": "OPAQUE",
       "cutoff": 0.5
+    },
+    {
+      "name": "Muffler",
+      "texture": "USP_InkRiot_Muffler",
+      "color": "",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
+    },
+    {
+      "name": "Muffler Cap",
+      "texture": "",
+      "color": "#121214",
+      "metallic": 0.0,
+      "smoothness": 0.36,
+      "emission": "",
+      "emissionTexture": "",
+      "alpha": "OPAQUE",
+      "cutoff": 0.5
     }
   ]
 }

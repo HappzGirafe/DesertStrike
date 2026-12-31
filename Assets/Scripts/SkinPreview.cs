@@ -33,7 +33,10 @@ public class SkinPreview : MonoBehaviour
     bool placesKnown;                // hasPlaces and the close-up are worked out for this gun (only once needed)
     float holdUntil = -1f;           // the sticker side is held until then (unscaled time)
     int heldFrame = -10;             // the last frame the sticker picker held the sticker side (HoldStickerSide)
-    int stickerEditFrame = -10;
+    int stickerEditFrame = -10;      // the last frame the sticker editor posed the gun (PoseStickerEditor)
+    Vector3 halfSize;                // half the gun's box, along the turntable's axes
+    Vector3 editTarget;              // what the camera looks at there, and from how far
+    float editDistance;
     float zoom;                      // 0: the whole gun, 1: the stickers
     float fixedYaw = -1f;            // -ds-preview-yaw <degrees>: the gun stays turned this way, no spin, no zoom (tests)
     bool holdForRun;                 // -ds-sticker-zoom: the sticker side, moved in, for the whole run (tests)
@@ -149,6 +152,17 @@ public class SkinPreview : MonoBehaviour
         Bounds bounds = renderers[0].bounds;
         foreach (var renderer in renderers) bounds.Encapsulate(renderer.bounds);
         gun.position -= bounds.center - turntable.position;
+        halfSize = Vector3.zero;
+        foreach (var renderer in renderers)
+        {
+            Bounds box = renderer.localBounds;
+            Matrix4x4 toTable = turntable.worldToLocalMatrix * renderer.localToWorldMatrix;
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 corner = toTable.MultiplyPoint3x4(box.center + Vector3.Scale(box.extents, new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f)));
+                halfSize = Vector3.Max(halfSize, new Vector3(Mathf.Abs(corner.x), Mathf.Abs(corner.y), Mathf.Abs(corner.z)));
+            }
+        }
 
         float radius = Mathf.Max(0.12f, bounds.extents.magnitude);
         float distance = radius / Mathf.Tan(previewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 0.95f;
@@ -197,13 +211,52 @@ public class SkinPreview : MonoBehaviour
     /// hold for a time ran out between slow frames, while the game was starting).</summary>
     public void HoldStickerSide() => heldFrame = Time.frameCount;
 
-    public void PoseStickerEditor(float yaw, float pitch)
+    /// <summary>The sticker editor, every frame: the gun stands still, turned to one of its sides (<paramref name="roll"/>:
+    /// round its barrel) and as big as fits. When the side changes it turns there. With <paramref name="closeTo"/> the
+    /// camera moves in on the sticker in that place (0 to 3).</summary>
+    public void PoseStickerEditor(float yaw, float roll, int closeTo = -1)
     {
+        if (stickerEditFrame == Time.frameCount) return;
+        var side = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(0f, 0f, roll);
+        bool opened = Time.frameCount - stickerEditFrame > 1;
+        turntable.localRotation = opened ? side : Quaternion.RotateTowards(turntable.localRotation, side, TurnSpeed * Time.unscaledDeltaTime);
         stickerEditFrame = Time.frameCount;
-        turntable.localRotation = Quaternion.Euler(pitch, yaw, 0f);
         zoom = 0f;
-        PlaceCamera();
+
+        // As near as the whole side still fits in the picture (its length is across it), seen from a little above.
+        float wide = halfSize.z, high = Mathf.Abs(roll) > 45f ? halfSize.x : halfSize.y, deep = Mathf.Abs(roll) > 45f ? halfSize.y : halfSize.x;
+        float tan = Mathf.Tan(previewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 0.93f;
+        float distance = Mathf.Max(wide / previewCamera.aspect, high + deep * 0.15f) / tan + deep;
+        Vector3 target = Vector3.zero;
+        if (closeTo >= 0 && PlaceOfSticker(closeTo) is Vector3 sticker)
+        {
+            target = sticker;
+            distance *= 0.42f;
+        }
+        float t = opened ? 1f : 1f - Mathf.Exp(-9f * Time.unscaledDeltaTime);
+        editTarget = Vector3.Lerp(editTarget, target, t);
+        editDistance = Mathf.Lerp(editDistance, distance, t);
+        var from = new Vector3(0f, 0.15f, -1f).normalized;
+        previewCamera.transform.localPosition = editTarget + from * editDistance;
+        previewCamera.transform.localRotation = Quaternion.LookRotation(-from);
     }
+
+    // Where a sticker on the gun shown is, in the stage's space; null without one.
+    Vector3? PlaceOfSticker(int slot)
+    {
+        if (gun == null) return null;
+        for (int i = gun.childCount - 1; i >= 0; i--)
+        {
+            var child = gun.GetChild(i);
+            if (child.name != "Sticker " + (slot + 1) || !child.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
+            return turntable.parent.InverseTransformPoint(child.TransformPoint(filter.sharedMesh.bounds.center));
+        }
+        return null;
+    }
+
+    /// <summary>Which way a direction on the gun points in the picture: x to the right, y up, z away from the viewer.</summary>
+    public Vector3 InPicture(Vector3 onGun) =>
+        gun == null ? onGun : previewCamera.transform.InverseTransformDirection(gun.TransformDirection(onGun));
 
     public bool PickStickerSurface(Vector2 viewportPoint, out WeaponStickers.Placement placement)
     {

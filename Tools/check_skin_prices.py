@@ -22,7 +22,7 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "online-server"))
 try:
-    from tokens import CASES, CHRISTMAS_SHOTGUN, NOT_SOLD, ODDS_CASES, SHOP, TOKEN_PRIZE
+    from tokens import CASES, CHRISTMAS_SHOTGUN, NOT_SOLD, ODDS_CASES, SHOP, SKIN_CASE_ODDS, TOKEN_PRIZE
 except ImportError as e:
     sys.exit(f"Run this with the server's Python (online-server/.venv/Scripts/python.exe): {e}")
 
@@ -129,7 +129,13 @@ for case, (name, price, items) in sorted(CASES.items()):
     for item in items:
         if item not in SHOP:
             problems.append(f"{name} holds {item[0]}/{item[1]}, which SHOP does not sell (opening it would fail)")
-for case, (name, price, prizes) in sorted(ODDS_CASES.items()):
+# The skin cases' chances (games from 1.22.10): the same items, each once, and Tokens.
+for case, (name, price, items) in sorted(CASES.items()):
+    given = [item for item, chance in SKIN_CASE_ODDS.get(case, []) if item[0] != TOKEN_PRIZE]
+    if sorted(given) != sorted(items):
+        problems.append(f"{name}: its chances (SKIN_CASE_ODDS) are not for the items it holds (CASES)")
+for case, (name, price, prizes) in sorted([*ODDS_CASES.items(), *((case, (*CASES[case][:2], prizes)) for case, prizes in
+                                           SKIN_CASE_ODDS.items() if case in CASES)]):
     total = sum(chance for item, chance in prizes)
     if not math.isclose(total, 100):
         problems.append(f"{name}: its chances add up to {total}%, not 100%")
@@ -139,7 +145,7 @@ for case, (name, price, prizes) in sorted(ODDS_CASES.items()):
                 problems.append(f"{name}: {kind}/{what} must be a number of Tokens, and no item of SHOP")
         elif (kind, what) not in SHOP:
             problems.append(f"{name} holds {kind}/{what}, which is not in SHOP (an admin could not give it)")
-        elif (kind, what) not in NOT_SOLD:
+        elif (kind, what) not in NOT_SOLD and case in ODDS_CASES:   # (the skin cases' skins are in the shop too)
             problems.append(f"{name} holds {kind}/{what}, which the server sells too (only the case gives it: NOT_SOLD)")
 for (weapon, skin), case in sorted(from_case.items()):
     if case not in holders.get((weapon, skin), ()):

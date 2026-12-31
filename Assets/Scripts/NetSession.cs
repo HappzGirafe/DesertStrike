@@ -38,19 +38,22 @@ public partial class NetSession : MonoBehaviour
     const int ProtocolVersion = 12;
     public static int Protocol => ProtocolVersion;
     const string BeaconTag = "DSTRIKE";
-    const float SnapshotInterval = 1f / 30f;
+    const float SnapshotInterval = 1f / 30f;   // ... with up to 40 players; more of them (an admin's match): SnapshotEvery
     const float InputInterval = 1f / 60f;
     const float Timeout = 8f;
     const float AwayTime = 60f;          // online: a player whose connection dropped keeps their place this long
     const int MaxPacket = 1400;          // bytes; anything bigger is not a Low Strike packet
     const float PacketRate = 200f;       // packets a second a client may send (60 moves, 50 voice frames, shots...)
     const float PacketBurst = 120f;
-    const int MaxPeers = 14;             // 5v5 and four watching
+    int MaxPeers => Mathf.Clamp(gm.TerroristCount + gm.SwatCount + 4, 14, 56);   // everyone who plays and four watching (until 1.22.17 always 14)
 
     // SkinWant and SkinChunk go both ways (a client asks the host for a skin; the host asks a client for one).
     // Stickers (108, 1.23): every gun's stickers, from the host to the games whose Hello brought theirs; older games
     // ignore a message they do not know.
-    enum Msg : byte { Hello = 1, Input, Fire, Action, Bye, Voice, SkinWant, SkinChunk, Welcome = 101, Lobby, Snapshot, Events, Ended, VoiceRelay, Reject, Stickers }
+    // Extras (109, 1.22.11): grenades and the game modes, the same way (see NetSession.Extras.cs).
+    // Part (110, 1.22.17): a piece of a packet bigger than MaxPacket (see NetSession.Parts.cs).
+    // Crowd (111, 1.22.18): some of the players of a match with more than 99 in a team (see NetSession.Crowd.cs).
+    enum Msg : byte { Hello = 1, Input, Fire, Action, Bye, Voice, SkinWant, SkinChunk, Welcome = 101, Lobby, Snapshot, Events, Ended, VoiceRelay, Reject, Stickers, Extras, Part, Crowd }
     enum Ev : byte { Fire = 1, Tracer, Impact, Blood, Rocket, HitMarker }
 
     public enum Mode { Off, Host, Client }
@@ -72,11 +75,15 @@ public partial class NetSession : MonoBehaviour
         internal string StickerTail;    // the sticker text its Hello brought, as it came (compared before decoding)
         internal bool KnowsStickers;    // its Hello brought stickers: its game reads Msg.Stickers
         internal bool StickersLogged;   // a change of its stickers in the lobby was logged once already
+        internal int Extras;            // what its game knows of NetSession.Extras: 1 grenades and the game modes (1.22.11), 2 the plain grenade too, 3 small hiders, 4 the owner's Street, 5 packets in pieces, 6 any number of players and the bigger Street
+        internal bool KnowsExtras => Extras >= 1;
+        internal bool KnowsParts => Extras >= 5;
         public float LastHeard;
         public float AwaySince = -1f;   // online: when its connection dropped (its player waits for it)
         public RemotePlayerController Player;
         internal float Tokens = PacketBurst, TokensAt;
         internal float SkinTokens = SkinChunkBurst, SkinTokensAt;   // skin pieces the host may send it
+        internal int CrowdTurn;         // with very many players: whose turn it was last to be sent to it (NetSession.Crowd)
         internal bool Played;           // host: in the match from its start, back in it, or it has sent a move (else no bot plays on for it)
         public bool Away => AwaySince >= 0f;
     }
@@ -378,6 +385,9 @@ public partial class NetSession : MonoBehaviour
         eventCount = 0;
         StopSkinSharing();
         StopStickerSharing();
+        StopExtras();
+        ForgetParts();
+        ForgetCrowd();
         // An old "Connecting to..." or "No answer from..." would hide the reason for leaving (GameManager.MenuNotice);
         // whatever stops with a problem of its own (Fail, the joining timeout, StartHost) says it after this.
         Status = "";
@@ -653,11 +663,18 @@ public partial class NetSession : MonoBehaviour
         string stickerTail = NoStickerNet ? null : ReadTrailingString(reader);
         // Send both sides because the room can assign the player a different team.
         byte characters = stickerTail != null && reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadByte() : (byte)0;
+        // 1.22.11: whether its game knows grenades and the game modes (and which of them).
+        int extras = !NoExtrasNet && stickerTail != null && reader.BaseStream.Position < reader.BaseStream.Length ? reader.ReadByte() : 0;
         var team = side == 1 ? Team.Swat : Team.Terrorists;
         bool spectator = side == 2;
 
         if (peer == null)
         {
+            if (TooOldFor(extras) is string tooOld)
+            {
+                Send(RejectPacket(tooOld), from);
+                return;
+            }
             string accountId = null;
             bool admin = false;
             if (OnlineHost)
@@ -692,6 +709,7 @@ public partial class NetSession : MonoBehaviour
                     peer.AwaySince = -1f;
                     peer.IsAdmin = admin;
                     peer.CharacterChoices = characters;
+                    peer.Extras = extras;
                     if (peer.Player != null) peer.Player.Self.ChooseCharacterSkin(peer.CharacterSkinFor(peer.Player.Self.Team));
                     if (gm.State == MatchState.Menu) SetSide(peer, spectator, team);
                     TakeStickers(peer, stickerTail, comingBack: true);   // its game may have restarted with others
@@ -714,7 +732,7 @@ public partial class NetSession : MonoBehaviour
                 {
                     EndPoint = from, Name = UniqueName(name), Team = team, Spectator = spectator, AccountId = accountId,
                     IsAdmin = admin, SkinChoices = WeaponSkins.DecodeChoices(skins),
-                    CharacterChoices = characters,
+                    CharacterChoices = characters, Extras = extras,
                     StickerTail = stickerTail, StickerChoices = WeaponStickers.Decode(stickerTail), KnowsStickers = stickerTail != null,
                 };
                 Peers.Add(peer);
@@ -728,6 +746,7 @@ public partial class NetSession : MonoBehaviour
         {
             if (peer.Spectator != spectator || peer.Team != team) SetSide(peer, spectator, team);   // changed team in the lobby
             peer.CharacterChoices = characters;
+            peer.Extras = extras;
             TakeStickers(peer, stickerTail, comingBack: false);   // (in a match the tail is not taken: see TakeStickers)
         }
         peer.LastHeard = Time.unscaledTime;
@@ -866,9 +885,10 @@ public partial class NetSession : MonoBehaviour
                 SendLobby();
             }
         }
-        else if (now >= nextSnapshot)
+        else SendExtrasIfDue();   // before the snapshot, whose grenades in the hands it explains
+        if (gm.State != MatchState.Menu && now >= nextSnapshot)
         {
-            nextSnapshot = now + SnapshotInterval;
+            nextSnapshot = now + SnapshotEvery;
             SendSnapshots();
         }
         FlushEvents();
@@ -894,15 +914,16 @@ public partial class NetSession : MonoBehaviour
             w.Write((byte)(1 + (int)gm.Difficulty));
         });
         foreach (var peer in Peers)
-            if (!peer.Away) Send(data, peer.EndPoint);
+            if (!peer.Away) SendBig(data, peer);
     }
 
     void SendSnapshots()
     {
         if (Peers.Count == 0) return;
+        bool crowd = CrowdMatch;
         var skins = new SkinTable();
         foreach (var d in gm.Drops.Items) skins.Add(d.Skin);
-        foreach (var c in gm.Combatants)
+        if (!crowd) foreach (var c in gm.Combatants)
             foreach (var weapon in new[] { c.Primary, c.Secondary, c.Knife })
                 if (weapon != null) skins.Add(WeaponSkins.IdOf(c, weapon));
         byte[] body = Packet(w =>
@@ -911,21 +932,23 @@ public partial class NetSession : MonoBehaviour
             WriteBomb(w);
             skins.Write(w);
             gm.Drops.Write(w, skins);
-            WriteCombatants(w, skins);
+            if (crowd) WriteNumbers(w); else WriteCombatants(w, skins);
             WriteKillFeed(w);
+            WriteMode(w);   // 1.22.11; older games stop reading before it
         });
         foreach (var peer in Peers)
         {
             if (peer.Away) continue;
             var me = peer.Player != null ? peer.Player.Self : null;
-            Send(Packet(w =>
+            SendBig(Packet(w =>
             {
                 w.Write((byte)Msg.Snapshot);
                 w.Write((ushort)(me != null ? me.NetId : 0));
                 w.Write(me != null ? me.LastResupply ?? "" : "");
                 w.Write(body);
-            }), peer.EndPoint);
+            }), peer);
         }
+        if (crowd) SendCrowd();
     }
 
     void WriteMatch(BinaryWriter w)
@@ -963,35 +986,37 @@ public partial class NetSession : MonoBehaviour
     void WriteCombatants(BinaryWriter w, SkinTable skins)
     {
         w.Write((byte)gm.Combatants.Count);
-        foreach (var c in gm.Combatants)
-        {
-            var current = c.Current;
-            w.Write((ushort)c.NetId);
-            w.Write(c.DisplayName ?? "");
-            w.Write((byte)c.Team);
-            w.Write((byte)((c.IsHuman ? 1 : 0) | (c.Helmet ? 2 : 0) | (c.HasDefuseKit ? 4 : 0) | (c.Scoped ? 8 : 0)
-                           | (current != null && current.AutoMode ? 16 : 0) | NetCharacterSkin.ToFlags(c.CharacterSkin)));
-            w.Write(c.transform.position);
-            w.Write(c.transform.eulerAngles.y);
-            w.Write((byte)Mathf.RoundToInt(c.Height * 100f));
-            w.Write((byte)Mathf.Clamp(c.Health, 0, 255));
-            w.Write((byte)Mathf.Clamp(c.Armor, 0, 255));
-            w.Write((ushort)Mathf.Clamp(c.Money, 0, 65535));
-            w.Write((byte)Mathf.Clamp(c.Kills, 0, 255));
-            w.Write((byte)Mathf.Clamp(c.Deaths, 0, 255));
-            w.Write((byte)WeaponData.IndexOf(c.Primary?.Data));
-            w.Write((byte)WeaponData.IndexOf(c.Secondary?.Data));
-            w.Write((ushort)Mathf.Clamp(c.Primary?.SellPrice ?? 0, 0, 65535));
-            w.Write((ushort)Mathf.Clamp(c.Secondary?.SellPrice ?? 0, 0, 65535));
-            w.Write((byte)(current != null ? current.Data.Slot : WeaponSlot.Knife));
-            w.Write((byte)Mathf.Clamp(current?.Mag ?? 0, 0, 255));
-            w.Write((ushort)Mathf.Clamp(current?.Reserve ?? 0, 0, 65535));
-            w.Write((byte)Mathf.RoundToInt(c.ReloadProgress * 255f));
-            w.Write((byte)(c.SpawnCount & 0xFF));
-            w.Write((byte)skins.Add(WeaponSkins.IdOf(c, c.Primary)));
-            w.Write((byte)skins.Add(WeaponSkins.IdOf(c, c.Secondary)));
-            w.Write((byte)skins.Add(WeaponSkins.IdOf(c, c.Knife)));
-        }
+        foreach (var c in gm.Combatants) WriteCombatant(w, c, skins);
+    }
+
+    void WriteCombatant(BinaryWriter w, Combatant c, SkinTable skins)
+    {
+        var current = c.Current;
+        w.Write((ushort)c.NetId);
+        w.Write(c.DisplayName ?? "");
+        w.Write((byte)c.Team);
+        w.Write((byte)((c.IsHuman ? 1 : 0) | (c.Helmet ? 2 : 0) | (c.HasDefuseKit ? 4 : 0) | (c.Scoped ? 8 : 0)
+                       | (current != null && current.AutoMode ? 16 : 0) | NetCharacterSkin.ToFlags(c.CharacterSkin)));
+        w.Write(c.transform.position);
+        w.Write(c.transform.eulerAngles.y);
+        w.Write((byte)Mathf.RoundToInt(c.Height * 100f));
+        w.Write((byte)Mathf.Clamp(c.Health, 0, 255));
+        w.Write((byte)Mathf.Clamp(c.Armor, 0, 255));
+        w.Write((ushort)Mathf.Clamp(c.Money, 0, 65535));
+        w.Write((byte)Mathf.Clamp(c.Kills, 0, 255));
+        w.Write((byte)Mathf.Clamp(c.Deaths, 0, 255));
+        w.Write((byte)WeaponData.IndexOf(c.Primary?.Data));
+        w.Write((byte)WeaponData.IndexOf(c.Secondary?.Data));
+        w.Write((ushort)Mathf.Clamp(c.Primary?.SellPrice ?? 0, 0, 65535));
+        w.Write((ushort)Mathf.Clamp(c.Secondary?.SellPrice ?? 0, 0, 65535));
+        w.Write((byte)(current != null ? current.Data.Slot : WeaponSlot.Knife));
+        w.Write((byte)Mathf.Clamp(current?.Mag ?? 0, 0, 255));
+        w.Write((ushort)Mathf.Clamp(current?.Reserve ?? 0, 0, 65535));
+        w.Write((byte)Mathf.RoundToInt(c.ReloadProgress * 255f));
+        w.Write((byte)(c.SpawnCount & 0xFF));
+        w.Write((byte)skins.Add(WeaponSkins.IdOf(c, c.Primary)));
+        w.Write((byte)skins.Add(WeaponSkins.IdOf(c, c.Secondary)));
+        w.Write((byte)skins.Add(WeaponSkins.IdOf(c, c.Knife)));
     }
 
     void WriteKillFeed(BinaryWriter w)
@@ -1004,7 +1029,7 @@ public partial class NetSession : MonoBehaviour
             w.Write(kill.Weapon ?? "");
             w.Write((byte)kill.KillerTeam);
             w.Write((byte)kill.VictimTeam);
-            w.Write((byte)((kill.Headshot ? 1 : 0) | (kill.Noscope ? 2 : 0)));
+            w.Write((byte)((kill.Headshot ? 1 : 0) | (kill.Noscope ? 2 : 0) | (kill.Wallbang ? 4 : 0)));   // 4: since 1.22.11
             w.Write(Time.time - kill.Time);
         }
     }
@@ -1106,6 +1131,8 @@ public partial class NetSession : MonoBehaviour
                 {
                     gm.EndClientMatch();
                     ForgetStickerTable();
+                    ForgetExtras();
+                    ForgetCrowd();
                 }
                 HostName = reader.ReadString();
                 LobbySettings = reader.ReadString();
@@ -1139,6 +1166,15 @@ public partial class NetSession : MonoBehaviour
                 break;
             case Msg.Stickers:
                 if (!NoStickerNet) ReadStickers(reader);
+                break;
+            case Msg.Extras:
+                if (!NoExtrasNet) ReadExtras(reader);
+                break;
+            case Msg.Part:
+                TakePart(reader, from);
+                break;
+            case Msg.Crowd:
+                ReadCrowd(reader);
                 break;
             case Msg.VoiceRelay:
                 {
@@ -1190,44 +1226,15 @@ public partial class NetSession : MonoBehaviour
         gm.Drops.Read(r, skins);
 
         int count = r.ReadByte();
-        var states = new List<NetCombatantState>(count);
-        for (int i = 0; i < count; i++)
+        bool crowd = count == InPacketsOfTheirOwn;   // only their numbers are here (NetSession.Crowd)
+        if (crowd)
         {
-            var s = new NetCombatantState
-            {
-                NetId = r.ReadUInt16(),
-                Name = r.ReadString(),
-                Team = (Team)r.ReadByte(),
-            };
-            int flags = r.ReadByte();
-            s.IsHuman = (flags & 1) != 0;
-            s.Helmet = (flags & 2) != 0;
-            s.HasKit = (flags & 4) != 0;
-            s.Scoped = (flags & 8) != 0;
-            s.AutoMode = (flags & 16) != 0;
-            s.CharacterSkin = NetCharacterSkin.FromFlags(flags);
-            s.Position = r.ReadVector3();
-            s.Yaw = r.ReadSingle();
-            s.Height = r.ReadByte() / 100f;
-            s.Health = r.ReadByte();
-            s.Armor = r.ReadByte();
-            s.Money = r.ReadUInt16();
-            s.Kills = r.ReadByte();
-            s.Deaths = r.ReadByte();
-            s.Primary = WeaponData.FromIndex(r.ReadByte());
-            s.Secondary = WeaponData.FromIndex(r.ReadByte());
-            s.PrimarySell = r.ReadUInt16();
-            s.SecondarySell = r.ReadUInt16();
-            s.Slot = (WeaponSlot)r.ReadByte();
-            s.Mag = r.ReadByte();
-            s.Reserve = r.ReadUInt16();
-            s.Reload = r.ReadByte() / 255f;
-            s.SpawnCount = r.ReadByte();
-            s.PrimarySkin = skins[r.ReadByte()];
-            s.SecondarySkin = skins[r.ReadByte()];
-            s.KnifeSkin = skins[r.ReadByte()];
-            states.Add(s);
+            ReadNumbers(r);
+            count = 0;
         }
+        else crowdIn.Clear();
+        var states = new List<NetCombatantState>(count);
+        for (int i = 0; i < count; i++) states.Add(ReadCombatant(r, skins));
 
         int feedCount = r.ReadByte();
         var feed = new List<KillFeedEntry>(feedCount);
@@ -1244,19 +1251,29 @@ public partial class NetSession : MonoBehaviour
             int flags = r.ReadByte();
             kill.Headshot = (flags & 1) != 0;
             kill.Noscope = (flags & 2) != 0;
+            kill.Wallbang = (flags & 4) != 0;
             kill.Time = Time.time - r.ReadSingle();
             feed.Add(kill);
         }
+        int mode = ReadMode(r);
 
         MyNetId = myId;
+        if (OlderStreet(match.MapId, mode))
+        {
+            gm.OnNetworkGameEnded("The host has another version of Low Strike. Use the same version on both.");
+            return;
+        }
         if (gm.Map.Id != match.MapId && !gm.UseHostMap(match.MapId)) return;   // a map this game cannot play: it has left
         if (!gm.IsClient)
         {
             // The host's difficulty may have changed just before it started: its Welcome (the answer) says the final one.
             if (!OnlineClient) SendHello();
             ForgetStickerTable();   // NetIds start again
+            ForgetExtras();
+            crowdNumberIn = -1;
             gm.BeginClientMatch();
         }
+        ApplyMode(mode);
         gm.ApplyNetMatch(match, resupply);
         var ids = new HashSet<int>();
         foreach (var state in states)
@@ -1264,9 +1281,47 @@ public partial class NetSession : MonoBehaviour
             ids.Add(state.NetId);
             gm.ApplyNetCombatant(state, myId);
         }
-        gm.RemoveNetCombatantsExcept(ids);
+        gm.RemoveNetCombatantsExcept(crowd ? crowdIn : ids);
         gm.ApplyNetKillFeed(feed);
         gm.Bomb.ApplyNet(bombState, gm.FindByNetId(carrierId), bombPosition, bombTimeLeft, gm.FindByNetId(userId), useProgress, site);
+    }
+
+    static NetCombatantState ReadCombatant(BinaryReader r, SkinTable skins)
+    {
+        var s = new NetCombatantState
+        {
+            NetId = r.ReadUInt16(),
+            Name = r.ReadString(),
+            Team = (Team)r.ReadByte(),
+        };
+        int flags = r.ReadByte();
+        s.IsHuman = (flags & 1) != 0;
+        s.Helmet = (flags & 2) != 0;
+        s.HasKit = (flags & 4) != 0;
+        s.Scoped = (flags & 8) != 0;
+        s.AutoMode = (flags & 16) != 0;
+        s.CharacterSkin = NetCharacterSkin.FromFlags(flags);
+        s.Position = r.ReadVector3();
+        s.Yaw = r.ReadSingle();
+        s.Height = r.ReadByte() / 100f;
+        s.Health = r.ReadByte();
+        s.Armor = r.ReadByte();
+        s.Money = r.ReadUInt16();
+        s.Kills = r.ReadByte();
+        s.Deaths = r.ReadByte();
+        s.Primary = WeaponData.FromIndex(r.ReadByte());
+        s.Secondary = WeaponData.FromIndex(r.ReadByte());
+        s.PrimarySell = r.ReadUInt16();
+        s.SecondarySell = r.ReadUInt16();
+        s.Slot = (WeaponSlot)r.ReadByte();
+        s.Mag = r.ReadByte();
+        s.Reserve = r.ReadUInt16();
+        s.Reload = r.ReadByte() / 255f;
+        s.SpawnCount = r.ReadByte();
+        s.PrimarySkin = skins[r.ReadByte()];
+        s.SecondarySkin = skins[r.ReadByte()];
+        s.KnifeSkin = skins[r.ReadByte()];
+        return s;
     }
 
     void PlayEvents(BinaryReader r)
@@ -1283,7 +1338,7 @@ public partial class NetSession : MonoBehaviour
                     Vector3 muzzle = r.ReadVector3();
                     if (id == MyNetId || weapon == null) break;   // our own shots already played
                     SoundFX.PlayShot(weapon, muzzle, false);
-                    if (!weapon.IsMelee) Effects.MuzzleFlash(muzzle);
+                    if (!weapon.IsMelee) Effects.MuzzleFlash(muzzle, weapon.Muffled);
                     break;
                 }
                 case Ev.Tracer:
@@ -1403,6 +1458,7 @@ public partial class NetSession : MonoBehaviour
             {
                 w.Write(WeaponStickers.Encode(WeaponStickers.ChosenAll()));
                 w.Write(NetCharacterSkin.EquippedChoices());
+                if (!NoExtrasNet) w.Write(ExtrasLevel);
             }
         }), hostEndPoint);
     }

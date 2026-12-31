@@ -4,18 +4,18 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using UnityEngine;
 
-public enum TouchButton { Fire, Jump, Crouch, Reload, Switch, Scope, Use, Drop, Buy, Scores, Pause, Talk, Previous, Next, Inspect }
+public enum TouchButton { Fire, Jump, Crouch, Reload, Switch, Scope, Use, Drop, Buy, Scores, Pause, Talk, Previous, Next, Inspect, Grenade }
 
 /// <summary>
 /// On-screen controls for phones and tablets: a stick that appears where the left thumb touches (push it a little
 /// to walk quietly), dragging anywhere on the right to look around, and buttons: FIRE (drag it to aim while
-/// shooting), JUMP, CROUCH (on/off), RELOAD, a weapon switch, SCOPE for the AWP and select-fire pistols, PLANT or
-/// DEFUSE and DROP when the bomb matters, BUY in the spawn, MIC in LAN games, the scoreboard and pause; arrows to
-/// switch players while spectating. On by itself on phones and tablets; -ds-touch shows it on a PC, where the mouse
+/// shooting), JUMP, CROUCH (on/off), RELOAD, a weapon switch, the grenades (when there are any; FIRE held and let go
+/// throws far, SCOPE's place near), SCOPE for the AWP and select-fire pistols, PLANT or
+/// DEFUSE and DROP when the bomb matters, INSPECT (F on a keyboard, since 1.22.11), BUY in the spawn, MIC in LAN games, the
+/// scoreboard and pause; arrows to switch players while spectating. On by itself on phones and tablets; -ds-touch shows it on a PC, where the mouse
 /// acts as one finger. Laid out for a 1080-high screen like the rest of the HUD. Every button can be moved and
 /// resized in Settings > TOUCH CONTROLS (<see cref="DrawEditor"/>), and a second FIRE (for the left thumb), JUMP,
-/// CROUCH, SCOPE or RELOAD can be added there (<see cref="AddExtra"/>), and INSPECT (F on a keyboard), which has no
-/// button of its own until added; that layout is saved on the device.
+/// CROUCH, SCOPE or RELOAD can be added there (<see cref="AddExtra"/>); that layout is saved on the device.
 /// </summary>
 [DefaultExecutionOrder(-100)]   // read the fingers before the player moves
 public class TouchControls : MonoBehaviour
@@ -102,16 +102,14 @@ public class TouchControls : MonoBehaviour
         (TouchButton.Fire, "fire"), (TouchButton.Jump, "jump"), (TouchButton.Crouch, "crouch"), (TouchButton.Reload, "reload"),
         (TouchButton.Switch, "gun"), (TouchButton.Scope, "scope"), (TouchButton.Use, "plant"), (TouchButton.Drop, "drop"),
         (TouchButton.Buy, "buy"), (TouchButton.Talk, "mic"), (TouchButton.Scores, "scores"), (TouchButton.Pause, "pause"),
+        (TouchButton.Grenade, "grenade"), (TouchButton.Inspect, "inspect"),
     };
 
-    /// <summary>
-    /// The buttons the player can add a second one of (ADD BUTTON in the editor), with their pictures; and INSPECT, which
-    /// is only there once added.
-    /// </summary>
+    /// <summary>The buttons the player can add a second one of (ADD BUTTON in the editor), with their pictures.</summary>
     public static readonly (TouchButton Button, string Label)[] ExtraActions =
     {
         (TouchButton.Fire, "fire"), (TouchButton.Jump, "jump"), (TouchButton.Crouch, "crouch"), (TouchButton.Scope, "scope"),
-        (TouchButton.Reload, "reload"), (TouchButton.Inspect, "inspect"),
+        (TouchButton.Reload, "reload"),
     };
 
     public const int MaxExtras = 6;
@@ -156,10 +154,11 @@ public class TouchControls : MonoBehaviour
             case TouchButton.Reload: return (new Vector2(r - 110f, h - 420f), 58f);
             case TouchButton.Switch: return (new Vector2(r - 120f, h - 580f), 52f);
             case TouchButton.Scope: return (new Vector2(r - 470f, h - 390f), 55f);
+            case TouchButton.Grenade: return (new Vector2(r - 120f, h - 704f), 50f);
             case TouchButton.Use: return (new Vector2(r - 470f, h - 560f), 58f);
             case TouchButton.Drop: return (new Vector2(r - 300f, h - 560f), 44f);
             case TouchButton.Buy: return (new Vector2(l + 110f, 560f), 62f);
-            case TouchButton.Inspect: return (new Vector2(r - 300f, h - 700f), 48f);   // only once added (ADD BUTTON)
+            case TouchButton.Inspect: return (new Vector2(r - 244f, h - 668f), 44f);
             default: return (new Vector2(l + 110f, 430f), 52f);   // MIC
         }
     }
@@ -230,6 +229,17 @@ public class TouchControls : MonoBehaviour
         for (int i = 0; i < MaxExtras; i++)
         {
             string[] parts = PlayerPrefs.GetString(ExtraKey + i, "").Split(';');
+            // INSPECT had to be added until 1.22.11: one put on the screen then is where the usual one is now.
+            if (parts.Length == 4 && parts[0] == nameof(TouchButton.Inspect))
+            {
+                if (!custom.ContainsKey(TouchButton.Inspect) && ReadPlace(parts, 1, out var own))
+                {
+                    custom[TouchButton.Inspect] = own;
+                    PlayerPrefs.SetString(LayoutKey + TouchButton.Inspect, string.Join(";", parts, 1, 3));
+                }
+                renumber = true;
+                continue;
+            }
             if (parts.Length == 4
                 && Enum.TryParse(parts[0], out TouchButton button) && ExtraPicture(button) != null
                 && ReadPlace(parts, 1, out var place))
@@ -416,14 +426,20 @@ public class TouchControls : MonoBehaviour
             Add(TouchButton.Buy, "close", true);
             return;
         }
+        if (gm.SeekerWaits(me)) return;   // nothing to do while the others hide
 
-        Add(TouchButton.Fire, "fire");
+        var weapon = me.Current?.Data;
+        bool grenade = weapon != null && weapon.IsGrenade;
+        Add(TouchButton.Fire, grenade ? "throw" : "fire");
         Add(TouchButton.Jump, "jump");
         Add(TouchButton.Crouch, "crouch", Crouched);
         Add(TouchButton.Reload, "reload");
         Add(TouchButton.Switch, "gun");
-        var weapon = me.Current?.Data;
-        if (weapon != null && (weapon.ZoomFov > 0f || weapon.SelectFire))
+        // The grenades: the picture of the one it takes out (or that is out).
+        if (me.Grenade != null) Add(TouchButton.Grenade, me.Grenade.Data.Id, grenade);
+        if (!grenade) Add(TouchButton.Inspect, "inspect");
+        if (grenade) Add(TouchButton.Scope, "near");
+        else if (weapon != null && (weapon.ZoomFov > 0f || weapon.SelectFire))
             Add(TouchButton.Scope, weapon.ZoomFov > 0f ? "scope" : "auto");
 
         var bomb = gm.Bomb;
@@ -432,12 +448,13 @@ public class TouchControls : MonoBehaviour
         bool nearBomb = bomb.State == BombState.Planted && me.Team == Team.Swat
                         && Vector3.Distance(me.transform.position, bomb.Position) < BombManager.DefuseRadius;
         bool nearGun = gm.Drops.Nearest(me, WeaponDrops.SwapRadius) != null;
-        if (onSite || (carrier && !nearGun)) Add(TouchButton.Use, "plant", onSite);
+        if (gm.Hiding && !me.Ready) Add(TouchButton.Use, "ready", true);
+        else if (onSite || (carrier && !nearGun)) Add(TouchButton.Use, "plant", onSite);
         else if (nearBomb || (bomb.State == BombState.Planted && me.Team == Team.Swat && !nearGun)) Add(TouchButton.Use, "defuse", nearBomb);
         else if (nearGun) Add(TouchButton.Use, "take", true);
         // DROP: the gun in hand, or the bomb with the knife in hand.
-        bool knife = me.Current == null || me.Current.Data.Slot == WeaponSlot.Knife;
-        if (!knife || carrier) Add(TouchButton.Drop, "drop");
+        bool knife = me.Current == null || me.Current.Data.IsMelee || grenade;
+        if ((!knife || carrier) && gm.Mode == GameMode.Bomb) Add(TouchButton.Drop, "drop");
 
         if (gm.CanShop(me)) Add(TouchButton.Buy, "buy", true);
         var voice = VoiceChat.Instance;
@@ -445,17 +462,10 @@ public class TouchControls : MonoBehaviour
             Add(TouchButton.Talk, "mic");
 
         // The buttons the player added: each only while its original is shown (SCOPE with a scoped gun), with the
-        // original's picture and light; INSPECT, which has no original, whenever the gun is in hand. Last, so they are
-        // drawn over the usual ones.
+        // original's picture and light. Last, so they are drawn over the usual ones.
         int usual = pads.Count;
         for (int i = 0; i < extras.Count; i++)
         {
-            if (extras[i].Button == TouchButton.Inspect)
-            {
-                var (place, size) = ExtraPlace(i);
-                pads.Add(new Pad { Button = TouchButton.Inspect, Center = place, Radius = size, Label = "inspect", Extra = i });
-                continue;
-            }
             for (int j = 0; j < usual; j++)
             {
                 var original = pads[j];

@@ -48,7 +48,8 @@ public class WeaponDrops : MonoBehaviour
     /// <summary>Host: drops the gun in a slot: thrown a little ahead (G), or where the player falls.</summary>
     public bool Drop(Combatant c, WeaponSlot slot, bool thrown = true)
     {
-        if (gm.IsClient || c == null || slot == WeaponSlot.Knife || gm.State == MatchState.Menu) return false;
+        if (gm.IsClient || c == null || slot > WeaponSlot.Secondary || gm.State == MatchState.Menu) return false;   // guns only
+        if (gm.Mode != GameMode.Bomb) return false;   // in Deathmatch everyone has the money for their own; the seeker keeps theirs
         var weapon = c.Get(slot);
         if (weapon == null) return false;
         string skin = WeaponSkins.IdOf(c, weapon);   // it keeps its skin on the ground, and in the next hands

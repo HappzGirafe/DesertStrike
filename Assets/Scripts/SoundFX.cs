@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using Object = UnityEngine.Object;
 using Random = UnityEngine.Random;
 
 /// <summary>Procedurally generated sound effects, so the project needs no audio files.</summary>
@@ -8,15 +9,21 @@ public static class SoundFX
     const int SampleRate = 44100;
     const float TwoPi = Mathf.PI * 2f;
 
-    public static AudioClip Shot, KnifeSwing, Reload, Step, HitMarker, Headshot, Hurt, Buy, RoundStart, DryFire,
+    public static AudioClip Shot, MuffledShot, KnifeSwing, Reload, Step, HitMarker, Headshot, Hurt, Buy, RoundStart, DryFire,
                             RocketLaunch, Explosion, Beep, PlantStart, PlantDone, DefuseStart, DefuseDone;
 
     // The knives in the player's own hand: the balisong's handles and latch (Balisong), and the whoosh of a knife spun or
     // tossed fast (Balisong, KarambitSpin; see Whooshes).
     public static AudioClip BalisongClick, BalisongClack, BalisongLatch, Whoosh;
+    // The Bayonet's and the Kukri's (KnifeTricks): the handle slapping into the palm, and the blade ringing as it comes out.
+    public static AudioClip KnifeCatch, KnifeOut;
 
     // The party skins' (PartyRocket): the popper with its horn as the launcher fires, coins falling where it explodes.
     public static AudioClip PartyPop, CoinJingle;
+
+    // The grenades': the throw, a can hitting the ground, smoke pouring out, the bang and the ringing in the ears after it, a
+    // bottle breaking, the fire's first burst, the fire itself (a loop), and the plain grenade blowing up.
+    public static AudioClip Throw, GrenadeBounce, SmokeHiss, FlashBang, EarRing, GlassBreak, FireBurst, FireLoop, GrenadeBlast;
 
     static readonly System.Random noise = new System.Random(7);
 
@@ -25,6 +32,10 @@ public static class SoundFX
         if (Shot != null) return;
         Shot = Make("Shot", 0.45f, 0.35f, t => Noise() * Mathf.Exp(-t * 22f) * 0.8f
                                               + Mathf.Sin(t * TwoPi * 70f) * Mathf.Exp(-t * 14f) * 0.7f);
+        // Through a muffler (the USP): a short puff of air over a soft thump, then the slide's click.
+        MuffledShot = Make("Muffled Shot", 0.26f, 0.3f, t => Noise() * Mathf.Exp(-t * 48f) * 0.75f
+                                                            + Mathf.Sin(t * TwoPi * 150f) * Mathf.Exp(-t * 34f) * 0.42f
+                                                            + Noise() * Click(t, 0.055f) * 0.4f);
         KnifeSwing = Make("Knife", 0.18f, 0.2f, t => Noise() * Mathf.Exp(-Mathf.Pow((t - 0.07f) / 0.03f, 2f)) * 0.5f);
         Reload = Make("Reload", 0.7f, 0.6f, t => Noise() * (Click(t, 0f) + Click(t, 0.2f) + Click(t, 0.55f)) * 0.6f);
         Step = Make("Step", 0.15f, 0.08f, t => Noise() * Mathf.Exp(-t * 35f) * 0.6f);
@@ -58,9 +69,28 @@ public static class SoundFX
             + Ring(t, 2450f, 70f, 0.2f) + Ring(t - 0.022f, 4100f, 130f, 0.14f));
         // A knife spun or tossed past: air rushing by, rising and falling in pitch.
         Whoosh = Make("Whoosh", 0.3f, 0.5f, Swish(0.3f));
+        KnifeCatch = Make("Knife Catch", 0.22f, 0.42f, t => Noise() * Mathf.Exp(-t * 95f) * 0.9f
+            + Mathf.Sin(t * TwoPi * 165f) * Mathf.Exp(-t * 42f) * 0.6f + Ring(t - 0.004f, 2650f, 24f, 0.07f));
+        KnifeOut = Make("Knife Out", 0.75f, 0.9f, t => Noise() * Mathf.Pow(Mathf.Clamp01(t / 0.13f), 2f) * Mathf.Exp(-Mathf.Max(0f, t - 0.13f) * 60f) * 0.24f
+            + Ring(t - 0.11f, 3180f, 7.5f, 0.12f) + Ring(t - 0.11f, 4790f, 10f, 0.08f) + Ring(t - 0.11f, 7230f, 16f, 0.04f));
         PartyPop = Make("Party Pop", 0.5f, 0.5f, t => Noise() * Mathf.Exp(-t * 75f) * 0.9f
             + Mathf.Sin(t * TwoPi * 170f) * Mathf.Exp(-t * 38f) * 0.55f + Toot(t - 0.05f, 0.4f) * 0.34f);
         CoinJingle = Make("Coin Jingle", 1.2f, 0.9f, Jingle);
+        Throw = Make("Throw", 0.24f, 0.5f, Swish(0.24f));
+        GrenadeBounce = Make("Grenade Bounce", 0.18f, 0.7f, t => Noise() * Mathf.Exp(-t * 420f) * 0.5f
+            + Ring(t, 960f, 36f, 0.3f) + Ring(t, 2180f, 60f, 0.2f) + Ring(t, 3620f, 90f, 0.1f));
+        SmokeHiss = Make("Smoke Hiss", 2.6f, 0.85f, t => Noise() * Mathf.Min(1f, t * 14f) * Mathf.Exp(-t * 1.25f) * (0.4f + 0.08f * Mathf.Sin(t * 31f)));
+        FlashBang = Make("Flashbang", 0.9f, 0.6f, t => Noise() * Mathf.Exp(-t * 13f) * 1.6f + Mathf.Sin(t * TwoPi * 88f) * Mathf.Exp(-t * 15f) * 0.9f
+            + Ring(t, 2900f, 9f, 0.12f));
+        EarRing = Make("Ear Ring", 3.6f, 1f, t => (Mathf.Sin(t * TwoPi * 3140f) + 0.6f * Mathf.Sin(t * TwoPi * 3163f)) * Mathf.Min(1f, t * 9f)
+            * Mathf.Exp(-t * 0.8f) * Mathf.Min(1f, (3.6f - t) * 2f) * 0.2f);
+        GlassBreak = Make("Glass Break", 0.7f, 0.95f, t => Noise() * Mathf.Exp(-t * 60f) * 0.8f + Shards(t));
+        FireBurst = Make("Fire Burst", 1f, 0.12f, t => Noise() * Mathf.Min(1f, t * 14f) * Mathf.Exp(-t * 4.4f) * 1.7f
+            + Mathf.Sin(t * TwoPi * 54f) * Mathf.Exp(-t * 7f) * 0.45f);
+        FireLoop = Make("Fire", 2.4f, 0.2f, Crackle(2.4f));
+        // Sharper and shorter than a rocket's: a crack, the boom under it, and what it threw up raining down.
+        GrenadeBlast = Make("Grenade Blast", 1.1f, 0.22f, t => Noise() * Mathf.Exp(-t * 55f) * 1.3f + Noise() * Mathf.Exp(-t * 7.5f) * 1.25f
+            + Mathf.Sin(t * TwoPi * (62f - 22f * t)) * Mathf.Exp(-t * 6.5f) * 0.95f + Noise() * Mathf.Clamp01((t - 0.18f) * 6f) * Mathf.Exp(-t * 4.2f) * 0.35f);
     }
 
     public static void PlayShot(WeaponData weapon, Vector3 position, bool own)
@@ -69,8 +99,26 @@ public static class SoundFX
             Play(RocketLaunch, position, own ? 0.7f : 1f, Random.Range(0.95f, 1.05f), !own, 120f);
         else if (weapon.IsMelee)
             Play(KnifeSwing, position, 0.5f, Random.Range(0.9f, 1.1f), !own, 15f);
+        else if (weapon.Muffled)
+            Play(MuffledShot, position, own ? 0.45f : 0.7f, Random.Range(0.95f, 1.05f), !own, 45f);
         else
             Play(Shot, position, own ? 0.5f : 0.9f, weapon.ShotPitch * Random.Range(0.95f, 1.05f), !own, 110f);
+    }
+
+    static AudioSource sample;
+
+    /// <summary>One shot as loud as the player's own, to hear the game's volume by while setting it (in a paused match too).</summary>
+    public static void PlaySample()
+    {
+        if (sample == null)
+        {
+            sample = new GameObject("Volume Sample").AddComponent<AudioSource>();
+            Object.DontDestroyOnLoad(sample.gameObject);
+            sample.playOnAwake = false;
+            sample.spatialBlend = 0f;
+            sample.ignoreListenerPause = true;
+        }
+        sample.PlayOneShot(Shot, 0.5f);
     }
 
     public static void Play(AudioClip clip, Vector3 position, float volume, float pitch = 1f, bool spatial = true, float maxDistance = 60f)
@@ -145,6 +193,30 @@ public static class SoundFX
                            + Ring(since, CoinNote[i] * 4.1f, 40f, 0.05f));
         }
         return sum;
+    }
+
+    // Bits of a broken bottle: small glass notes, thick at first and then a few late ones.
+    static readonly float[] ShardAt = { 0f, 0.012f, 0.03f, 0.05f, 0.085f, 0.13f, 0.18f, 0.26f, 0.35f, 0.47f };
+    static readonly float[] ShardNote = { 3400f, 5150f, 4300f, 6200f, 3850f, 5600f, 4700f, 6550f, 5250f, 4050f };
+
+    static float Shards(float t)
+    {
+        float sum = 0f;
+        for (int i = 0; i < ShardAt.Length; i++) sum += (1f - 0.075f * i) * (Ring(t - ShardAt[i], ShardNote[i], 34f, 0.2f) + Ring(t - ShardAt[i], ShardNote[i] * 1.53f, 55f, 0.1f));
+        return sum;
+    }
+
+    // A fire: a low rush that swells and falls (whole swings in `seconds`, so the loop's ends meet), with crackles.
+    static Func<float, float> Crackle(float seconds)
+    {
+        float snap = 0f;
+        return t =>
+        {
+            if (noise.NextDouble() < 0.00045) snap = 0.5f + 0.9f * (float)noise.NextDouble();
+            snap *= 0.9965f;
+            float swell = 0.72f + 0.16f * Mathf.Sin(t / seconds * TwoPi * 3f) + 0.12f * Mathf.Sin(t / seconds * TwoPi * 7f + 1f);
+            return Noise() * (0.55f * swell + snap);
+        };
     }
 
     // Noise through a band-pass (a state-variable filter) whose middle rises and falls with the loudness, which swells

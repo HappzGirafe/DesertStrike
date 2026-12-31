@@ -41,6 +41,7 @@ public partial class GameUI
         var weapon = WeaponData.Find(buying.WeaponId);
         int price = online.PriceOf(buying.WeaponId, buying.Id, buying.TokenPrice);
         bool enough = online.Tokens >= price;
+        int have = online.KnowsCopies ? online.CopiesOf(buying.WeaponId + "/" + buying.Id) : 0;   // theirs already: one more of it
         Fill(new Rect(0f, 0f, width, RefHeight), new Color(0f, 0f, 0f, 0.6f));
         float w = 860f, h = 640f, x = (width - w) / 2f, y = (RefHeight - h) / 2f;
         Fill(new Rect(x, y, w, h), new Color(0.05f, 0.05f, 0.06f, 0.96f));
@@ -55,26 +56,33 @@ public partial class GameUI
         float ty = previewRect.yMax + 16f;
         Label(new Rect(x, ty, w, 36f), $"{price} Tokens", 30, Pumpkin, TextAnchor.MiddleCenter);
         Label(new Rect(x, ty + 40f, w, 30f), $"You have {Mathf.Max(0, online.Tokens)}", 21, Color.white, TextAnchor.MiddleCenter);
+        if (have > 0 && enough && buyProblem == null)
+            Label(new Rect(x, ty + 78f, w, 30f), $"You have {have} of these already. Buy one more?", 20, Dim, TextAnchor.MiddleCenter);
         string note = buyProblem ?? (enough ? null : $"Earn more in matches: 1 for every kill and 5 for every win, times the bots' difficulty (Easy x0, Normal x1, Hard x1.5, Extreme x2).");
         if (note != null) WrapLabel(new Rect(x + 50f, ty + 74f, w - 100f, 54f), note, 18, buyProblem != null ? Danger : Dim);
         float by = y + h - 86f, bw = (w - 120f) / 2f;
-        if (Button(new Rect(x + 40f, by, bw, 62f), online.Busy ? "BUYING..." : "BUY", true, enough && !online.Busy, 26))
-        {
-            var skin = buying;
-            online.BuySkin(skin.WeaponId, skin.Id, problem =>
-            {
-                buyProblem = problem;
-                if (problem != null) return;
-                buying = null;
-                if (weapon != null) WeaponSkins.Equip(weapon, skin);   // bought: on the gun at once
-                SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.8f, 1f, false);
-            });
-        }
+        if (Button(new Rect(x + 40f, by, bw, 62f), online.Busy ? "BUYING..." : "BUY", true, enough && !online.Busy, 26)) BuyAsked();
         if (Button(new Rect(x + 80f + bw, by, bw, 62f), "CANCEL", false, true, 26))
         {
             buying = null;
             preview.Hide();
         }
+    }
+
+    // BUY: the skin asked about; one more of it when it is the account's already (servers from 1.22.10).
+    void BuyAsked()
+    {
+        var skin = buying;
+        bool another = Online.KnowsCopies && Online.Owns(skin.WeaponId, skin.Id);
+        Online.BuySkin(skin.WeaponId, skin.Id, another, problem =>
+        {
+            buyProblem = problem;
+            if (problem != null) return;
+            buying = null;
+            var weapon = WeaponData.Find(skin.WeaponId);
+            if (weapon != null && !another) WeaponSkins.Equip(weapon, skin);   // bought: on the gun at once (not a spare one)
+            SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.8f, 1f, false);
+        });
     }
 
     /// <summary>After signing up: learn to play in a practice round?</summary>

@@ -3,7 +3,7 @@ using System.IO;
 using UnityEngine;
 
 /// <summary>Things a client asks the host to do for its player.</summary>
-public enum NetAction : byte { Reload = 1, Equip, AutoMode, BuyWeapon, BuyArmor, BuyDefuseKit, DropBomb, SellWeapon, DropWeapon, PickUp, Cheats, CheatsForEveryone, CheatWeapon }
+public enum NetAction : byte { Reload = 1, Equip, AutoMode, BuyWeapon, BuyArmor, BuyDefuseKit, DropBomb, SellWeapon, DropWeapon, PickUp, Cheats, CheatsForEveryone, CheatWeapon, Ready }
 
 /// <summary>One combatant as the host describes it in a snapshot.</summary>
 public struct NetCombatantState
@@ -73,6 +73,17 @@ public class SkinTable
     }
 
     public string this[int number] => number >= 0 && number < ids.Count ? ids[number] : "";
+
+    /// <summary>About how long it is when written.</summary>
+    public int Bytes
+    {
+        get
+        {
+            int bytes = 1;
+            for (int i = 1; i < ids.Count; i++) bytes += ids[i].Length + 1;
+            return bytes;
+        }
+    }
 
     public void Write(BinaryWriter writer)
     {

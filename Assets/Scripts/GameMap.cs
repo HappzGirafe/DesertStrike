@@ -47,6 +47,9 @@ public static class MapCatalog
         // Made but not in the game yet: no menu, LAN game or online room offers it, and builds leave its files out
         // (DesertStrikeSetup); BuildWindowsWithHiddenMaps makes a test build that has them, played with -ds-map <id>.
         public bool Hidden;
+        // What the bots learn of a map (BotKnowledge, PlayerTactics) is kept under its id. A map that has been rebuilt has
+        // another name for it here, so that what people did on the old one does not count on the new one.
+        public string LearnedAs;
     }
 
     public const string DefaultId = "dune";
@@ -149,6 +152,16 @@ public static class MapCatalog
                 Snow = 1f,
             },
         },
+        // The owner's own drawing (Tools/street/drawing.jpg), built out of separate models by Tools/street_map.py in
+        // 1.22.11 and finished by the owner in Blender in 1.22.15: things of their own (props) and both closed versions. In
+        // 1.22.18 Tools/street_bigger.py made it twice as big in area, with a shop, a market, a barn and garages in between.
+        // Games before that have the smaller Street, so a room or a LAN game on it takes only newer ones (NetSession.TooOldFor;
+        // MAP_FROM in online-server/lowstrike_server.py), and the server keeps what bots learn on it apart (LEARNED_MAPS there).
+        new Entry
+        {
+            Id = "street", Name = "Street", Description = "a street shut by a crash, a house, an apple lorry and two orchards", Lighting = Day,
+            LearnedAs = "street_x2",
+        },
     };
 
     /// <summary>The maps a player can choose (the menus, LAN games, online rooms): not the hidden ones, and in the
@@ -162,6 +175,9 @@ public static class MapCatalog
         return null;
     }
 
+    /// <summary>The name under which the bots' learned places of a map are kept: its id, but for a map that has been rebuilt.</summary>
+    public static string LearnedAs(string id) => Find(id)?.LearnedAs ?? id;
+
     /// <summary>A map a player can choose (see <see cref="Playable"/>).</summary>
     public static bool CanPlay(string id) => System.Array.Exists(Playable, e => e.Id == id);
 
@@ -170,8 +186,8 @@ public static class MapCatalog
 
     static readonly Dictionary<string, bool> present = new Dictionary<string, bool>();
 
-    // Whether Resources/<folder>/parts.json exists (every exported map has one).
-    static bool Exported(string folder)
+    /// <summary>Whether Resources/&lt;folder&gt;/parts.json exists (every exported map has one).</summary>
+    public static bool Exported(string folder)
     {
         if (!present.TryGetValue(folder, out bool found))
         {
@@ -430,7 +446,8 @@ public abstract class GameMap
     /// <summary>
     /// The map's own closed version already shuts the site's half: the closed side is all ground the spawns cannot
     /// walk to. False when a spawn can still reach the closed site, or the spawns cannot reach the open site or each
-    /// other (then walls are added as on any other map).
+    /// other (then walls are added as on any other map). The real ways are asked for (the NavMesh's): some are too
+    /// narrow for the cells.
     /// </summary>
     bool MarkClosedSide(string site, out int share)
     {
@@ -439,11 +456,12 @@ public abstract class GameMap
         var spawnCells = new List<int>();
         foreach (var spawn in TerroristSpawns) { int c = NearestCell(spawn, walk); if (c >= 0) spawnCells.Add(c); }
         foreach (var spawn in SwatSpawns) { int c = NearestCell(spawn, walk); if (c >= 0) spawnCells.Add(c); }
-        int openSite = NearestCell(SitePoint(site != "A"), walk);
-        int tSpawn = NearestCell(TerroristSpawns[0], walk), swatSpawn = NearestCell(SwatSpawns[0], walk);
-        if (spawnCells.Count == 0 || openSite < 0 || tSpawn < 0 || swatSpawn < 0) return false;
-        int[] fromT = Distances(new[] { tSpawn }, walk, right, up, null);
-        if (fromT[swatSpawn] < 0 || fromT[openSite] < 0) return false;
+        if (spawnCells.Count == 0) return false;
+        if (!OpenWaysKept(SitePoint(site != "A")))
+        {
+            Debug.LogWarning($"[Map] {Name}: with the {site} side closed the spawns cannot walk to the open site or to each other");
+            return false;
+        }
         int[] fromSpawns = Distances(spawnCells.ToArray(), walk, right, up, null);
 
         // No spawn may walk onto the closed site: paths to points all over its floor (every 3 m).
@@ -461,6 +479,11 @@ public abstract class GameMap
                 Debug.LogWarning($"[Map] {Name}: the way onto closed site {site}: {string.Join(" -> ", way)}");
                 return false;
             }
+
+        // Cells the steps from the spawns did not come to: each piece of them is asked for once.
+        for (int i = 0; i < walk.Length; i++)
+            if (walk[i] && fromSpawns[i] == -1)
+                Spread(fromSpawns, i, Reaches(TerroristSpawns[0], cellPoints[i], path) ? 0 : -2, right, up);
 
         var closed = new bool[walk.Length];
         int closedCount = 0, walkCount = 0;
@@ -647,6 +670,154 @@ public abstract class GameMap
                           new Color(0.95f, 0.75f, 0.1f), euler: new Vector3(0f, Quaternion.LookRotation(along).eulerAngles.y, 0f));
     }
 
+    // ----------------------------------------------------------------- the edge for what is thrown
+
+    // The outline of all the ground one can walk to from the spawns, seen from above: each side's direction outwards, and
+    // how far out it is. It bends outwards only, so one can still throw over an outer corner to another part of the map.
+    Vector3[] edgeOut = System.Array.Empty<Vector3>();
+    float[] edgeAt = System.Array.Empty<float>();
+    bool edgeKnown;
+
+    /// <summary>Past the outer walls: which way is out there, and how far out it is. Grenades come back from there at any
+    /// height (over the walls they would be lost).</summary>
+    public bool PastEdge(Vector3 p, out Vector3 outwards, out float by)
+    {
+        outwards = default;
+        by = 0f;
+        for (int i = 0; i < edgeOut.Length; i++)
+        {
+            float past = p.x * edgeOut[i].x + p.z * edgeOut[i].z - edgeAt[i];
+            if (past <= by) continue;
+            by = past;
+            outwards = edgeOut[i];
+        }
+        return by > 0f;
+    }
+
+    /// <summary>Works out the edge, when a match starts on this map.</summary>
+    public void FindEdge()
+    {
+        if (edgeKnown || TerroristSpawns.Count == 0) return;
+        edgeKnown = true;
+        float started = Time.realtimeSinceStartup;
+        // The NavMesh's triangles, their corners (the mesh lists one again for every polygon) and which triangles a corner has.
+        var mesh = NavMesh.CalculateTriangulation();
+        var numbers = new Dictionary<Vector3, int>();
+        var corners = new List<Vector3>();
+        var cornerOf = new int[mesh.indices.Length];   // three for each triangle
+        var next = new int[cornerOf.Length];           // the same corner's next place in cornerOf, or -1
+        var first = new List<int>();
+        for (int i = 0; i < cornerOf.Length; i++)
+        {
+            Vector3 v = mesh.vertices[mesh.indices[i]];
+            if (!numbers.TryGetValue(v, out int c))
+            {
+                numbers[v] = c = corners.Count;
+                corners.Add(v);
+                first.Add(-1);
+            }
+            cornerOf[i] = c;
+            next[i] = first[c];
+            first[c] = i;
+        }
+        // Triangles side by side are one piece of ground: whether one can walk there from the spawns is asked once for each.
+        var piece = new int[cornerOf.Length / 3];
+        int PieceOf(int triangle)
+        {
+            while (piece[triangle] != triangle) triangle = piece[triangle] = piece[piece[triangle]];
+            return triangle;
+        }
+        var sides = new Dictionary<long, int>();
+        for (int k = 0; k < piece.Length; k++)
+        {
+            piece[k] = k;
+            for (int s = 0; s < 3; s++)
+            {
+                int a = cornerOf[3 * k + s], b = cornerOf[3 * k + (s + 1) % 3];
+                long side = ((long)Mathf.Min(a, b) << 32) | (uint)Mathf.Max(a, b);
+                if (sides.TryGetValue(side, out int beside)) piece[PieceOf(k)] = PieceOf(beside);
+                else sides[side] = k;
+            }
+        }
+        var within = new Dictionary<int, bool>();
+        var path = new NavMeshPath();
+        bool Within(int triangle)
+        {
+            int p = PieceOf(triangle);
+            if (!within.TryGetValue(p, out bool yes))
+            {
+                Vector3 middle = (corners[cornerOf[3 * triangle]] + corners[cornerOf[3 * triangle + 1]] + corners[cornerOf[3 * triangle + 2]]) / 3f;
+                within[p] = yes = Reaches(TerroristSpawns[0], middle, path);
+            }
+            return yes;
+        }
+        // The line round the corners, without the pieces it touches that turn out to be a roof or to lie behind the outer walls.
+        var points = new List<int>(corners.Count);
+        for (int c = 0; c < corners.Count; c++) points.Add(c);
+        points.Sort((a, b) => corners[a].x != corners[b].x ? corners[a].x.CompareTo(corners[b].x) : corners[a].z.CompareTo(corners[b].z));
+        List<int> round;
+        while (true)
+        {
+            round = LineRound(points, corners);
+            bool good = true;
+            foreach (int c in round)
+            {
+                bool there = false;
+                for (int i = first[c]; i >= 0 && !there; i = next[i]) there = Within(i / 3);
+                good &= there;
+            }
+            if (good) break;
+            points.RemoveAll(c =>
+            {
+                for (int i = first[c]; i >= 0; i = next[i])
+                    if (!within.TryGetValue(PieceOf(i / 3), out bool yes) || yes) return false;
+                return true;
+            });
+        }
+        if (round.Count < 3) return;
+        // The NavMesh ends an agent's radius from the walls: the edge is just behind their face.
+        float beyond = NavMesh.GetSettingsByID(0).agentRadius + 0.1f;
+        var outwards = new List<Vector3>();
+        var at = new List<float>();
+        for (int i = 0; i < round.Count; i++)
+        {
+            Vector3 a = corners[round[i]], b = corners[round[(i + 1) % round.Count]];
+            var way = new Vector3(b.z - a.z, 0f, a.x - b.x);
+            if (way.sqrMagnitude < 0.01f) continue;
+            way.Normalize();
+            outwards.Add(way);
+            at.Add(Vector3.Dot(way, a) + beyond);
+        }
+        edgeOut = outwards.ToArray();
+        edgeAt = at.ToArray();
+        Debug.Log($"[Map] {Name}: its edge for grenades has {edgeOut.Length} sides, x {corners[points[0]].x:0.0} to {corners[points[points.Count - 1]].x:0.0}, " +
+                  $"{within.Count} / {(Time.realtimeSinceStartup - started) * 1000f:0} ms");
+    }
+
+    // The line round some corners sorted by x, seen from above (Andrew's monotone chain, anticlockwise).
+    static List<int> LineRound(List<int> points, List<Vector3> corners)
+    {
+        var round = new List<int>();
+        for (int side = 0; side < 2; side++)
+        {
+            int from = round.Count;
+            for (int k = 0; k < points.Count; k++)
+            {
+                int c = points[side == 0 ? k : points.Count - 1 - k];
+                Vector3 p = corners[c];
+                while (round.Count - from >= 2)
+                {
+                    Vector3 a = corners[round[round.Count - 2]], b = corners[round[round.Count - 1]];
+                    if ((b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x) > 0f) break;
+                    round.RemoveAt(round.Count - 1);
+                }
+                round.Add(c);
+            }
+            if (round.Count > from) round.RemoveAt(round.Count - 1);
+        }
+        return round;
+    }
+
     Vector3 CellCentre(int x, int z, float y) => new Vector3(gridMin.x + (x + 0.5f) * GridCell, y, gridMin.z + (z + 0.5f) * GridCell);
 
     // Walkable between two neighbouring cells: from the NavMesh point found for one to the other's (a cell's middle may
@@ -699,6 +870,27 @@ public abstract class GameMap
             if (i >= gridW && up[i - gridW]) Visit(i - gridW);
         }
         return dist;
+    }
+
+    // Gives a cell, and all the ones joined to it that Distances did not come to (-1), a value.
+    void Spread(int[] cells, int start, int value, bool[] right, bool[] up)
+    {
+        var stack = new Stack<int>();
+        void Take(int j)
+        {
+            if (cells[j] != -1) return;
+            cells[j] = value;
+            stack.Push(j);
+        }
+        Take(start);
+        while (stack.Count > 0)
+        {
+            int i = stack.Pop();
+            if (right[i]) Take(i + 1);
+            if (i % gridW > 0 && right[i - 1]) Take(i - 1);
+            if (up[i]) Take(i + gridW);
+            if (i >= gridW && up[i - gridW]) Take(i - gridW);
+        }
     }
 
     static void Add(Dictionary<int, List<(int, float)>> lines, int line, int at, float floor)
@@ -769,7 +961,16 @@ public abstract class GameMap
     public void Unload()
     {
         if (navMesh.valid) NavMesh.RemoveNavMeshData(navMesh);
-        if (Root != null) Object.Destroy(Root.gameObject);
+        if (Root != null)
+        {
+            // Unity keeps the meshes made for this map while it loaded (merged for drawing, for its shadows) for good otherwise.
+            var made = new HashSet<Mesh>();
+            foreach (var filter in Root.GetComponentsInChildren<MeshFilter>(true))
+                if (filter.sharedMesh != null && (filter.sharedMesh.name.StartsWith("Combined Mesh") || filter.sharedMesh.name.StartsWith(MapShadows.Name)))
+                    made.Add(filter.sharedMesh);
+            foreach (var mesh in made) Object.Destroy(mesh);
+            Object.Destroy(Root.gameObject);
+        }
         if (Radar != null) Object.Destroy(Radar);
     }
 
@@ -781,7 +982,7 @@ public abstract class GameMap
     {
         bakedBounds = bounds;
         var sources = new List<NavMeshBuildSource>();
-        NavMeshBuilder.CollectSources(Root, ~0, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
+        NavMeshBuilder.CollectSources(Root, ~Ballistics.ShapesMask, NavMeshCollectGeometry.PhysicsColliders, 0, new List<NavMeshBuildMarkup>(), sources);
         var settings = NavMesh.GetSettingsByID(0);
         var data = NavMeshBuilder.BuildNavMeshData(settings, sources, bounds, Vector3.zero, Quaternion.identity);
         navMesh = NavMesh.AddNavMeshData(data);

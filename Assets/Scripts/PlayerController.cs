@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 /// <summary>
 /// First-person controls: movement, mouse look, shooting, recoil, scope, the view model (with its draw and the inspect
-/// on F, <see cref="ViewModelInspect"/>), and the bomb (E to plant or defuse, G to drop it). Input comes from
+/// on F, <see cref="ViewModelInspect"/>), grenades, and the bomb (E to plant or defuse, G to drop it). Input comes from
 /// <see cref="GameInput"/> (keyboard and mouse, or the touch controls on a phone). In a LAN game as a client the shots
 /// and actions go to the host.
 /// </summary>
@@ -17,6 +17,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     const float JumpSpeed = 6.6f;
     const float StandHeight = Combatant.StandHeight;
     const float CrouchHeight = Combatant.CrouchHeight;
+    const float StepHeight = 0.45f;
     const float NormalFov = 75f;
     static readonly Vector3 ViewModelOffset = new Vector3(0.2f, -0.2f, 0.52f);
     static readonly Vector3 RightSleeveEnd = new Vector3(0.32f, -0.40f, 0.13f);
@@ -29,12 +30,16 @@ public class PlayerController : MonoBehaviour, ICombatantController
     public int Jumps { get; private set; }      // how many times the player has jumped (the tutorial asks for one)
 
     CharacterController controller;
+    NavMeshObstacle obstacle;
+    float size = 1f;                          // Self.Size as it is applied now: half for whoever hides in hide and seek
     Transform head;
+    Transform inHands;                        // the view model's space: the head's, as big as the player is
     Transform viewModel;
     Transform heldModel;
     FirstPersonHands hands;
     KarambitSpin karambit;
     Balisong balisong;
+    KnifeTricks tricks;               // the Bayonet's or the Kukri's, or null
     Vector3 rightGrip, supportGrip;
     Camera cam;
     Vector3 velocity;
@@ -53,27 +58,30 @@ public class PlayerController : MonoBehaviour, ICombatantController
     float knifeSwingAt = -1f;
     bool testInspectDue;                      // -ds-inspect: inspect this gun as soon as it is in hand
 
+    // A grenade in the hand (HandleGrenade): the pin out, thrown near or far, how far the arm is drawn back (0 to 1), and
+    // when the pin was pulled and the grenade thrown (viewTime; -1: not).
+    bool pinPulled, nearThrow;
+    float armBack, pinAt = -1f, threwAt = -1f;
+
     public void Setup(Camera camera)
     {
         Self = GetComponent<Combatant>();
         controller = GetComponent<CharacterController>();
-        controller.radius = 0.35f;
-        controller.stepOffset = 0.45f;
+        controller.stepOffset = StepHeight;   // for the small ones too: the stairs are the same
         controller.slopeLimit = 50f;
 
         head = new GameObject("Head").transform;
         head.SetParent(transform, false);
         Self.Eye = head;
+        inHands = new GameObject("In hands").transform;
+        inHands.SetParent(head, false);
         viewModel = new GameObject("ViewModel").transform;
-        viewModel.SetParent(head, false);
-        SetHeight(StandHeight);
+        viewModel.SetParent(inHands, false);
 
         // Lets bots path around the player instead of walking through them.
-        var obstacle = gameObject.AddComponent<NavMeshObstacle>();
+        obstacle = gameObject.AddComponent<NavMeshObstacle>();
         obstacle.shape = NavMeshObstacleShape.Capsule;
-        obstacle.radius = 0.35f;
-        obstacle.height = StandHeight;
-        obstacle.center = new Vector3(0f, StandHeight / 2f, 0f);
+        ApplySize();
 
         cam = camera;
         Self.WeaponChanged += RefreshViewModel;
@@ -94,10 +102,24 @@ public class PlayerController : MonoBehaviour, ICombatantController
         rescopeAt = -1f;
         crouching = false;
         TouchControls.StandUp();
-        SetHeight(StandHeight);
+        ApplySize();
         AttachCamera();
         StopInspect();   // the draw of the round's gun (just handed out) plays on
         testInspectDue = ViewModelInspect.HoldInspectAt >= 0f;
+    }
+
+    // As big as this player is now (Combatant.Size), standing: what has to fit through the gaps, the eyes, and the hands with
+    // what they hold (else a knife would reach into every wall).
+    void ApplySize()
+    {
+        size = Self.Size;
+        controller.radius = 0.35f * size;
+        controller.skinWidth = 0.08f * size;
+        SetHeight(StandHeight * size);
+        inHands.localScale = Vector3.one * size;
+        obstacle.radius = 0.35f * size;
+        obstacle.height = StandHeight * size;
+        obstacle.center = new Vector3(0f, StandHeight * size / 2f, 0f);
     }
 
     void AttachCamera()
@@ -145,7 +167,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void Update()
     {
         UseHeld = false;
-        if ((shownSkins != WeaponSkins.Version || shownGloves != GloveSkins.Version || shownCharacter != Self.CharacterSkin)
+        if ((shownSkins != WeaponSkins.Version || shownGloves != GloveSkins.Version || shownCharacter != Self.CharacterSkin || shownTeam != Self.Team)
             && Self.Current != null)
             BuildViewModel(false);
         else if (shownStickerVersion != WeaponStickers.Version && Self.Current != null)
@@ -155,6 +177,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
             if (WeaponStickers.Of(Self, Self.Current) != shownStickers) BuildViewModel(false);
         }
         if (!Self.IsAlive) return;
+        if (size != Self.Size) ApplySize();
         var gm = GameManager.Instance;
         if (gm.IsPaused) return;
         if (testInspectDue && Self.Current != null)
@@ -164,7 +187,8 @@ public class PlayerController : MonoBehaviour, ICombatantController
         }
 
         bool inRound = gm.State == MatchState.Freeze || gm.State == MatchState.Live || gm.State == MatchState.RoundEnd;
-        bool hasControl = inRound && !gm.BuyMenuOpen && !gm.ConsoleOpen && !FreeCam.On;   // flying: the keys move the camera
+        // Flying: the keys move the camera. The seeker stands still while the others hide.
+        bool hasControl = inRound && !gm.BuyMenuOpen && !gm.ConsoleOpen && !FreeCam.On && !gm.SeekerWaits(Self);
         bool canAct = hasControl && gm.State != MatchState.Freeze;
 
         if (hasControl) Look();
@@ -175,6 +199,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         // Planting or defusing keeps you in place (looking around is fine).
         Move(canAct && gm.Bomb.User != Self);
         if (canAct) HandleWeapons();
+        else pinPulled = false;
         CurrentSpread = ComputeSpread(Self.Current);
         Recover();
         UpdateViewModel();
@@ -187,6 +212,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     {
         UseHeld = GameInput.UseHeld;
         if (UseHeld && !Self.IsMirror) gm.Bomb.HoldUse(Self);
+        if (GameInput.UseDown && gm.Hiding) gm.SayReady();
         if (GameInput.UseDown && !BombJobHere(gm))
         {
             // E next to a gun on the ground: take it (it swaps for the one of that kind carried). If it comes into the
@@ -200,9 +226,9 @@ public class PlayerController : MonoBehaviour, ICombatantController
         }
         if (GameInput.DropDown)
         {
-            // G drops the gun in hand; with the knife in hand, the bomb (the knife's inspect plays on).
+            // G drops the gun in hand; with the knife (or a grenade) in hand, the bomb (the knife's inspect plays on).
             var current = Self.Current;
-            if (current == null || current.Data.Slot == WeaponSlot.Knife)
+            if (current == null || current.Data.IsMelee || current.Data.IsGrenade)
             {
                 if (Self.IsMirror) gm.Net.SendAction(NetAction.DropBomb, 0);
                 else gm.Bomb.Drop(Self);
@@ -269,10 +295,10 @@ public class PlayerController : MonoBehaviour, ICombatantController
                 controller.enabled = true;
             }
             else controller.Move(velocity * dt);
-            SetHeight(Mathf.MoveTowards(controller.height, StandHeight, 5f * dt));
+            SetHeight(Mathf.MoveTowards(controller.height, StandHeight * size, 5f * size * dt));
             return;
         }
-        crouching = canMove && GameInput.CrouchHeld;
+        crouching = (canMove && GameInput.CrouchHeld) || (size < 1f && !RoomToStand());
         bool walking = canMove && GameInput.WalkHeld;
 
         float speed = Self.Current.Data.MoveSpeed * (crouching ? 0.42f : walking ? 0.52f : 1f) * (IsScoped ? 0.55f : 1f);
@@ -293,9 +319,9 @@ public class PlayerController : MonoBehaviour, ICombatantController
         velocity.y += Gravity * dt;
         velocity = new Vector3(horizontal.x, velocity.y, horizontal.z);
 
-        var flags = controller.Move(velocity * dt);
+        var flags = size < 1f ? MoveSmall(velocity * dt) : controller.Move(velocity * dt);
         if ((flags & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f;
-        SetHeight(Mathf.MoveTowards(controller.height, crouching ? CrouchHeight : StandHeight, 5f * dt));
+        SetHeight(Mathf.MoveTowards(controller.height, (crouching ? CrouchHeight : StandHeight) * size, 5f * size * dt));
 
         // Running footsteps are loud: they play for you and alert nearby enemies. Walking (Shift) is silent.
         if (grounded && !walking && !crouching && horizontal.magnitude > 3.5f)
@@ -310,12 +336,37 @@ public class PlayerController : MonoBehaviour, ICombatantController
         }
     }
 
+    // The controller lifts itself by the height of a step before it moves, so it does not get under anything lower than
+    // that and itself together. The small ones go without it first, and up a step only where they get no farther.
+    CollisionFlags MoveSmall(Vector3 way)
+    {
+        Vector3 from = transform.position;
+        controller.stepOffset = 0.02f;
+        var flags = controller.Move(way);
+        controller.stepOffset = StepHeight;
+        Vector3 left = from + way - transform.position;
+        left.y = 0f;
+        if (left.sqrMagnitude < 0.1f * (way.x * way.x + way.z * way.z)) return flags;
+        if ((flags & CollisionFlags.Below) != 0) left.y = way.y;   // still on the ground after it
+        return flags | controller.Move(left);
+    }
+
     void SetHeight(float height)
     {
         controller.height = height;
         controller.center = new Vector3(0f, height / 2f, 0f);
         Self.Height = height;
-        head.localPosition = new Vector3(0f, height - 0.15f, 0f);
+        head.localPosition = new Vector3(0f, height - 0.15f * size, 0f);
+    }
+
+    // Whether there is room to stand up: under something low the small ones stay crouched (they fit under a lot).
+    bool RoomToStand()
+    {
+        float more = StandHeight * size - controller.height;
+        if (more < 0.001f) return true;
+        float radius = controller.radius * 0.9f;
+        Vector3 top = transform.position + Vector3.up * (controller.height - controller.radius);
+        return !Physics.SphereCast(top, radius, Vector3.up, out _, more + controller.radius - radius + controller.skinWidth, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore);
     }
 
     void HandleWeapons()
@@ -327,6 +378,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
                 TakeWeapon(Cheats.NextWeapon(Self.Get(slot)?.Data, 1, slot));
             else SwitchTo(slot);
         }
+        if (GameInput.GrenadeDown && Self.NextGrenade()) IsScoped = false;
         if (GameInput.LastWeaponDown && Self.EquipPrevious()) IsScoped = false;
         int cycle = GameInput.WeaponCycle;
         if (cycle != 0)
@@ -339,6 +391,11 @@ public class PlayerController : MonoBehaviour, ICombatantController
 
         var weapon = Self.Current;
         var data = weapon.Data;
+        if (data.IsGrenade)
+        {
+            HandleGrenade(weapon);
+            return;
+        }
         if (GameInput.AltFireDown)
         {
             if (data.ZoomFov > 0f && !Self.IsReloading)
@@ -393,7 +450,11 @@ public class PlayerController : MonoBehaviour, ICombatantController
                 recoil += data.Recoil;
                 sprayHeat = Mathf.Min(sprayHeat + data.Recoil * 0.5f, 4f);
                 kick = 1f;
-                if (data.IsMelee) knifeSwingAt = viewTime;
+                if (data.IsMelee)
+                {
+                    knifeSwingAt = viewTime;
+                    if (tricks != null) tricks.NextHit();
+                }
                 if (IsScoped)
                 {
                     // Bolt-action: drop out of the scope after each shot and come back once it is chambered.
@@ -407,13 +468,56 @@ public class PlayerController : MonoBehaviour, ICombatantController
             Self.StartReload();
     }
 
+    // Fire held pulls the pin (right click: for a near throw), let go throws it: where you look, a little upwards. Taking
+    // out something else before that puts the pin back.
+    void HandleGrenade(WeaponInstance grenade)
+    {
+        Self.Scoped = IsScoped = false;
+        bool fire = GameInput.FireHeld, near = GameInput.AltFireHeld;
+        if (threwAt >= 0f)
+        {
+            // Thrown: the gun comes back in a moment. It did not go (the host said no, as at the round's end): it is still here.
+            if (viewTime - threwAt < 1.2f || grenade.Mag <= 0) return;
+            threwAt = -1f;
+            BuildViewModel(false);
+        }
+        if (!pinPulled)
+        {
+            if (grenade.Mag <= 0 || !(GameInput.FireDown || GameInput.AltFireDown)) return;
+            StopInspect(true);
+            pinPulled = true;
+            nearThrow = !fire;
+            pinAt = viewTime;
+            SoundFX.Play(SoundFX.DryFire, transform.position, 0.35f, 1.7f, false);
+            ShowPin(false);
+        }
+        if (fire || near)
+        {
+            nearThrow = !fire;
+            return;
+        }
+        if (!Self.TryFire(cam.transform.forward, nearThrow ? 1f : 0f)) return;   // let go while it still came out: it goes when it can
+        pinPulled = false;
+        threwAt = viewTime;
+        if (heldModel != null) heldModel.gameObject.SetActive(false);
+    }
+
+    // The pin's ring in the grenade; without it the molotov's rag burns.
+    void ShowPin(bool there)
+    {
+        if (heldModel == null || heldModel.childCount == 0) return;
+        var model = heldModel.GetChild(0);
+        if (model.Find(GrenadeModels.Pin) is Transform pin) pin.gameObject.SetActive(there);
+        if (model.Find(GrenadeModels.Flame) is Transform flame) flame.gameObject.SetActive(!there);
+    }
+
     float ComputeSpread(WeaponInstance weapon)
     {
         var data = weapon.Data;
-        if (data.IsMelee) return 0f;
+        if (data.IsMelee || data.IsGrenade) return 0f;
         float speed = new Vector2(velocity.x, velocity.z).magnitude;
         if (weapon.FirstShotReady && controller.isGrounded && speed <= 0.1f) return 0f;
-        float spread = weapon.Spread + data.MoveSpread * Mathf.InverseLerp(1.8f, 5.5f, speed) + sprayHeat;
+        float spread = (weapon.Spread + data.MoveSpread * Mathf.InverseLerp(1.8f, 5.5f, speed)) * weapon.RestFactor() + sprayHeat;
         if (!controller.isGrounded) spread += 6f;
         if (crouching) spread *= 0.7f;
         // No-scope shots are allowed: a little less accurate than scoped, but standing still they hit.
@@ -448,17 +552,27 @@ public class PlayerController : MonoBehaviour, ICombatantController
         rescopeAt = -1f;
     }
 
+    // The next of the rifle, pistol, knife and, with the wheel, each kind of grenade there is (a phone has a button of its
+    // own for those).
     void CycleWeapon(int step)
     {
-        int index = (int)Self.Current.Data.Slot;
-        for (int i = 1; i <= 3; i++)
+        var grenades = WeaponData.GrenadesShown;
+        int places = GameInput.Touch ? 3 : 3 + grenades.Length;
+        int index = Self.Current.Data.IsGrenade ? 3 + System.Array.IndexOf(grenades, Self.Current.Data) : (int)Self.Current.Data.Slot;
+        if (index >= places) index = 2;
+        for (int i = 1; i < places; i++)
         {
-            var slot = (WeaponSlot)(((index + step * i) % 3 + 3) % 3);
-            if (Self.Get(slot) != null)
+            int next = ((index + step * i) % places + places) % places;
+            if (next > 2)
             {
-                SwitchTo(slot);
+                if (!Self.EquipGrenade(grenades[next - 3].Grenade)) continue;
+                IsScoped = false;
+                rescopeAt = -1f;
                 return;
             }
+            if (Self.Get((WeaponSlot)next) == null) continue;
+            SwitchTo((WeaponSlot)next);
+            return;
         }
     }
 
@@ -467,12 +581,16 @@ public class PlayerController : MonoBehaviour, ICombatantController
         IsScoped = false;
         knifeSwingAt = -1f;
         rescopeAt = -1f;   // a new gun in hand (Q, the wheel, a pickup) does not scope back in for the old one
+        pinPulled = false;
+        pinAt = threwAt = -1f;
+        armBack = 0f;
         BuildViewModel(true);
     }
 
     int shownSkins;
     int shownGloves;
-    string shownCharacter;   // the character whose hands are shown (CharacterHands)
+    string shownCharacter;   // the character whose hands are shown (CharacterHands), and their side
+    Team shownTeam;
     int shownStickerVersion;
     string shownStickers = "";
     List<Renderer> loadedRound;   // the round that shows in the launcher (the Birthday RPG's bitcoin), or null
@@ -484,6 +602,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         shownSkins = WeaponSkins.Version;
         shownGloves = GloveSkins.Version;
         shownCharacter = Self.CharacterSkin;
+        shownTeam = Self.Team;
         shownStickerVersion = WeaponStickers.Version;
         // Only a skin that arrived: the hand's inspect plays on, unless the old model was playing its own (the new one
         // starts still).
@@ -493,6 +612,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
         hands = null;
         karambit = null;
         balisong = null;
+        tricks = null;
         ownInspectUntil = ownDrawUntil = 0f;
         for (int i = viewModel.childCount - 1; i >= 0; i--) Destroy(viewModel.GetChild(i).gameObject);
         if (Self.Current == null) return;
@@ -508,11 +628,15 @@ public class PlayerController : MonoBehaviour, ICombatantController
             karambit = root.gameObject.AddComponent<KarambitSpin>();
             karambit.Setup(root);
         }
+        KnifeTricks.AddTo(root, data, skin);   // so do the Bayonet and the Kukri their tricks
         // A model that moves itself (the karambit, the balisong) plays its own draw and inspect: looked for once, here.
         moves = root.GetComponentInChildren<IViewModelMoves>(true);
         balisong = moves as Balisong;
+        tricks = moves as KnifeTricks;
         loadedRound = WeaponModels.LoadedRound(root);
         handPivot = ViewModelInspect.HandPivot(data, root);
+        if (threwAt >= 0f) root.gameObject.SetActive(false);   // a grenade that has left the hand
+        else if (pinPulled) ShowPin(false);
         hands = FirstPersonHands.Create(viewModel, Self.Team, Self.CharacterSkin);
         SetGripPositions(data, muzzle.localPosition.z);
         testInspectDue = ViewModelInspect.HoldInspectAt >= 0f;
@@ -552,6 +676,23 @@ public class PlayerController : MonoBehaviour, ICombatantController
         if (own && moves != null) moves.Stop();
     }
 
+    /// <summary>Tests: the knife's own draw, inspect or hit number <paramref name="i"/>, now (KnifeTricks); its name and length,
+    /// or null when the knife in hand has none.</summary>
+    internal (string Name, float Length)? ShowTrick(string what, int i)
+    {
+        if (tricks == null || i >= tricks.Count(what)) return null;
+        var next = tricks.Next(what, i);
+        if (what == "draw") BuildViewModel(true);
+        else if (what == "inspect") StartInspect();
+        else
+        {
+            StopInspect(true);
+            knifeSwingAt = viewTime;
+            tricks.NextHit();
+        }
+        return next;
+    }
+
     void UpdateViewModel()
     {
         // Reloading or scoping ends the inspect at once (firing does in HandleWeapons).
@@ -575,11 +716,31 @@ public class PlayerController : MonoBehaviour, ICombatantController
         Vector3 position = ViewModelOffset + bob + new Vector3(0f, 0f, -0.06f * kick);
         float reloadDip = Self.IsReloading ? Mathf.Sin(Self.ReloadProgress * Mathf.PI) * 35f : 0f;
         Quaternion rotation = Quaternion.Euler(-4f * kick + reloadDip, 0f, 0f);
-        if (Self.Current?.Data.IsMelee == true && knifeSwingAt >= 0f)
+        if (tricks != null && knifeSwingAt >= 0f)
+        {
+            tricks.Hit(viewTime - knifeSwingAt, out Vector3 moved, out Quaternion turned);
+            position += moved;
+            rotation *= turned;
+        }
+        else if (Self.Current?.Data.IsMelee == true && knifeSwingAt >= 0f)
         {
             float slash = Mathf.Sin(Mathf.Clamp01((viewTime - knifeSwingAt) / 0.23f) * Mathf.PI);
             position += new Vector3(-0.17f, 0.04f, 0.09f) * slash;
             rotation *= Quaternion.Euler(-8f * slash, -37f * slash, -19f * slash);
+        }
+        if (Self.Current?.Data.IsGrenade == true)
+        {
+            // The arm goes back over the shoulder with the pin out (down low for a near throw), and through with the throw.
+            armBack = Mathf.MoveTowards(armBack, pinPulled ? 1f : 0f, deltaTime * (pinPulled ? 6f : 9f));
+            float back = Mathf.SmoothStep(0f, 1f, armBack);
+            position += (nearThrow ? new Vector3(0.02f, -0.06f, -0.1f) : new Vector3(0.05f, 0.09f, -0.14f)) * back;
+            rotation *= Quaternion.Euler((nearThrow ? 22f : -34f) * back, 0f, (nearThrow ? 0f : -10f) * back);
+            if (threwAt >= 0f)
+            {
+                float through = Mathf.Sin(Mathf.Clamp01((viewTime - threwAt) / 0.34f) * Mathf.PI);
+                position += new Vector3(-0.1f, nearThrow ? 0.03f : 0.05f, 0.2f) * through;
+                rotation *= Quaternion.Euler((nearThrow ? -18f : 32f) * through, 0f, 0f);
+            }
         }
         // Moved in the view, and turned about the hand, so the gun turns in the hand.
         if (inspect.Pose(deltaTime, out Vector3 move, out Quaternion turn))
@@ -599,7 +760,7 @@ public class PlayerController : MonoBehaviour, ICombatantController
     void SetGripPositions(WeaponData data, float muzzleZ)
     {
         rightGrip = handPivot;
-        if (data.IsMelee) return;
+        if (data.IsMelee || data.IsGrenade) return;
 
         if (data.Slot == WeaponSlot.Secondary)
         {
@@ -641,16 +802,27 @@ public class PlayerController : MonoBehaviour, ICombatantController
             release = Mathf.Max(release, karambit.FingerLift * 0.48f);
         }
 
-        Vector3 rightEnd = viewModel.InverseTransformPoint(head.TransformPoint(RightSleeveEnd));
-        Vector3 leftEnd = viewModel.InverseTransformPoint(head.TransformPoint(LeftSleeveEnd));
-        hands.SetRight(right, Quaternion.Euler(0f, 0f, data.IsMelee ? 14f : 0f), rightEnd, release);
+        Quaternion rightTurn = Quaternion.Euler(0f, 0f, data.IsMelee ? 14f : 0f);
+        if (tricks != null)
+        {
+            tricks.RightHand(viewModel, out right, out rightTurn, out float open);
+            release = Mathf.Max(release, open);
+        }
 
-        if (data.IsMelee)
+        Vector3 rightEnd = viewModel.InverseTransformPoint(inHands.TransformPoint(RightSleeveEnd));
+        Vector3 leftEnd = viewModel.InverseTransformPoint(inHands.TransformPoint(LeftSleeveEnd));
+        hands.SetRight(right, rightTurn, rightEnd, release);
+
+        if (data.IsMelee || data.IsGrenade)
         {
             // The free hand stays low and steadies the player as the right arm moves.
             Vector3 ready = new Vector3(-0.17f, -0.30f - 0.018f * kick, 0.44f);
-            Vector3 left = viewModel.InverseTransformPoint(head.TransformPoint(ready));
+            Vector3 left = viewModel.InverseTransformPoint(inHands.TransformPoint(ready));
             Quaternion guard = Quaternion.Inverse(viewModel.localRotation) * Quaternion.Euler(-14f, 23f, 36f);
+            // It comes up to pull a grenade's pin.
+            if (data.IsGrenade && pinAt >= 0f)
+                left = Vector3.Lerp(left, right + new Vector3(-0.045f, 0.055f, 0f), Mathf.Sin(Mathf.Clamp01((viewTime - pinAt) / 0.32f) * Mathf.PI));
+            if (tricks != null) tricks.LeftHand(viewModel, ref left, ref guard);
             hands.SetLeft(left, guard, leftEnd, 0.3f);
             return;
         }

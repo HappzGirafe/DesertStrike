@@ -1,22 +1,29 @@
 """Tokens: the game's money, kept on the online account, for buying the skins in SHOP below.
 
     GET  /tokens          {tokens, owned: ["ak47/Halloween", ...], selling: [...], shop: [{weapon, skin, price}], cases:
-                          [{id, name, price, items}], today, day_limit}; an odds case (games from 1.22.7) adds "odds":
-                          each item's chance in percent, in the order of its items. "selling" (1.22.8): the account's items
-                          up for sale on the market (market.py), out of "owned" until sold or taken back, yet still its own
+                          [{id, name, price, items}], today, day_limit}; an odds case (games from 1.22.7; every case for
+                          games from 1.22.10) adds "odds": each item's chance in percent, in the order of its items.
+                          "selling" (1.22.8): the account's items up for sale on the market (market.py), out of "owned"
+                          until sold or taken back, yet still its own. "copies" (games from 1.22.10): [{item, count}] for
+                          each item the account has more than once ("owned" names it once)
     POST /tokens/match    a match the player's own game ran (against bots, or a LAN game): {kills, won, rounds, seconds,
-                          difficulty}; pays PER_KILL a kill and PER_WIN for a win, times the bots' difficulty (Easy x0,
+                          difficulty, mode}; pays PER_KILL a kill (half in Deathmatch, MODE_PER_KILL) and PER_WIN for a win, times the bots' difficulty (Easy x0,
                           Normal x1, Hard x1.5, Extreme x2); no daily limit since 1.22.5 (they count in the day's total,
                           "today"; the reports an hour and the checks that a match could have happened still apply)
     POST /tokens/buy      {weapon, skin}: buys a skin of the shop, once (not one of NOT_SOLD, nor one the player has up for
-                          sale on the market; the skins of NEW_SHOP only for games from 1.22.8, 426 for older ones)
+                          sale on the market; the skins of NEW_SHOP only for games from 1.22.8, 426 for older ones).
+                          {..., another: true} (games from 1.22.10): one more of it, also of one the player has already
     POST /tokens/open     {case}: opens a case: one of its skins the player has not got yet, at random (the dearer a skin,
                           the rarer); the answer names it in "won". The Knife box (1.22.8) is such a case, of every knife
                           model, and so is the Glove box (1.22.8), of its three pairs of gloves. The odds cases (the Ice case; the White and LS boxes, 1.22.8) give one prize at their odds
-                          (a character, a skin, gloves or Tokens); one the player has already becomes Tokens. Their answer
-                          adds "duplicate" (that item, else "") and "prize" (the Tokens given, else 0)
-An item the player has up for sale on the market counts as theirs here too (holdings): the shop does not sell it to them,
-a skin case does not give it, an odds case turns it into Tokens, and an Advent door does not give it again.
+                          (a character, a skin, gloves or Tokens). For games from 1.22.10 all the cases are odds cases, with
+                          Tokens in every one (SKIN_CASE_ODDS), and an item the player has already comes once more (a copy).
+                          For older games it becomes Tokens. Their answer adds "duplicate" (that item, else "") and "prize"
+                          (the Tokens given, else 0)
+An account keeps an item once in owned_skins, with how many it has of it (copies): add_item and take_item. For games before
+1.22.10, which know one of each, an item the player has up for sale on the market counts as theirs here too (holdings): a
+skin case does not give it, and an odds case turns it into Tokens. The shop sells it only as "another", and an Advent door
+does not give it again.
 An online room's match is reported by its game host (the heartbeat at the end, with each player's kills): the same pay,
 times the room's bot difficulty, without the daily cap. The prices are kept here; the game only shows them.
 """
@@ -127,6 +134,23 @@ ODDS_CASES = {
     "ls": ("LS box", 400, [(("glove", "ls"), 10.0), (("ak47", "Riptide"), 20.0), ((TOKEN_PRIZE, "100"), 38.0),
                            ((TOKEN_PRIZE, "250"), 22.0), ((TOKEN_PRIZE, "500"), 8.0), ((TOKEN_PRIZE, "1000"), 2.0)]),
 }
+# The four cases above for games from 1.22.10: as the Ice case, each opening gives one prize at the chances the game shows, and
+# every case has Tokens among them. The rest of the case's name, price and items is in CASES, which older games go on using
+# (they would draw the Neon case's 56 skins one by one). In percent, 100 in all: 64 for the skins, or 60 for the gloves. The
+# Tokens of someone who has every item are worth less than the opening (about 53, 56, 215 and 218), so none can be earned here.
+SKIN_CASE_ODDS = {
+    "neon": [(item, 64 / 56) for item in CASES["neon"][2]]       # 16 a colour, 14 weapons each
+            + [((TOKEN_PRIZE, "25"), 20.0), ((TOKEN_PRIZE, "50"), 10.0), ((TOKEN_PRIZE, "100"), 4.0), ((TOKEN_PRIZE, "250"), 2.0)],
+    "old": [(("knife", "karambit"), 3.0), (("awp", "AWPOLD"), 2.0), (("deagle", "digle"), 2.0), (("knife", "nogektestskin"), 1.0)]
+           + [((weapon, look), 2.0) for look in OLD_LOOKS for weapon in NEON_WEAPONS]       # 28 a look
+           + [((TOKEN_PRIZE, "25"), 18.0), ((TOKEN_PRIZE, "50"), 11.0), ((TOKEN_PRIZE, "100"), 5.0), ((TOKEN_PRIZE, "250"), 2.0)],
+    "knife": [(("knife", "karambit"), 16.0), (("knife", "Balisong"), 8.0), (("knife", "Gold Karambit"), 7.0),
+              (("knife", "Gold Balisong"), 7.0), (("knife", "nogektestskin"), 6.0), (("knife", "Bayonet"), 6.0),
+              (("knife", "Kukri"), 6.0), (("knife", "Crimson Karambit"), 4.0), (("knife", "Crimson Balisong"), 4.0),
+              ((TOKEN_PRIZE, "100"), 20.0), ((TOKEN_PRIZE, "250"), 11.0), ((TOKEN_PRIZE, "500"), 4.0), ((TOKEN_PRIZE, "1000"), 1.0)],
+    "gloves": [(("glove", "shadow"), 26.0), (("glove", "skulls"), 20.0), (("glove", "rider"), 14.0),
+               ((TOKEN_PRIZE, "100"), 22.0), ((TOKEN_PRIZE, "250"), 12.0), ((TOKEN_PRIZE, "500"), 5.0), ((TOKEN_PRIZE, "1000"), 1.0)],
+}
 # The Ice case's cosmetics are in SHOP not to be sold (NOT_SOLD), but so that an admin can give or take them and games
 # know them as Tokens items. Their prices are nominal (the rarer, the dearer); the Christmas characters keep their 3000.
 SHOP.update({("character", "Ice Mummy"): 10000, ("m4a1", "Ice"): 1500, ("glove", "ice"): 1000})
@@ -148,6 +172,8 @@ NOT_SOLD |= set(BOX_ITEMS)
 NEW_SHOP = {("mp5", "Indigo Paisley"): 350, ("usp", "Ink Riot"): 400, ("glock", "Deep Contour"): 300,
             ("glock", "Synthwave"): 450}
 SHOP.update(NEW_SHOP)
+# What an account can have although it is not in SHOP: the Advent calendar's wraps (door 12). An admin can give these too.
+GIFTS = [(weapon, CHRISTMAS_WRAP) for weapon in NEON_WEAPONS]
 # The odds cases' dice: os.urandom underneath, so nobody can work out the next roll. (tests/test_ice_case.py puts a
 # seeded random.Random here to measure the odds.)
 ROLL = random.SystemRandom()
@@ -155,6 +181,9 @@ ROLL = random.SystemRandom()
 DIFFICULTY_PAY = {"easy": 0.0, "normal": 1.0, "hard": 1.5, "extreme": 2.0}
 PER_KILL = 1
 PER_WIN = 5
+# Kills come much faster in Deathmatch (1.22.11: everyone is back after two seconds), so one is worth less there.
+MODE_PER_KILL = {"deathmatch": 0.5}
+MODE_KILLS = {"deathmatch": 255}   # how many there can be in one match, where that is more than MAX_KILLS (paid up to that many)
 OLD_DAY_LIMIT = 40      # the limit a day on own matches until 1.22.5; older games still say "up to 40 a day"
 MAX_KILLS = 60          # in one match
 # Games before 1.22.5 let everyone use Gold and Pink Scribble for free, and the Old case is mostly those now: such a game
@@ -168,6 +197,13 @@ ICE_CASE_FROM = (1, 22, 7)
 # counts as one of them too.
 NEW_BOXES_FROM = (1, 22, 8)
 NEW_BOXES = ("knife", "white", "ls", "gloves")
+# Games from 1.22.10 get every case with its chances, and with Tokens in it (SKIN_CASE_ODDS). Before that the Neon and the Old
+# case, the Knife box and the Glove box gave a skin the player had not got yet, and still do for those games.
+ALL_ODDS_FROM = (1, 22, 10)
+# Games from 1.22.10 can have an item more than once: a case gives another one instead of Tokens, the shop sells one more
+# when it is asked to ("another"), and so does the market, which sells one at a time. Older games know one of each: they
+# get the answers they always got ("owned" names an item once), whatever number of copies the account has.
+COPIES_FROM = (1, 22, 10)
 
 
 def parse_version(text: str) -> Optional[tuple]:
@@ -215,20 +251,73 @@ def holdings(con, user_id: str) -> set:
     return owned | set(for_sale(con, user_id))
 
 
+def knows_copies(version: Optional[tuple]) -> bool:
+    """A game from 1.22.10, in which an account can have an item more than once."""
+    return version is not None and version >= COPIES_FROM
+
+
+def add_item(con, user_id: str, item: tuple, price: int, at: float, count: int = 1):
+    """Gives the account one of an item (weapon, skin), or `count` of it: its first, or more copies (the first one's price and
+    date stay)."""
+    con.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at, copies) VALUES (?, ?, ?, ?, ?, ?) "
+                "ON CONFLICT(user_id, weapon, skin) DO UPDATE SET copies = copies + excluded.copies", (user_id, *item, price, at, count))
+
+
+def take_item(con, user_id: str, item: tuple):
+    """Takes one of an item from the account. Its row (price, bought_at, the copies before), or None: it has none."""
+    row = con.execute("SELECT price, bought_at, copies FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?",
+                      (user_id, *item)).fetchone()
+    if row is not None and row["copies"] > 1:
+        con.execute("UPDATE owned_skins SET copies = copies - 1 WHERE user_id = ? AND weapon = ? AND skin = ?", (user_id, *item))
+    elif row is not None:
+        con.execute("DELETE FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?", (user_id, *item))
+    return row
+
+
+def take_items(con, user_id: str, item: tuple, count: int) -> int:
+    """Takes up to `count` of an item from the account; how many it had to give."""
+    row = con.execute("SELECT copies FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?", (user_id, *item)).fetchone()
+    if row is None or count < 1:
+        return 0
+    if row["copies"] > count:
+        con.execute("UPDATE owned_skins SET copies = copies - ? WHERE user_id = ? AND weapon = ? AND skin = ?", (count, user_id, *item))
+        return count
+    con.execute("DELETE FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?", (user_id, *item))
+    return row["copies"]
+
+
+def odds_case(key: str, version: Optional[tuple]) -> Optional[tuple]:
+    """(name, price, prizes) of a case that gives a game of this version one prize at its odds; None for the skin cases of
+    games before 1.22.10 (CASES), and for no case at all."""
+    if key in ODDS_CASES:
+        return ODDS_CASES[key]
+    if key in SKIN_CASE_ODDS and version is not None and version >= ALL_ODDS_FROM:
+        return CASES[key][0], CASES[key][1], SKIN_CASE_ODDS[key]
+    return None
+
+
 def case_list(version: Optional[tuple]) -> list:
     """The cases a game of this version is offered. The skin cases look as they always did; an odds case adds "odds"."""
-    return ([{"id": key, "name": name, "price": price, "items": [f"{w}/{k}" for w, k in items]}
-             for key, (name, price, items) in CASES.items() if sees_case(key, version)]
-            + [{"id": key, "name": name, "price": price, "items": [f"{w}/{k}" for (w, k), _ in prizes],
-                "odds": [chance for _, chance in prizes]}
-               for key, (name, price, prizes) in ODDS_CASES.items() if sees_case(key, version)])
+    cases = []
+    for key in (*CASES, *ODDS_CASES):
+        if not sees_case(key, version):
+            continue
+        with_odds = odds_case(key, version)
+        if with_odds is None:
+            name, price, items = CASES[key]
+            cases.append({"id": key, "name": name, "price": price, "items": [f"{w}/{k}" for w, k in items]})
+        else:
+            name, price, prizes = with_odds
+            cases.append({"id": key, "name": name, "price": price, "items": [f"{w}/{k}" for (w, k), _ in prizes],
+                          "odds": [chance for _, chance in prizes]})
+    return cases
 
 
 def roll_prize(prizes: list, owned: set, rng) -> tuple:
     """One opening of an odds case: (the prize, and the owned item that was rolled first, or None).
 
-    An item the player has already would be worth nothing to them, so it becomes Tokens: a second roll among the case's
-    Token prizes only, at their own odds (the Ice case's 30:15:7:2)."""
+    An item in `owned` becomes Tokens: a second roll among the case's Token prizes only, at their own odds (the Ice case's
+    30:15:7:2). So it is for games before 1.22.10, which know one of each; newer ones get it again (`owned` is empty then)."""
     item = rng.choices([prize for prize, _ in prizes], weights=[chance for _, chance in prizes])[0]
     if item[0] == TOKEN_PRIZE or item not in owned:
         return item, None
@@ -242,11 +331,13 @@ class MatchReport(BaseModel):
     rounds: int = 0
     seconds: float = 0
     difficulty: str = "Normal"   # games before 1.22.2 do not say: as Normal
+    mode: str = ""               # the game mode (1.22.11); games before that have only the bomb
 
 
 class BuyBody(BaseModel):
     weapon: str = ""
     skin: str = ""
+    another: bool = False        # one more of it, though the player has one (without it a repeated request pays once)
 
 
 class CaseBody(BaseModel):
@@ -271,8 +362,8 @@ def advent_items(day: int):
     return []
 
 
-def pay(kills: int, won: bool, difficulty: str = "Normal") -> int:
-    base = max(0, min(kills, MAX_KILLS)) * PER_KILL + (PER_WIN if won else 0)
+def pay(kills: int, won: bool, difficulty: str = "Normal", mode: str = "") -> int:
+    base = max(0, min(kills, MAX_KILLS)) * MODE_PER_KILL.get(mode or "", PER_KILL) + (PER_WIN if won else 0)
     return int(math.floor(base * DIFFICULTY_PAY.get((difficulty or "Normal").lower(), 1.0) + 0.5))
 
 
@@ -289,15 +380,19 @@ def install(app, s):
 
     def view(con, user_id: str, version: Optional[tuple] = None, date=None) -> dict:
         tokens = con.execute("SELECT halloween_tokens FROM users WHERE id = ?", (user_id,)).fetchone()["halloween_tokens"]
-        owned = [f"{r['weapon']}/{r['skin']}" for r in
-                 con.execute("SELECT weapon, skin FROM owned_skins WHERE user_id = ? ORDER BY bought_at", (user_id,))]
+        rows = con.execute("SELECT weapon, skin, copies FROM owned_skins WHERE user_id = ? ORDER BY bought_at", (user_id,)).fetchall()
+        owned = [f"{r['weapon']}/{r['skin']}" for r in rows]
         day = con.execute("SELECT earned FROM token_days WHERE user_id = ? AND day = ?", (user_id, today())).fetchone()
         # day_limit 0: no limit. Games before 1.22.5 print "up to {day_limit} a day", so they are still told 40.
         old_game = version is not None and version < OLD_CASE_FROM
-        return {"tokens": tokens, "owned": owned, "today": day["earned"] if day else 0, "day_limit": OLD_DAY_LIMIT if old_game else 0,
-                "advent": advent_view(con, user_id, date if date is not None else advent_date(s.now())),
-                "shop": shop_list(version), "cases": case_list(version),
-                "selling": [f"{w}/{k}" for w, k in for_sale(con, user_id)]}   # older games ignore it
+        answer = {"tokens": tokens, "owned": owned, "today": day["earned"] if day else 0, "day_limit": OLD_DAY_LIMIT if old_game else 0,
+                  "advent": advent_view(con, user_id, date if date is not None else advent_date(s.now())),
+                  "shop": shop_list(version), "cases": case_list(version),
+                  # Each item once, however many of it are up for sale (older games ignore it).
+                  "selling": [f"{w}/{k}" for w, k in dict.fromkeys(for_sale(con, user_id))]}
+        if knows_copies(version):
+            answer["copies"] = [{"item": f"{r['weapon']}/{r['skin']}", "count": r["copies"]} for r in rows if r["copies"] > 1]
+        return answer
 
     def give(con, user_id: str, amount: int, own_match: bool) -> int:
         """Adds tokens; a player's own match also counts in the day's total ("today"). Returns how many."""
@@ -316,9 +411,10 @@ def install(app, s):
 
     @app.post("/tokens/match")
     def own_match(body: MatchReport, request: Request, user=Depends(s.current_user)):
-        if not 1 <= body.rounds <= 40 or not 0 <= body.kills <= MAX_KILLS or body.seconds < body.rounds * 15:
+        most = MODE_KILLS.get(body.mode or "", MAX_KILLS)
+        if not 1 <= body.rounds <= 40 or not 0 <= body.kills <= most or body.seconds < body.rounds * 15:
             raise HTTPException(422, "That match cannot have happened.")
-        worth = pay(body.kills, body.won, body.difficulty)
+        worth = pay(body.kills, body.won, body.difficulty, body.mode)
         if worth == 0:   # Easy bots (x0), or nothing done: no need to count it towards the reports an hour
             with s.DB_LOCK:
                 return dict(view(s.DB, user["id"], game_version(request)), earned=0, worth=0)
@@ -335,19 +431,20 @@ def install(app, s):
         if (body.weapon, body.skin) in NEW_SHOP and not knows_1228(game_version(request)):
             raise HTTPException(426, "Update Low Strike to buy this skin.")
         s.limit(request, "tokens-buy", 30, 3600, key=user["id"])
+        another = body.another and knows_copies(game_version(request))
         with s.Transaction() as con:
-            if con.execute("SELECT 1 FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?",
-                           (user["id"], body.weapon, body.skin)).fetchone():
-                return view(con, user["id"], game_version(request))
-            if (body.weapon, body.skin) in for_sale(con, user["id"]):   # theirs still, on the market
-                raise HTTPException(409, "You are selling that on the market. Cancel the sale to get it back.")
+            if not another:
+                if con.execute("SELECT 1 FROM owned_skins WHERE user_id = ? AND weapon = ? AND skin = ?",
+                               (user["id"], body.weapon, body.skin)).fetchone():
+                    return view(con, user["id"], game_version(request))
+                if (body.weapon, body.skin) in for_sale(con, user["id"]):   # theirs still, on the market
+                    raise HTTPException(409, "You are selling that on the market. Cancel the sale to get it back.")
             tokens = con.execute("SELECT halloween_tokens FROM users WHERE id = ?", (user["id"],)).fetchone()["halloween_tokens"]
             if tokens < price:
                 raise HTTPException(409, "Not enough Tokens.")
             con.execute("UPDATE users SET halloween_tokens = halloween_tokens - ? WHERE id = ?", (price, user["id"]))
-            con.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, ?, ?)",
-                        (user["id"], body.weapon, body.skin, price, s.now()))
-            print(f"[tokens] {user['nick']} bought {body.weapon}/{body.skin} for {price}")
+            add_item(con, user["id"], (body.weapon, body.skin), price, s.now())
+            print(f"[tokens] {user['nick']} bought {'another ' if another else ''}{body.weapon}/{body.skin} for {price}")
             return view(con, user["id"], game_version(request))
 
     @app.post("/tokens/advent")
@@ -377,10 +474,11 @@ def install(app, s):
                         advent_items=[f"{weapon}/{skin}" for weapon, skin in items])
 
     def open_odds_case(key: str, request: Request, user) -> dict:
-        """An odds case (the Ice case, the White and LS boxes): one prize at its odds. An item is kept as bought for the
-        case's price; Tokens are paid at once. An item the player has up for sale on the market is a duplicate too."""
-        name, price, prizes = ODDS_CASES[key]
+        """An odds case (the Ice case, the White and LS boxes, and every case since 1.22.10): one prize at its odds. An item is
+        kept as bought for the case's price; Tokens are paid at once. One the player has already comes once more; for a game
+        before 1.22.10 it becomes Tokens (also one they have up for sale on the market)."""
         version = game_version(request)
+        name, price, prizes = odds_case(key, version)
         if not sees_case(key, version):
             raise HTTPException(426, f"Update Low Strike to open the {name}.")
         user_id = user["id"]
@@ -389,14 +487,13 @@ def install(app, s):
             tokens = con.execute("SELECT halloween_tokens FROM users WHERE id = ?", (user_id,)).fetchone()["halloween_tokens"]
             if tokens < price:
                 raise HTTPException(409, "Not enough Tokens.")
-            (kind, what), rolled = roll_prize(prizes, holdings(con, user_id), ROLL)
+            (kind, what), rolled = roll_prize(prizes, set() if knows_copies(version) else holdings(con, user_id), ROLL)
             con.execute("UPDATE users SET halloween_tokens = halloween_tokens - ? WHERE id = ?", (price, user_id))
             prize = 0
             if kind == TOKEN_PRIZE:
                 prize = give(con, user_id, int(what), own_match=False)
             else:
-                con.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, ?, ?)",
-                            (user_id, kind, what, price, s.now()))
+                add_item(con, user_id, (kind, what), price, s.now())
             won = f"{kind}/{what}"
             duplicate = f"{rolled[0]}/{rolled[1]}" if rolled else ""
             print(f"[tokens] {user['nick']} opened the {name} for {price}: {won}" + (f" (had {duplicate})" if duplicate else ""))
@@ -404,7 +501,7 @@ def install(app, s):
 
     @app.post("/tokens/open")
     def open_case(body: CaseBody, request: Request, user=Depends(s.current_user)):
-        if body.case in ODDS_CASES:
+        if odds_case(body.case, game_version(request)) is not None:
             return open_odds_case(body.case, request, user)
         if body.case not in CASES:
             raise HTTPException(404, "There is no such case.")
@@ -422,16 +519,16 @@ def install(app, s):
                 raise HTTPException(409, "Not enough Tokens.")
             weapon, skin = random.SystemRandom().choices(left, weights=[1.0 / SHOP[item] for item in left])[0]
             con.execute("UPDATE users SET halloween_tokens = halloween_tokens - ? WHERE id = ?", (price, user["id"]))
-            con.execute("INSERT INTO owned_skins (user_id, weapon, skin, price, bought_at) VALUES (?, ?, ?, ?, ?)",
-                        (user["id"], weapon, skin, price, s.now()))
+            add_item(con, user["id"], (weapon, skin), price, s.now())
             print(f"[tokens] {user['nick']} opened a {name} for {price}: {weapon}/{skin}")
             return dict(view(con, user["id"], game_version(request)), won=f"{weapon}/{skin}")
 
-    def room_match_over(con, players, terrorist_wins: int, swat_wins: int, difficulty: str = "Normal"):
+    def room_match_over(con, players, terrorist_wins: int, swat_wins: int, difficulty: str = "Normal", mode: str = ""):
         """An online room's match ended (reported once by its game host): every player is paid for it."""
         winner = "t" if terrorist_wins > swat_wins else "swat" if swat_wins > terrorist_wins else ""
         for p in players:
             if p.team in ("t", "swat") and con.execute("SELECT 1 FROM users WHERE id = ?", (p.user_id,)).fetchone():
-                give(con, p.user_id, pay(p.kills, p.team == winner, difficulty), own_match=False)
+                won = p.won if getattr(p, "won", None) is not None else p.team == winner   # hide and seek has no lasting teams
+                give(con, p.user_id, pay(p.kills, won, difficulty, mode), own_match=False)
 
     return {"room_match_over": room_match_over, "view": view}

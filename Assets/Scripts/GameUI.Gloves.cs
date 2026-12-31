@@ -80,6 +80,7 @@ public partial class GameUI
                 SoundFX.Play(SoundFX.Buy, Vector3.zero, 0.6f, 1f, false);
             }
             if (locked) DrawLock(row.xMax - 32f, row.center.y - 10f, LockColor);
+            else DrawCopies(row, GloveSkins.ShopId + "/" + skin.Id);
         }
 
         GloveSkin shown = hovered ?? previewGlove ?? equipped;

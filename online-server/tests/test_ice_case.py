@@ -58,7 +58,7 @@ class IceCaseTests(unittest.TestCase):
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("CREATE TABLE users (id TEXT PRIMARY KEY, nick TEXT NOT NULL, nick_key TEXT NOT NULL, "
                         "created_at REAL NOT NULL DEFAULT 0, played_seconds REAL NOT NULL DEFAULT 0)")
-        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA)
+        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + admin.SCHEMA + market.SCHEMA + market.COPIES_SCHEMA)
         self.db.execute("INSERT INTO users (id, nick, nick_key) VALUES ('player', 'Player', 'player'), ('boss', 'Boss', 'boss')")
         self.limits = []
 
@@ -153,10 +153,14 @@ class IceCaseTests(unittest.TestCase):
 
         for version in (None, "1.19", "1.22.4", "1.22.5", "1.22.6"):
             self.assertEqual(self.get(version)["cases"], before(tokens.game_version(self.request(version))), version)
-        for version in ("1.22.7", "1.22.10", "1.23", "2.0"):
+        for version in ("1.22.7", "1.22.8", "1.22.9"):
             cases = [case for case in self.get(version)["cases"] if case["id"] not in tokens.NEW_BOXES]
             self.assertEqual(cases[:-1], before((1, 22, 7)), version)   # no "odds" on the skin cases
             self.assertEqual(cases[-1]["id"], "ice", version)
+        for version in ("1.22.10", "1.23", "2.0"):   # odds on every case since 1.22.10 (tests/test_boxes.py); the Ice case stays
+            cases = [case for case in self.get(version)["cases"] if case["id"] not in tokens.NEW_BOXES]
+            self.assertEqual([case["id"] for case in cases], ["neon", "old", "ice"], version)
+            self.assertEqual(cases[-1], self.get("1.22.7")["cases"][-1], version)
         # The shop list keeps its shape and its order: the Ice case's three new entries come after all the others.
         shop = self.get(None)["shop"]
         self.assertTrue(all(set(entry) == {"weapon", "skin", "price"} for entry in shop))
@@ -297,14 +301,15 @@ class IceCaseTests(unittest.TestCase):
         self.assertEqual(actions, [f"gave {item}" for item in ITEMS] + [f"took {item}" for item in ITEMS])
 
     def test_an_opening_is_one_transaction(self):
-        # The dice name an item the player has (they never do): its INSERT fails after the 700 were taken, and the
-        # whole opening is undone.
+        # Keeping the item fails after the 700 were taken: the whole opening is undone.
         self.set_tokens(1000)
-        self.admin_skin("m4a1/Ice")
         with mock.patch.object(tokens, "roll_prize", return_value=(("m4a1", "Ice"), None)):
-            with self.assertRaises(sqlite3.IntegrityError):
-                self.open()
-        self.assertEqual((self.balance(), self.stored()), (1000, {"m4a1/Ice": 0}))
+            with mock.patch.object(tokens, "add_item", side_effect=sqlite3.IntegrityError):
+                with self.assertRaises(sqlite3.IntegrityError):
+                    self.open()
+            self.assertEqual((self.balance(), self.stored()), (1000, {}))
+            self.open()   # (and the same opening goes through when it does not fail)
+        self.assertEqual((self.balance(), self.stored()), (300, {"m4a1/Ice": 700}))
 
 
 if __name__ == "__main__":

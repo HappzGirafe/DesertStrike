@@ -10,7 +10,15 @@ using UnityEngine.Rendering;
 /// buy zones), Site_Tiles covers both bombsites, and the painted letters Decal_A and Decal_B tell which site is which.
 /// From those the map places the spawn points, bakes the bots' NavMesh, works out their routes and posts, and
 /// photographs itself from above for the radar. Markings, leaves, webs and glowing bits get no collider (bullets
-/// and players pass through them); everything else is solid.
+/// and players pass through them); everything else is solid. Parts named Block_... are invisible walls for people and
+/// bots only (round the Street map, and inside its heap of crashed cars): bullets and looks go through them. Parts
+/// named Behind_... stand outside the map's walls (houses and trees seen over them): no collider, not on the radar.
+/// Bots see nobody through leaves, and do not shoot through windows: single parts named Window_..., and Window_Hole_...,
+/// an invisible one across a hole that has nothing in it.
+///
+/// More models may belong to it, in the same place: Maps/&lt;id&gt;/props (things the owner added from BlenderKit, made
+/// light by Tools/map_props.py; they are not in the public repository, and without them the map is just barer), and a
+/// closed version that only adds to the normal map (its parts.json says "adds": Street's fences).
 /// </summary>
 public class ModelMap : GameMap
 {
@@ -28,7 +36,8 @@ public class ModelMap : GameMap
     List<(List<Vector3> Route, Vector3 LookAt)> swatPosts;
 
     /// <param name="closed">"A" or "B": the map's own version with that site's half shut (made in Blender, in
-    /// Maps/&lt;id&gt;/closedA or closedB, with the map's textures from Maps/&lt;id&gt;); null: the normal map.</param>
+    /// Maps/&lt;id&gt;/closedA or closedB, with the map's textures from Maps/&lt;id&gt;: a whole map, or only what it adds
+    /// to the normal one); null: the normal map.</param>
     public ModelMap(string id, string closed = null)
     {
         mapFolder = "Maps/" + id;
@@ -54,21 +63,21 @@ public class ModelMap : GameMap
     {
         Root = new GameObject("Map " + Id).transform;
         Root.SetParent(parent, false);
-        var prefab = Resources.Load<GameObject>(folder + "/model");
+        bool adds = closedVersion != null && PartLooks.Read(folder + "/parts").adds;
+        string main = adds ? mapFolder : folder;
+        var prefab = Resources.Load<GameObject>(main + "/model");
         if (prefab == null)
         {
-            Debug.LogError($"[Map] {folder}/model is missing; using a plain floor.");
+            Debug.LogError($"[Map] {main}/model is missing; using a plain floor.");
             Effects.Shape(PrimitiveType.Cube, Root, new Vector3(0f, -0.5f, 0f), new Vector3(100f, 1f, 100f), new Color(0.5f, 0.5f, 0.45f), collider: true);
         }
         else
         {
-            var model = Object.Instantiate(prefab, Root, false).transform;
-            model.name = "Model";
-            model.localScale *= Scale;   // smaller maps (MapCatalog): spawns, sites, routes and radar follow
-            // Blender's top view, north up: the FBX export turns the map half round, so turn it back
-            // (then the painted letters read the right way up on the radar).
-            model.localRotation = Quaternion.Euler(0f, 180f, 0f) * model.localRotation;
-            Dress(model);
+            var model = new GameObject("Model").transform;
+            model.SetParent(Root, false);
+            Dress(Put(prefab, model), main, wholeMap: true);
+            if (main == mapFolder && MapCatalog.Exported(mapFolder + "/props")) Add(mapFolder + "/props", model);
+            if (adds) Add(folder, model);
             // Centre the map on the origin (the menu camera circles around it), keeping its floor height.
             blenderCentre = new Vector2(bounds.center.x, bounds.center.z);
             model.position += new Vector3(-bounds.center.x, 0f, -bounds.center.z);
@@ -85,13 +94,36 @@ public class ModelMap : GameMap
         PlaceSpawns(swatTiles, SwatSpawns);
         PlanRounds();
         BuildRadar();
-        if (!KeepMeshesApart) StaticBatchingUtility.Combine(Root.gameObject);
-        Debug.Log($"[Map] {Name}: {bounds.size.x:0} x {bounds.size.z:0} m, spawns {TerroristSpawns.Count} T / {SwatSpawns.Count} SWAT");
+        if (!KeepMeshesApart)
+        {
+            MapShadows.Build(Root);
+            StaticBatchingUtility.Combine(Root.gameObject);
+        }
+        Debug.Log($"[Map] {Name}: {bounds.size.x:0} x {bounds.size.z:0} m, spawns {TerroristSpawns.Count} T / {SwatSpawns.Count} SWAT, " +
+                  $"its middle is at {blenderCentre.x / Scale:0.00}, {blenderCentre.y / Scale:0.00} in Blender");
+    }
+
+    /// <summary>One more model of the map, where it stands in the .blend: its things, but not the map's size.</summary>
+    void Add(string from, Transform model)
+    {
+        var prefab = Resources.Load<GameObject>(from + "/model");
+        if (prefab != null) Dress(Put(prefab, model), from, wholeMap: false);
+        else Debug.LogError($"[Map] {from}/model is missing.");
+    }
+
+    Transform Put(GameObject prefab, Transform model)
+    {
+        var part = Object.Instantiate(prefab, model, false).transform;
+        part.localScale *= Scale;   // smaller maps (MapCatalog): spawns, sites, routes and radar follow
+        // Blender's top view, north up: the FBX export turns the map half round, so turn it back
+        // (then the painted letters read the right way up on the radar).
+        part.localRotation = Quaternion.Euler(0f, 180f, 0f) * part.localRotation;
+        return part;
     }
 
     // ----------------------------------------------------------------- look and collision
 
-    void Dress(Transform model)
+    void Dress(Transform model, string folder, bool wholeMap)
     {
         var looks = PartLooks.Load(folder + "/parts");
         // Parts that look the same share one material (they are then drawn together); a closed version's textures
@@ -105,6 +137,19 @@ public class ModelMap : GameMap
             string part = filter.gameObject.name;
             var renderer = filter.GetComponent<MeshRenderer>();
             if (renderer == null) continue;
+            if (part.StartsWith("Block_"))
+            {
+                renderer.enabled = false;
+                filter.gameObject.layer = Ballistics.BarrierLayer;
+                filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+                continue;
+            }
+            if (part.StartsWith("Window_Hole"))
+            {
+                renderer.enabled = false;
+                ShutWindow(filter);
+                continue;
+            }
             Material material = null;
             if (looks.TryGetValue(part, out var look))
             {
@@ -112,9 +157,13 @@ public class ModelMap : GameMap
                 if (!materials.TryGetValue(key, out material)) materials[key] = material = look.CreateMaterial(Picture);
             }
             renderer.sharedMaterial = material != null ? material : Effects.Mat(new Color(0.5f, 0.5f, 0.5f));
-            bool marking = IsMarking(part);
-            renderer.shadowCastingMode = marking ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            bool marking = IsMarking(part), behind = part.StartsWith(Behind);
+            renderer.shadowCastingMode = marking || part.Contains("Glass") ? ShadowCastingMode.Off : ShadowCastingMode.On;
+            if (behind) continue;
             if (!marking && IsSolid(part)) filter.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
+            else if (HidesBehind(part)) HideBehind(filter);
+            if (part.StartsWith("Window_") ? !part.Contains("Clear_Glass") : part.Contains("Door") && part.Contains("Clear_Glass")) ShutWindow(filter);
+            if (!wholeMap) continue;
 
             Bounds box = renderer.bounds;
             if (first || box.size.x * box.size.z > floor.size.x * floor.size.z) floor = box;
@@ -135,15 +184,60 @@ public class ModelMap : GameMap
         }
     }
 
+    const string Behind = "Behind_";
+
     static bool IsMarking(string part) => part.StartsWith("Decal_") || part.EndsWith("_Tiles");
 
-    // See-through things, and the houses' trim (Tools/remake_houses.py): boards a few centimetres off the walls
-    // would only narrow the gaps between houses that people and bots walk through.
+    // See-through things (Clear_Glass is a window's pane; plain "Glass", a car's or a bus stop's, is solid), the
+    // houses' trim (Tools/remake_houses.py): boards a few centimetres off the walls would only narrow the gaps between
+    // houses that people and bots walk through; and Litter, small things that lie about (a book, a bag of crisps).
     static bool IsSolid(string part)
     {
-        foreach (string see in new[] { "Leaves", "Web", "Glow", "Ghost", "Water", "Trim", "Shutter", "Ridge", "Chimney_Cap" })
+        foreach (string see in new[] { "Leaves", "Web", "Glow", "Ghost", "Water", "Trim", "Shutter", "Ridge", "Chimney_Cap", "Clear_Glass", "Litter" })
             if (part.Contains(see)) return false;
         return true;
+    }
+
+    // Leaves and cloth (trees' crowns, bushes, curtains, washing on a line): one walks and shoots through them, but does not see
+    // through them. Not what is too small or too thin to hide anybody.
+    static bool HidesBehind(string part)
+    {
+        if (!part.Contains("Leaves")) return false;
+        foreach (string small in new[] { "LeavesI", "Grass", "Flowers", "Apples", "Graffiti", "Tape", "Wires", "Walls_Inside", "Wreath", "Garland" })
+            if (part.Contains(small)) return false;
+        return true;
+    }
+
+    // Its shape once more for the bots' eyes (Ballistics.CanSee), on an object of its own: nothing else ever meets it.
+    static void HideBehind(MeshFilter leaves) =>
+        Shape("Hides", leaves, Ballistics.LeavesLayer).AddComponent<MeshCollider>().sharedMesh = leaves.sharedMesh;
+
+    // A thin board across a window, frame and all, in the middle of its wall: only the bots' bullets meet it (Ballistics.WindowBetween).
+    // For one window each, as the Street map has them (and the pane in a door): the other maps' houses have all of theirs in one part,
+    // painted on solid walls.
+    static void ShutWindow(MeshFilter window)
+    {
+        Bounds box = window.sharedMesh.bounds;
+        Vector3 scale = window.transform.lossyScale, size = box.size, real = Vector3.Scale(size, scale);
+        int thin = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            real[i] = Mathf.Abs(real[i]);
+            if (real[i] < real[thin]) thin = i;
+        }
+        if (real[thin] > 0.8f || real.magnitude > 6f || real.magnitude < 0.6f) return;
+        size[thin] *= 0.04f / Mathf.Max(real[thin], 0.0001f);
+        var board = Shape("Window", window, Ballistics.WindowLayer).AddComponent<BoxCollider>();
+        board.center = box.center;
+        board.size = size;
+    }
+
+    static GameObject Shape(string name, MeshFilter of, int layer)
+    {
+        for (int other = 0; other < 32; other++) Physics.IgnoreLayerCollision(layer, other);
+        var shape = new GameObject(name) { layer = layer };
+        shape.transform.SetParent(of.transform, false);
+        return shape;
     }
 
     // ----------------------------------------------------------------- spawns, buy zones and bombsites
@@ -429,10 +523,10 @@ public class ModelMap : GameMap
         RenderSettings.fog = false;
         QualitySettings.shadowDistance = 0f;
         // Roofs over rooms people walk in (named "Ceiling", like site B's on Industrial) are left out, so the
-        // radar shows the rooms.
+        // radar shows the rooms; so is what stands behind the map's walls.
         var ceilings = new List<Renderer>();
         foreach (var renderer in Root.GetComponentsInChildren<Renderer>())
-            if (renderer.enabled && renderer.name.Contains("Ceiling"))
+            if (renderer.enabled && (renderer.name.Contains("Ceiling") || renderer.name.StartsWith(Behind)))
             {
                 renderer.enabled = false;
                 ceilings.Add(renderer);

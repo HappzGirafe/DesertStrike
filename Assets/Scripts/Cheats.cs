@@ -157,6 +157,7 @@ public static class Cheats
             if (c.CheatFlags == 0 || !c.IsAlive) continue;
             if ((c.CheatFlags & MoneyFlag) != 0) c.Money = GameManager.MaxMoney;
             if ((c.CheatFlags & AmmoFlag) == 0) continue;
+            if (c.Current != null && c.Current.Data.IsGrenade) c.Current.Mag = Mathf.Max(c.Current.Mag, 1);   // the one in hand never runs out
             foreach (var weapon in new[] { c.Primary, c.Secondary })
                 if (weapon != null && !weapon.Data.IsMelee)
                 {

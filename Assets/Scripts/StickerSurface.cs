@@ -64,6 +64,15 @@ sealed class StickerSurface
         return found;
     }
 
+    /// <summary>How a letter that is not turned lies on a face: its right and its top. Up, or on top of the gun and
+    /// underneath to the muzzle.</summary>
+    public static (Vector3 Right, Vector3 Up) Axes(Vector3 normal)
+    {
+        Vector3 up = Mathf.Abs(normal.y) > 0.92f ? Vector3.forward : Vector3.up;
+        Vector3 right = Vector3.Cross(normal, up).normalized;
+        return (right, Vector3.Cross(right, normal));
+    }
+
     public Mesh Project(WeaponStickers.Placement placement, Mesh original, bool longGun)
     {
         Vector3 normal = placement.OnSurface ? placement.Normal : Vector3.left;
@@ -75,9 +84,12 @@ sealed class StickerSurface
         float depth = Mathf.Max(0.018f, size * 0.36f);
         if (!Raycast(new Ray(point + normal * depth, -normal), depth * 2f, out point, out normal)) return null;
 
-        Vector3 up = Mathf.Abs(normal.y) > 0.92f ? Vector3.forward : Vector3.up;
-        Vector3 right = Vector3.Cross(normal, up).normalized;
-        up = Vector3.Cross(right, normal);
+        var (right, up) = Axes(normal);
+        if (placement.Turn != 0f)
+        {
+            float sin = Mathf.Sin(placement.Turn * Mathf.Deg2Rad), cos = Mathf.Cos(placement.Turn * Mathf.Deg2Rad);
+            (right, up) = (right * cos - up * sin, up * cos + right * sin);
+        }
         float half = size * 0.5f;
         var verts = new List<Vector3>();
         var uv = new List<Vector2>();

@@ -6,7 +6,7 @@ public enum GraphicsQuality { Low, Medium, High }
 public enum VoiceMode { HoldV, OpenMic }
 
 /// <summary>
-/// Display, graphics quality, frame limit, FPS counter, voice chat, mouse sensitivity and the crosshair, saved between sessions.
+/// Display, graphics quality, frame limit, FPS counter, volume, voice chat, mouse sensitivity and the crosshair, saved between sessions.
 /// The frame limit matters most for laptops: without it the game draws as many frames as the
 /// hardware can, which keeps a passively cooled MacBook Air at full load.
 /// </summary>
@@ -23,7 +23,9 @@ public static class GameSettings
     const string FrameLimitKey = "DesertStrike.fps";
     const string ShowFpsKey = "DesertStrike.showFps";
     const string ClassicMenuKey = "DesertStrike.classicMenu";
+    const string NoPlayerLimitKey = "DesertStrike.noPlayerLimit";
     const string SensitivityKey = "DesertStrike.sensitivity";
+    const string VolumeKey = "DesertStrike.volume";
     const string RenderScaleKey = "DesertStrike.renderScale";
     const string HudScaleKey = "DesertStrike.hudScale";
     const string VoiceKey = "DesertStrike.voice";
@@ -65,9 +67,14 @@ public static class GameSettings
     public static bool ShowFps { get; private set; }
     /// <summary>The start menu as it was before 1.22 (one panel, all buttons in a row) instead of the new one.</summary>
     public static bool ClassicMenu { get; private set; }
+    /// <summary>A setting only admins see: more than ten players in a team (<see cref="GameManager.PlayerLimitOff"/>).</summary>
+    public static bool NoPlayerLimit { get; private set; }
 
     /// <summary>The 3D view is drawn at this fraction of the screen resolution and stretched (menus and HUD stay sharp).</summary>
     public static float RenderScale { get; private set; } = 1f;
+
+    /// <summary>How loud the game is, from 0 (silent) to 1: everything but voice chat, where each voice has a volume of its own.</summary>
+    public static float Volume { get; private set; } = 1f;
 
     /// <summary>Voice chat in LAN games (hold V to talk, hear the others).</summary>
     public static bool VoiceChat { get; private set; } = true;
@@ -90,13 +97,15 @@ public static class GameSettings
         Quality = (GraphicsQuality)Mathf.Clamp(PlayerPrefs.GetInt(QualityKey, (int)fallback), 0, 2);
         FrameLimit = PlayerPrefs.GetInt(FrameLimitKey, 60);
         ShowFps = PlayerPrefs.GetInt(ShowFpsKey, 0) == 1;
-        ClassicMenu = PlayerPrefs.GetInt(ClassicMenuKey, 0) == 1;
+        ClassicMenu = PlayerPrefs.GetInt(ClassicMenuKey, 0) == 1 || System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-ds-classic-menu") >= 0;   // (tests)
+        NoPlayerLimit = PlayerPrefs.GetInt(NoPlayerLimitKey, 0) == 1;
         // A phone's screen has many pixels for its small graphics chip: 3D at 75% to start with.
         RenderScale = Mathf.Clamp(PlayerPrefs.GetFloat(RenderScaleKey, TouchControls.TouchScreen ? 0.75f : 1f), 0.5f, 1f);
         HudScale = Mathf.Clamp(PlayerPrefs.GetFloat(HudScaleKey, 1f), 1f, 1.5f);
         VoiceChat = PlayerPrefs.GetInt(VoiceKey, 1) == 1;
         Voice = (VoiceMode)Mathf.Clamp(PlayerPrefs.GetInt(VoiceModeKey, 0), 0, 1);
         PlayerController.MouseSensitivity = PlayerPrefs.GetFloat(SensitivityKey, 2f);
+        VolumeThisRun(PlayerPrefs.GetFloat(VolumeKey, 1f));
         LoadCrosshair();
         Apply();
     }
@@ -232,6 +241,25 @@ public static class GameSettings
     {
         ClassicMenu = classic;
         PlayerPrefs.SetInt(ClassicMenuKey, classic ? 1 : 0);
+    }
+
+    public static void SetNoPlayerLimit(bool off)
+    {
+        NoPlayerLimit = off;
+        PlayerPrefs.SetInt(NoPlayerLimitKey, off ? 1 : 0);
+    }
+
+    public static void SetVolume(float volume)
+    {
+        VolumeThisRun(volume);
+        PlayerPrefs.SetFloat(VolumeKey, Volume);
+    }
+
+    /// <summary>In whole percent. The sound itself is the square of it: half on the slider then sounds about half as loud.</summary>
+    public static void VolumeThisRun(float volume)
+    {
+        Volume = Mathf.Round(Mathf.Clamp01(volume) * 100f) / 100f;
+        AudioListener.volume = Volume * Volume;
     }
 
     public static void SetSensitivity(float sensitivity)

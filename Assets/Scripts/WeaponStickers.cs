@@ -3,7 +3,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// Stickers on guns: up to 4 letters chosen per weapon in the inventory, with optional surface placement and size.
+/// Stickers on guns: up to 4 letters chosen per weapon in the inventory, with optional surface placement, size and turn
+/// (since 1.22.14; older games show such a letter upright).
 /// Legacy letters are the prefix ("AB_C"). Older games still show those letters in their original slots.
 ///
 /// Saved on this computer like the guest's skins (PlayerPrefs, not accounts.json, which an older game rewrites
@@ -17,6 +18,7 @@ public static class WeaponStickers
     public const int Price = 10;
     public const int MaxText = 1024;
     const int PlacementBytes = 8;
+    public const float TurnStep = 1.5f;   // what a turn is kept in, in degrees
     public const char Empty = '_';
     const string PrefsPrefix = "DesertStrike.stickers.";
 
@@ -25,6 +27,7 @@ public static class WeaponStickers
         public Vector3 Anchor, Normal;  // normalized gun bounds and outward direction
         public bool OnSurface;
         public float Size;
+        public float Turn;              // degrees clockwise, as whoever looks at the sticker sees it (0 to 360)
     }
 
     /// <summary>Goes up whenever what a gun shows may have changed (a choice, a log-in, the host's table), so the guns
@@ -61,7 +64,7 @@ public static class WeaponStickers
     public static void Changed() => Version++;
 
     /// <summary>Whether a weapon can have stickers: every gun, not the knives (nor the C4).</summary>
-    public static bool Allowed(WeaponData weapon) => weapon != null && !weapon.IsMelee;
+    public static bool Allowed(WeaponData weapon) => weapon != null && !weapon.IsMelee && !weapon.IsGrenade;
 
     /// <summary>The letters as a gun keeps them: the first 4 characters, a-z made A-Z, anything else an empty place,
     /// trailing empty places left off ("ab" -> "AB", "a-c!" -> "A_C", "__" -> "").</summary>
@@ -117,12 +120,15 @@ public static class WeaponStickers
         {
             int slot = bytes[i] & 3;
             var n = new Vector3(bytes[i + 4] / 127.5f - 1f, bytes[i + 5] / 127.5f - 1f, bytes[i + 6] / 127.5f - 1f);
+            int turn = bytes[i] >> 3;   // see Pack; 0: not turned, as in games before 1.22.14
+            if (turn > 0) turn = (turn - 1) * 8 + (bytes[i + 4] & 1) + (bytes[i + 5] & 1) * 2 + (bytes[i + 6] & 1) * 4;
             placements[slot] = new Placement
             {
                 Anchor = new Vector3(bytes[i + 1], bytes[i + 2], bytes[i + 3]) / 255f,
                 Normal = n.normalized,
                 OnSurface = (bytes[i] & 4) != 0 && n.sqrMagnitude > 0.5f,
                 Size = Mathf.Clamp(bytes[i + 7] / 100f, 0.5f, 2f),
+                Turn = Mathf.Repeat(turn * TurnStep, 360f),
             };
         }
         return placements;
@@ -130,6 +136,10 @@ public static class WeaponStickers
 
     static byte UnitByte(float value) => (byte)Mathf.RoundToInt(Mathf.Clamp01(value) * 255f);
 
+    // 8 bytes a letter: which one it is (bits 0 and 1) and whether it was put somewhere (bit 2), where (3), which way that
+    // looks (3), the size. A longer text would make older games forget every placement on the gun, so the turn is in bits
+    // they do not look at, or that hardly matter: the first byte's other five (0: not turned) and the lowest one of each
+    // of the three for the direction.
     static string Pack(string letters, Placement[] placements)
     {
         var bytes = new List<byte>();
@@ -137,15 +147,24 @@ public static class WeaponStickers
         {
             var p = placements[slot];
             float size = p.Size > 0f ? p.Size : 1f;
-            if (At(letters, slot) == '\0' || (!p.OnSurface && Mathf.Approximately(size, 1f))) continue;
-            bytes.Add((byte)(slot | (p.OnSurface ? 4 : 0)));
+            int turn = TurnSteps(p.Turn);
+            if (At(letters, slot) == '\0' || (!p.OnSurface && Mathf.Approximately(size, 1f) && turn == 0)) continue;
+            byte Direction(float value, int bit) => turn == 0 ? UnitByte(value * 0.5f + 0.5f) : (byte)(UnitByte(value * 0.5f + 0.5f) & 254 | turn >> bit & 1);
+            bytes.Add((byte)(slot | (p.OnSurface ? 4 : 0) | (turn == 0 ? 0 : (turn >> 3) + 1 << 3)));
             bytes.Add(UnitByte(p.Anchor.x)); bytes.Add(UnitByte(p.Anchor.y)); bytes.Add(UnitByte(p.Anchor.z));
-            bytes.Add(UnitByte(p.Normal.x * 0.5f + 0.5f));
-            bytes.Add(UnitByte(p.Normal.y * 0.5f + 0.5f));
-            bytes.Add(UnitByte(p.Normal.z * 0.5f + 0.5f));
+            bytes.Add(Direction(p.Normal.x, 0));
+            bytes.Add(Direction(p.Normal.y, 1));
+            bytes.Add(Direction(p.Normal.z, 2));
             bytes.Add((byte)Mathf.RoundToInt(Mathf.Clamp(size, 0.5f, 2f) * 100f));
         }
         return bytes.Count == 0 ? letters : letters.PadRight(Slots, Empty) + "~" + Convert.ToBase64String(bytes.ToArray());
+    }
+
+    // 0 to 239: a whole turn is 240 steps.
+    static int TurnSteps(float degrees)
+    {
+        int all = Mathf.RoundToInt(360f / TurnStep);
+        return Mathf.RoundToInt(Mathf.Repeat(degrees, 360f) / TurnStep) % all;
     }
 
     /// <summary>How many places have a sticker.</summary>

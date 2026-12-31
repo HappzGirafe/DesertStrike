@@ -21,7 +21,7 @@ class AdventTests(unittest.TestCase):
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA foreign_keys = ON")
         self.db.execute("CREATE TABLE users (id TEXT PRIMARY KEY)")
-        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + market.SCHEMA)   # tokens.py reads the market's sales
+        self.db.executescript(tokens.SCHEMA + tokens.ADVENT_SCHEMA + market.SCHEMA + market.COPIES_SCHEMA)   # tokens.py reads the market's sales
         self.db.execute("INSERT INTO users (id) VALUES ('first'), ('other')")
         self.time = self.date(12, 2)
 

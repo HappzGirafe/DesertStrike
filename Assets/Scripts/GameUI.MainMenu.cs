@@ -30,10 +30,9 @@ public partial class GameUI
         {
             DrawLogo(28f, 20f, 44);
             DrawAccountBox(width - 450f, 18f);   // the demo: its name instead
-            DrawNavRow(24f, 96f, width - 48f);
             x = 24f;
             w = width - 48f;
-            y = 172f;
+            y = DrawNavRows(x, 92f, w) + 14f;
         }
         else
         {
@@ -46,8 +45,8 @@ public partial class GameUI
             y += 114f;
         }
 
-        y = DrawMapCards(x, y, w, RefHeight - y - 590f);
-        Label(new Rect(x + 4f, y + 8f, w, 30f), $"Terrorists vs SWAT on {gm.Map.Description}", 19, Dim);
+        y = DrawMapCards(x, y, w, RefHeight - y - 690f);
+        Label(new Rect(x + 4f, y + 8f, w, 30f), PlayingOn(), 19, Dim);
         y = DrawMatchSettings(x, y + 50f, w);
         DrawStartBar(x, y + 22f, w);
 
@@ -89,20 +88,26 @@ public partial class GameUI
     // iPhones close apps from the app switcher only (Apple's rules), and a browser tab is closed by the browser.
     static bool CanQuit => Application.platform != RuntimePlatform.IPhonePlayer && !WebLink.Available;
 
-    void DrawNavRow(float x, float y, float w)
+    // The bar's buttons along the top of a narrow screen: in one row, or two when there are many (ten since PROMO CODE came).
+    // Returns where they end.
+    float DrawNavRows(float x, float y, float w)
     {
         var items = NavItems();
-        int count = items.Count + (CanQuit ? 1 : 0);
-        float gap = 10f, bw = (w - gap * (count - 1)) / count;
-        for (int i = 0; i < items.Count; i++)
+        int count = items.Count + (CanQuit ? 1 : 0), rows = count > 6 ? 2 : 1, inRow = (count + rows - 1) / rows;
+        float gap = 10f, bw = (w - gap * (inRow - 1)) / inRow, bh = rows > 1 ? 42f : 54f;
+        for (int i = 0; i < count; i++)
         {
-            var rect = new Rect(x + i * (bw + gap), y, bw, 54f);
+            var rect = new Rect(x + i % inRow * (bw + gap), y + i / inRow * (bh + 8f), bw, bh);
+            if (i == items.Count)
+            {
+                if (Button(rect, "EXIT", false, true, 19)) Application.Quit();
+                continue;
+            }
             bool news = !string.IsNullOrEmpty(items[i].Badge);
             string text = news ? Loc.T(items[i].Text) + "  (" + items[i].Badge + ")" : Loc.T(items[i].Text);
-            // Nine buttons share the row since the MARKET came: a long word gets a smaller font (in English too).
-            if (Button(rect, text, false, true, FitSize(text, 19, bw - 12f))) items[i].Click();
+            if (Button(rect, text, false, true, FitSize(text, 19, bw - 12f))) items[i].Click();   // a long word gets a smaller font (in English too)
         }
-        if (CanQuit && Button(new Rect(x + items.Count * (bw + gap), y, bw, 54f), "EXIT", false, true, 19)) Application.Quit();
+        return y + rows * (bh + 8f) - 8f;
     }
 
     List<(string Text, string Badge, Color BadgeColor, Action Click)> NavItems()
@@ -134,7 +139,8 @@ public partial class GameUI
             }),
             ("INVENTORY", null, Color.clear, () => inventoryOpen = true),
             ("CASES", null, Color.clear, OpenCases),
-            ("MARKET", null, Color.clear, () => OpenMarket()),
+            ("MARKET", Online.TradeCount > 0 ? Online.TradeCount.ToString() : null, Danger, OpenMarketOrOffers),
+            ("PROMO CODE", null, Color.clear, OpenPromo),
             ("SETTINGS", null, Color.clear, () => settingsOpen = true),
             ("CONTROLS", null, Color.clear, () => controlsOpen = true),
         };
@@ -237,21 +243,21 @@ public partial class GameUI
         Application.OpenURL(Online.DownloadUrl);
     }
 
-    // The demo answers a click on something only the whole game has (a locked choice) with a short message where the
-    // player looks, on any menu screen, gone after a few seconds (the menu's notice line is for problems with games).
-    string demoToast;
-    float demoToastUntil;
+    // A short message where the player looks, on any menu screen, gone after a few seconds (the menu's notice line is for
+    // problems with games): the demo's answer to a click on something only the whole game has, or news of a trade.
+    string toast;
+    float toastUntil;
 
-    void DemoToast(string text)
+    void ShowToast(string text, float seconds = 3.5f)
     {
-        demoToast = text;
-        demoToastUntil = Time.unscaledTime + 3.5f;
+        toast = text;
+        toastUntil = Time.unscaledTime + seconds;
     }
 
-    void DrawDemoToast()
+    void DrawToast()
     {
-        if (demoToast == null || Time.unscaledTime > demoToastUntil) return;
-        string text = Loc.T(demoToast);
+        if (toast == null || Time.unscaledTime > toastUntil) return;
+        string text = Loc.T(toast);
         float w = Mathf.Min(900f, width - 80f);
         var box = new Rect((width - w) / 2f, 150f, w, 64f);
         Round(box, new Color(0.06f, 0.06f, 0.08f, 0.95f), 14f);
@@ -329,19 +335,32 @@ public partial class GameUI
             OpenFullGame();
     }
 
-    // Who plays and how, in one panel: team and bots on the first line, the number of players on the second, the
-    // rules on the third.
+    // What is played and how, in one panel: the mode on the first line, team and bots on the second, the number of players
+    // on the third, the rules on the last.
     float DrawMatchSettings(float x, float y, float w)
     {
         const float pad = 26f, row = 104f;
-        var panel = new Rect(x, y, w, pad * 2f + row * 3f - 22f);
+        var panel = new Rect(x, y, w, pad * 2f + row * 4f - 22f);
         Panel(panel, 18f);
         float cx = x + pad, cw = w - 2f * pad, col = (cw - 40f) / 2f, right = cx + col + 40f;
         float ry = y + pad;
 
-        SettingTitle(cx, ry, col, "Your team");
-        int side = Segmented(new Rect(cx, ry + 32f, col, 54f), new[] { "Terrorists", "SWAT", "Watch bots" }, (int)gm.Side, null,
-                             i => i == 0 ? TerroristColor : i == 1 ? SwatColor : new Color(0.5f, 0.56f, 0.66f));
+        SettingTitle(cx, ry, col, "Mode");
+        FitLabel(new Rect(right, ry, col - 4f, 28f), ModeHelp[(int)gm.Mode], 17, Dim, TextAnchor.MiddleRight);
+        int mode = Segmented(new Rect(cx, ry + 32f, cw, 54f), GameManager.ModeNames, (int)gm.Mode);
+        if (mode >= 0) gm.SetMode((GameMode)mode);
+
+        ry += row;
+        bool hide = HideAndSeek;   // no side to choose: the game picks who seeks
+        SettingTitle(cx, ry, col, hide ? "You" : "Your team");
+        int side = -1;
+        if (hide)
+        {
+            int watch = Segmented(new Rect(cx, ry + 32f, col, 54f), new[] { "Play", "Watch bots" }, gm.Side == PlayerSide.Spectate ? 1 : 0);
+            if (watch >= 0) side = watch == 1 ? (int)PlayerSide.Spectate : gm.Net.PreferredTeam == Team.Swat ? (int)PlayerSide.Swat : (int)PlayerSide.Terrorists;
+        }
+        else side = Segmented(new Rect(cx, ry + 32f, col, 54f), new[] { "Terrorists", "SWAT", "Watch bots" }, (int)gm.Side, null,
+                              i => i == 0 ? TerroristColor : i == 1 ? SwatColor : new Color(0.5f, 0.56f, 0.66f));
         if (side >= 0)
         {
             gm.Side = (PlayerSide)side;
@@ -355,22 +374,34 @@ public partial class GameUI
         if (level >= 0) gm.Difficulty = (BotDifficulty)level;
 
         ry += row;
-        SettingTitle(cx, ry, cw, "Players in each team");
+        SettingTitle(cx, ry, cw, hide ? "Players, one of them seeks" : "Players in each team");
         float count = Mathf.Min(420f, col);
-        int t = CountField(new Rect(cx, ry + 34f, count, 50f), "menu-t", "Terrorists", gm.TerroristCount);
-        int s = CountField(new Rect(right, ry + 34f, count, 50f), "menu-swat", "SWAT", gm.SwatCount);
-        if (t != gm.TerroristCount || s != gm.SwatCount) gm.SetTeamCounts(t, s);
+        if (hide)
+        {
+            int all = gm.TerroristCount + gm.SwatCount;
+            int players = CountField(new Rect(cx, ry + 34f, count, 50f), "menu-all", "Players", all, 2, 2 * gm.MaxInTeam);
+            if (players != all) gm.SetTeamCounts((players + 1) / 2, players / 2);
+        }
+        else
+        {
+            int t = CountField(new Rect(cx, ry + 34f, count, 50f), "menu-t", "Terrorists", gm.TerroristCount, 1, gm.MaxInTeam);
+            int s = CountField(new Rect(right, ry + 34f, count, 50f), "menu-swat", "SWAT", gm.SwatCount, 1, gm.MaxInTeam);
+            if (t != gm.TerroristCount || s != gm.SwatCount) gm.SetTeamCounts(t, s);
+        }
 
         ry += row;
-        SettingTitle(cx, ry, col, "Rounds to win");
-        int[] rounds = { 3, 5, 8, 16 };
-        int chosen = Segmented(new Rect(cx, ry + 32f, col, 54f), new[] { "3", "5", "8", "16" }, Array.IndexOf(rounds, gm.RoundsToWin));
+        SettingTitle(cx, ry, col, LengthTitle(gm.Mode));
+        int[] rounds = GameManager.LengthsOf(gm.Mode);
+        int chosen = Segmented(new Rect(cx, ry + 32f, col, 54f), LengthNames(gm.Mode), Array.IndexOf(rounds, gm.RoundsToWin));
         if (chosen >= 0) gm.RoundsToWin = rounds[chosen];
-        float ff = Mathf.Round(col * 0.36f), site = col - ff - 20f;
-        SettingTitle(right, ry, ff, "Friendly fire");
-        int fire = Segmented(new Rect(right, ry + 32f, ff, 54f), new[] { "Off", "On" }, gm.FriendlyFire ? 1 : 0);
-        if (fire >= 0) gm.FriendlyFire = fire == 1;
-        float sx = right + ff + 20f;
+        float ff = hide ? 0f : Mathf.Round(col * 0.36f), site = hide ? col : col - ff - 20f;
+        if (!hide)   // nobody there can hurt a friend
+        {
+            SettingTitle(right, ry, ff, "Friendly fire");
+            int fire = Segmented(new Rect(right, ry + 32f, ff, 54f), new[] { "Off", "On" }, gm.FriendlyFire ? 1 : 0);
+            if (fire >= 0) gm.FriendlyFire = fire == 1;
+        }
+        float sx = hide ? right : right + ff + 20f;
         if (MapCatalog.Find(gm.MapId)?.OneSite == true)
         {
             SettingTitle(sx, ry, site, "Site in play");
@@ -507,7 +538,7 @@ public partial class GameUI
             {
                 ("W A S D", "Move"), ("Mouse", "Aim"), ("Left click", "Shoot"), ("Right click", "Scope (AWP), semi or full auto (TEC-DC9, M1911)"),
                 ("R", "Reload"), ("Space", "Jump"), (GameInput.CrouchOnC ? "C" : "Ctrl / C", "Crouch"), ("Shift", "Walk quietly"),
-                ("1  2  3", "Weapons"), ("Q", "Last weapon"), ("E", "Plant or defuse, take a gun"), ("G", "Drop the gun (with the knife: the bomb)"),
+                ("1  2  3", "Weapons"), ("4", "Grenades (hold and let go: left click far, right click near)"), ("Q", "Last weapon"), ("E", "Plant or defuse, take a gun"), ("G", "Drop the gun (with the knife: the bomb)"),
                 ("F", "Inspect the weapon"), ("B", "Buy (in your spawn)"), ("Tab", "Scores"), ("V", "Talk (LAN)"), ("Esc", "Pause"),
             };
             // Two columns; the rows close up a little when there are more keys, to stay above BACK.

@@ -15,8 +15,9 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FILES = ["GameUI.cs", "GameUI.Touch.cs", "GyroAim.cs", "GameUI.MainMenu.cs", "GameUI.ClassicMenu.cs", "GameUI.Cases.cs", "GameUI.Halloween.cs", "GameUI.Online.cs", "GameUI.Recovery.cs", "GameUI.Admin.cs", "GameUI.Stickers.cs", "GameUI.Market.cs", "FreeCam.cs", "Cheats.cs", "TouchControls.cs", "GameManager.cs", "BombManager.cs", "OnlineClient.cs",
-         "NetSession.cs", "Accounts.cs", "Friends.cs", "VoiceChat.cs", "GameSettings.cs"]
+FILES = ["GameUI.cs", "GameUI.Touch.cs", "GyroAim.cs", "GameUI.MainMenu.cs", "GameUI.ClassicMenu.cs", "GameUI.Cases.cs", "GameUI.Halloween.cs", "GameUI.Online.cs", "GameUI.Recovery.cs", "GameUI.Admin.cs", "GameUI.Promo.cs", "GameUI.Stickers.cs", "GameUI.Market.cs", "FreeCam.cs", "Cheats.cs", "TouchControls.cs", "GameManager.cs", "BombManager.cs", "OnlineClient.cs",
+         "NetSession.cs", "Accounts.cs", "Friends.cs", "VoiceChat.cs", "GameSettings.cs", "GameUI.Trade.cs", "GameUI.Modes.cs", "GameManager.Modes.cs", "NetSession.Extras.cs",
+         "BotController.Modes.cs", "GameMap.cs"]
 LANGUAGES = ["ua", "de", "fr", "it", "es"]
 SKIP_LINE = re.compile(r"Debug\.Log|PlayerPrefs\.|case \"|args\[|== \"-ds|StartsWith\(\"-|GetString\(|Resources\.Load|"
                        r"Shader\.Find|\bconst string \w+Key\b|nameof|SetString|GetInt|DeleteKey|UnityWebRequest|"
@@ -30,7 +31,11 @@ IGNORE = {
     "No skins found in Assets/Resources/Skins.", "was sent away:", "did not come back", "timed out", "(culling off)",
     "Viper", "Jackal", "Cobra", "Scorpion", "Raven", "Wolf", "Dagger", "Ghost", "Hawk", "Falcon", "Ranger", "Bishop", "Echo",
     "Titan", "Sentinel", "Patriot", "Mamba", "Hyena", "Fang", "Shadow", "Eagle", "Knight", "Shield", "Arrow",
-    "loaded in {0} ms", "OFF", "Halloween", "Gold", "dd.MM HH:mm", "[Net] {0} brought a LAN pass that is no admin's (or the online server could not be asked)",
+    # The maps' names are the same in every language; the rest of GameMap.cs's is for the log.
+    "Dune", "Village", "Industrial", "Bone", "Christmas", "Street", "Maps/", "Maps/{0}/closed{1}", "Maps/dune", "{0} ({1} ms)", "{0} / {1} ms", "Closed half", "Closed side wall",
+    "both sites open", "off the navmesh", "{0}, the {1} side closed: T spawn to the open site {2},", "SWAT spawn to the open site {0}, T spawn to SWAT spawn {1},",
+    "T spawn to the closed site {0}, SWAT spawn to the closed site {1},", "spawns on the closed side {0}",
+    "loaded in {0} ms", "Combined Mesh", "Not Found", "OFF", "Halloween", "ak47/Halloween", "Gold", "dd.MM HH:mm", "[Net] {0} brought a LAN pass that is no admin's (or the online server could not be asked)",
 }
 # Joined with the next line in the code, or only a piece of what is shown (the translation files hold the whole text,
 # or a template for it), or text for tests and logs.
@@ -38,7 +43,7 @@ JOINED = re.compile(r"^(Add your own|Learn to play in a short practice round|min
                     r"Voice chat: hold \{0\}, in the room|Use \{0\}, and this computer|with it and come along|"
                     r"On (a Mac|Windows|Android|iPhone)|Could not (start hosting|open the network|search the network):$|"
                     r": speak, the bar|\{0\} sensitivity|\{0\} \{1\} to (buy|sell|take)|"
-                    r"\{0\} (invitation|request)\{1\}$|bodies in view|CPU \{0\} ms, GPU|tris \{0\}|\$\{0\}, main|level now|\^\[A-Za-z)")
+                    r"\{0\} (invitation|request|offer)\{1\}$|\{0\}: now \{1\}\.$|It is open for \{0\} more day\{1\}\.$|bodies in view|CPU \{0\} ms, GPU|tris \{0\}|\$\{0\}, main|level now|\^\[A-Za-z)")
 
 
 def literals(line):

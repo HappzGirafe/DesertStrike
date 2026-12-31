@@ -48,10 +48,12 @@ import admin
 import bot_knowledge
 import living_world
 import market
+import promo
 import recovery
 import reviews
 import tactics
 import tokens
+import trades
 import webrooms
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
@@ -72,16 +74,28 @@ SLOT_LOST_SECONDS = 45        # a room whose host has been silent this long is c
 INVITE_SECONDS = 30 * 60
 PLAYED_GAP = 20               # seconds between two presence asks that still count as time in the game
 TICKET_SECONDS = 120
-MAPS = ("dune", "village", "industrial", "bone", "christmas")
+MAPS = ("dune", "village", "industrial", "bone", "christmas", "street")
 # A map that came in a later game than the others: its name and the first version that has it. A game (or game host)
 # before that does not have its files: it neither makes a room on it nor joins one, and a room moves onto it only when
-# everyone in it and its game host have it (1.22.8: the Christmas map, made in November 2026 and hidden until then).
-MAP_FROM = {"christmas": ("Christmas", (1, 22, 8))}
+# everyone in it and its game host have it (1.22.8: the Christmas map, made in November 2026 and hidden until then; Street
+# came in 1.22.11, but is another one, twice as big, since 1.22.18).
+MAP_FROM = {"christmas": ("Christmas", (1, 22, 8)), "street": ("Street", (1, 22, 18))}
+# What the bots learn of each map is kept under its id (bot_knowledge.py, tactics.py). A map that has been rebuilt has another
+# name for that (the game's MapCatalog.LearnedAs), so that what people did on the old one does not count on the new one;
+# older games still send and ask for "street".
+LEARNED_MAPS = MAPS + ("street_x2",)
+# What a match is about: the bomb, or (1.22.11) Deathmatch or Hide and seek. The new ones have a first version as a map has.
+MODES = ("bomb", "deathmatch", "hideseek")
+MODE_FROM = {"deathmatch": ("Deathmatch", (1, 22, 11)), "hideseek": ("Hide and seek", (1, 22, 11))}
 DIFFICULTIES = ("Easy", "Normal", "Hard", "Extreme")
-ROUNDS = (3, 5, 8, 16)
+ROUNDS = (2, 3, 5, 8, 16)   # to win; in Deathmatch tens of kills, in hide and seek points (2 only there)
 TEAMS = ("t", "swat", "spectator")
 MAX_SPECTATORS = 4
 MAX_TEAM = 10                 # players in one team (people and bots): GameManager.MaxPerTeam
+# An admin's room may have any number of them (the game's "Remove the player limit"). The game host and everyone who joins need a
+# game that can be told of so many players: up to 99 in a team since 1.22.17, without an end since 1.22.18.
+ANY_NUMBER = 999_999_999      # only as many digits as the game's box has: GameManager.AnyNumber
+TEAMS_FROM = ((99, (1, 22, 17)), (ANY_NUMBER, (1, 22, 18)))
 NICK = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"   # no 0/O or 1/I
 
@@ -337,6 +351,13 @@ MIGRATIONS = [
     """
     ALTER TABLE room_members ADD COLUMN game_version TEXT NOT NULL DEFAULT '';
     """,
+    market.COPIES_SCHEMA,   # 15: an account can have an item more than once, and put several of it up for sale
+    # 16: a room's game mode (MODES)
+    """
+    ALTER TABLE rooms ADD COLUMN mode TEXT NOT NULL DEFAULT 'bomb';
+    """,
+    trades.SCHEMA,          # 17: trading: the offers players make each other
+    promo.SCHEMA,           # 18: promo codes: what each gives, and who has used it
 ]
 
 
@@ -612,6 +633,46 @@ def map_update(map_id: str) -> HTTPException:
     return HTTPException(426, f"Update Low Strike to play on the {MAP_FROM[map_id][0]} map.")
 
 
+def has_mode(mode: str, version: Optional[tuple]) -> bool:
+    """Whether a game (or game host) of this version knows the game mode (MODE_FROM), as has_map."""
+    needed = MODE_FROM.get(mode)
+    return needed is None or (version is not None and version >= needed[1])
+
+
+def team_needs(team_size: int) -> tuple:
+    """(the biggest team older games can play with, the first version that can play with one of team_size, or None: every one)."""
+    below = MAX_TEAM
+    if team_size <= below:
+        return below, None
+    for most, version in TEAMS_FROM:
+        if team_size <= most:
+            return below, version
+        below = most
+    return below, TEAMS_FROM[-1][1]
+
+
+def holds(team_size: int, version: Optional[tuple]) -> bool:
+    """Whether a game (or game host) of this version can play with teams that big."""
+    needed = team_needs(team_size)[1]
+    return needed is None or (version is not None and version >= needed)
+
+
+def check_can_play(map_id: str, mode: str, version: Optional[tuple], team_size: int = 0):
+    """Refuses (426) a game too old for a room's map or mode, or for its number of players."""
+    if not has_map(map_id, version):
+        raise map_update(map_id)
+    if not has_mode(mode, version):
+        raise HTTPException(426, f"Update Low Strike to play {MODE_FROM[mode][0]}.")
+    if not holds(team_size, version):
+        raise HTTPException(426, f"This room has more than {team_needs(team_size)[0]} players in a team: update Low Strike to join.")
+
+
+def most_in_team(user, has: tuple = ()) -> int:
+    """How many players a team may have in this user's room: an admin's any number. Whoever got an admin's room keeps the
+    size it `has`."""
+    return ANY_NUMBER if user["nick_key"] in CONFIG.admin_nicks else max((MAX_TEAM, *has))
+
+
 def open_room(con, room_id: str):
     return con.execute("SELECT * FROM rooms WHERE id = ? AND status != 'closed'", (room_id,)).fetchone()
 
@@ -638,7 +699,7 @@ def room_view(con, room, me_id: str, details: bool = False) -> dict:
         "spectators": sum(1 for m in members if m["team"] == "spectator"), "status": room["status"],
         "private": bool(room["private"]), "owner": owner, "owner_id": room["owner_id"] or "",
         "difficulty": room["difficulty"], "rounds": room["rounds"], "friendly_fire": bool(room["friendly_fire"]),
-        "closed_site": room["closed_site"],
+        "closed_site": room["closed_site"], "mode": room["mode"],
         "is_member": is_member, "is_owner": room["owner_id"] == me_id, "server_online": slot_alive(room["slot_id"]),
         "code": room["code"] if is_member else "", "members": [],
     }
@@ -724,6 +785,7 @@ class RoomSettings(BaseModel):
     private: Optional[bool] = None
     team: Optional[str] = None
     closed_site: Optional[str] = None
+    mode: Optional[str] = None           # one of MODES (1.22.11)
 
 
 class JoinRequest(BaseModel):
@@ -740,7 +802,7 @@ class FriendRequest(BaseModel):
     user_id: str = ""
 
 
-def check_settings(s: RoomSettings, partial: bool) -> dict:
+def check_settings(s: RoomSettings, partial: bool, most: int = MAX_TEAM) -> dict:
     values = {}
     if s.name is not None or not partial:
         name = clean_room_name(s.name or "")
@@ -751,6 +813,10 @@ def check_settings(s: RoomSettings, partial: bool) -> dict:
         if (s.map or "dune") not in MAPS:
             raise HTTPException(422, "Unknown map.")
         values["map"] = s.map or "dune"
+    if s.mode is not None or not partial:
+        if (s.mode or "bomb") not in MODES:
+            raise HTTPException(422, "Unknown game mode.")
+        values["mode"] = s.mode or "bomb"
     # Each team's size; an older game sends only team_size (the same for both).
     if s.team_size is not None:
         values["terrorists"] = values["swat"] = s.team_size
@@ -761,8 +827,8 @@ def check_settings(s: RoomSettings, partial: bool) -> dict:
         values.setdefault("terrorists", 5)
         values.setdefault("swat", 5)
     for key in ("terrorists", "swat"):
-        if key in values and not 1 <= values[key] <= MAX_TEAM:
-            raise HTTPException(422, f"Players in a team: 1 to {MAX_TEAM}.")
+        if key in values and not 1 <= values[key] <= most:
+            raise HTTPException(422, f"Players in a team: 1 to {most}.")
     if s.difficulty is not None or not partial:
         if (s.difficulty or "Normal") not in DIFFICULTIES:
             raise HTTPException(422, "Unknown bot difficulty.")
@@ -1039,11 +1105,12 @@ def presence(playing: int = 0, user=Depends(current_user)):
             DB.execute("UPDATE users SET played_at = ? WHERE id = ?", (t, user["id"]))
         friends = friends_view(DB, user)
         pending = DB.execute("SELECT COUNT(*) AS n FROM friend_requests WHERE to_id = ?", (user["id"],)).fetchone()["n"]
+        offers, traded = TRADES["waiting"](DB, user["id"]), TRADES["made"](DB, user["id"])
         invites = DB.execute("SELECT COUNT(*) AS n FROM invites WHERE to_id = ? AND status = 'pending' AND expires_at > ?",
                              (user["id"], now())).fetchone()["n"]
         room = DB.execute("SELECT r.id FROM room_members m JOIN rooms r ON r.id = m.room_id WHERE m.user_id = ? AND r.status != 'closed'",
                           (user["id"],)).fetchone()
-    return {"friends": friends, "hidden": bool(user["hide_status"]), "requests": pending, "invites": invites,
+    return {"friends": friends, "hidden": bool(user["hide_status"]), "requests": pending, "invites": invites, "trades": offers, "traded": traded,
             "room_id": room["id"] if room else "", "played": int(played)}
 
 
@@ -1077,10 +1144,10 @@ def list_rooms(user=Depends(current_user)):
 def create_room(body: RoomSettings, request: Request, user=Depends(current_user)):
     check_version(request)
     limit(request, "create-room", 10, 600, user["id"])
-    values = check_settings(body, partial=False)
+    values = check_settings(body, partial=False, most=most_in_team(user))
     game = game_of(request)
-    if not has_map(values["map"], tokens.parse_version(game)):
-        raise map_update(values["map"])   # a game that does not have the map (MAP_FROM)
+    team_size = max(values["terrorists"], values["swat"])
+    check_can_play(values["map"], values["mode"], tokens.parse_version(game), team_size)   # a game without the map or the mode
     with Transaction() as con:
         for row in con.execute("SELECT room_id FROM room_members WHERE user_id = ?", (user["id"],)).fetchall():
             leave_room(con, row["room_id"], user["id"])   # one room at a time
@@ -1093,14 +1160,20 @@ def create_room(body: RoomSettings, request: Request, user=Depends(current_user)
         free = [s for s in free if has_map(values["map"], host_version(s["id"]))]   # a game host that has the map
         if not free:
             raise HTTPException(503, f"The game servers do not have the {MAP_FROM[values['map']][0]} map yet. Pick another map.")
+        free = [s for s in free if has_mode(values["mode"], host_version(s["id"]))]
+        if not free:
+            raise HTTPException(503, f"The game servers do not have {MODE_FROM[values['mode']][0]} yet. Pick another mode.")
+        free = [s for s in free if holds(team_size, host_version(s["id"]))]
+        if not free:
+            raise HTTPException(503, f"The game servers cannot hold more than {team_needs(team_size)[0]} players in a team yet.")
         room_id = str(uuid.uuid4())
         t = now()
         con.execute("INSERT INTO rooms (id, slot_id, name, owner_id, map, team_size, terrorists, swat, difficulty, rounds, friendly_fire, "
-                    "private, code, status, created_at, updated_at, closed_site) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?, ?)",
-                    (room_id, free[0]["id"], values["name"], user["id"], values["map"], max(values["terrorists"], values["swat"]),
+                    "private, code, status, created_at, updated_at, closed_site, mode) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'waiting', ?, ?, ?, ?)",
+                    (room_id, free[0]["id"], values["name"], user["id"], values["map"], team_size,
                      values["terrorists"], values["swat"], values["difficulty"], values["rounds"], values["friendly_fire"],
-                     values["private"], new_code(con), t, t, values["closed_site"]))
+                     values["private"], new_code(con), t, t, values["closed_site"], values["mode"]))
         room = open_room(con, room_id)
         team = pick_team(con, room, body.team or "t", user["id"])
         con.execute("INSERT INTO room_members (room_id, user_id, team, joined_at, game_version) VALUES (?, ?, ?, ?, ?)",
@@ -1123,9 +1196,11 @@ def get_room(room_id: str, user=Depends(current_user)):
 
 @app.patch("/rooms/{room_id}")
 def change_room(room_id: str, body: RoomSettings, request: Request, user=Depends(current_user)):
-    values = check_settings(body, partial=True)
-    if "map" in values and not has_map(values["map"], tokens.game_version(request)):
-        raise map_update(values["map"])
+    with DB_LOCK:
+        room = open_room(DB, room_id)
+    values = check_settings(body, partial=True, most=most_in_team(user, team_sizes(room) if room else ()))
+    check_can_play(values.get("map", ""), values.get("mode", ""), tokens.game_version(request),
+                   max(values.get("terrorists", 0), values.get("swat", 0)))
     with Transaction() as con:
         room = open_room(con, room_id)
         if room is None:
@@ -1141,6 +1216,13 @@ def change_room(room_id: str, body: RoomSettings, request: Request, user=Depends
             if any(not has_map(values["map"], tokens.parse_version(m["game_version"])) for m in members_of(con, room_id)):
                 raise HTTPException(409, f"Everyone in the room needs Low Strike {'.'.join(str(n) for n in needed)} or newer "
                                          f"to play on the {name} map.")
+        if values.get("mode") in MODE_FROM:   # a newer game mode: the same
+            name, needed = MODE_FROM[values["mode"]]
+            if not has_mode(values["mode"], host_version(room["slot_id"])):
+                raise HTTPException(409, f"This room's game server does not have {name} yet.")
+            if any(not has_mode(values["mode"], tokens.parse_version(m["game_version"])) for m in members_of(con, room_id)):
+                raise HTTPException(409, f"Everyone in the room needs Low Strike {'.'.join(str(n) for n in needed)} or newer "
+                                         f"to play {name}.")
         if "terrorists" in values or "swat" in values:
             terrorists, swat = team_sizes(room)
             values.setdefault("terrorists", terrorists)
@@ -1150,6 +1232,13 @@ def change_room(room_id: str, body: RoomSettings, request: Request, user=Depends
                 if values[key] < count:
                     raise HTTPException(409, "More players are in that team than that.")
             values["team_size"] = max(values["terrorists"], values["swat"])
+            if values["team_size"] > max(MAX_TEAM, room["team_size"]):   # bigger than games of some versions can play
+                below, needed = team_needs(values["team_size"])
+                if not holds(values["team_size"], host_version(room["slot_id"])):
+                    raise HTTPException(409, f"The game servers cannot hold more than {below} players in a team yet.")
+                if any(not holds(values["team_size"], tokens.parse_version(m["game_version"])) for m in members_of(con, room_id)):
+                    raise HTTPException(409, f"Everyone in the room needs Low Strike {'.'.join(str(n) for n in needed)} or newer "
+                                             f"for more than {below} players in a team.")
         for key, value in values.items():
             con.execute(f"UPDATE rooms SET {key} = ? WHERE id = ?", (value, room_id))
         con.execute("UPDATE rooms SET updated_at = ? WHERE id = ?", (now(), room_id))
@@ -1178,8 +1267,7 @@ def join_room(con, room, user, wanted_team: str, code: str = "", game: str = "")
         code = re.sub(r"[^A-Za-z0-9]", "", code or "").upper()
         if room["private"] and not invited and not hmac.compare_digest(code, room["code"]):
             raise HTTPException(403, "This room is private: you need its code or an invitation.")
-        if not has_map(room["map"], tokens.parse_version(game)):
-            raise map_update(room["map"])
+        check_can_play(room["map"], room["mode"], tokens.parse_version(game), max(team_sizes(room)))
         if not slot_alive(room["slot_id"]):
             raise HTTPException(503, "This room's game server is not answering right now.")
         for row in con.execute("SELECT room_id FROM room_members WHERE user_id = ? AND room_id != ?", (user["id"], room["id"])).fetchall():
@@ -1189,8 +1277,7 @@ def join_room(con, room, user, wanted_team: str, code: str = "", game: str = "")
                     (room["id"], user["id"], team, now(), game))
         con.execute("UPDATE invites SET status = 'accepted' WHERE room_id = ? AND to_id = ? AND status = 'pending'", (room["id"], user["id"]))
     else:
-        if not has_map(room["map"], tokens.parse_version(game)):   # the same account, now from an older game
-            raise map_update(room["map"])
+        check_can_play(room["map"], room["mode"], tokens.parse_version(game), max(team_sizes(room)))   # the same account, maybe from an older game now
         team = member["team"]
         if wanted_team in TEAMS and wanted_team != team and room["status"] == "waiting" and team_has_room(con, room, wanted_team, user["id"]):
             team = wanted_team
@@ -1305,6 +1392,7 @@ class HostPlayer(BaseModel):
     team: str = ""
     connected: bool = False
     kills: int = 0          # in the match that just ended (state "over"): Tokens
+    won: Optional[bool] = None   # whether they won it (1.22.11; None: an older game host, their team's result counts)
 
 
 class Heartbeat(BaseModel):
@@ -1317,6 +1405,7 @@ class Heartbeat(BaseModel):
     swat_wins: int = 0
     map: str = ""
     difficulty: str = ""   # the bots' difficulty the match was played on (1.22.5); the room's setting may have changed since
+    mode: str = ""         # and its game mode (1.22.11)
     players: list[HostPlayer] = []
 
 
@@ -1358,14 +1447,14 @@ def heartbeat(slot_id: str, body: Heartbeat, request: Request):
                 if saved.rowcount == 1:   # reported the first time: the players are paid in Tokens
                     # Paid by what the host played: the room's setting can still be changed just after the start.
                     played = body.difficulty if body.difficulty in DIFFICULTIES else room["difficulty"]
-                    TOKENS["room_match_over"](con, body.players, body.terrorist_wins, body.swat_wins, played)
+                    TOKENS["room_match_over"](con, body.players, body.terrorist_wins, body.swat_wins, played, body.mode)
             room = open_room(con, room["id"])
         members = members_of(con, room["id"])
         return {"has_room": True, "room": {
             "id": room["id"], "name": room["name"], "map": room["map"], "team_size": room["team_size"],
             "terrorists": team_sizes(room)[0], "swat": team_sizes(room)[1], "difficulty": room["difficulty"],
             "rounds": room["rounds"], "friendly_fire": bool(room["friendly_fire"]), "start": bool(room["start_requested"]),
-            "owner_id": room["owner_id"] or "", "closed_site": room["closed_site"],
+            "owner_id": room["owner_id"] or "", "closed_site": room["closed_site"], "mode": room["mode"],
             "members": [{"user_id": m["user_id"], "nick": m["nick"], "team": m["team"]} for m in members]}}
 
 
@@ -1536,6 +1625,7 @@ KNOWLEDGE = {}
 REVIEWS = {}
 TOKENS = {}
 MARKET = {}
+TRADES = {}
 ADMIN = {}
 RECOVERY = {}
 WEBROOMS = {}
@@ -1652,7 +1742,9 @@ def main():
     REVIEWS.update(reviews.install(app, sys.modules[__name__]))
     TOKENS.update(tokens.install(app, sys.modules[__name__]))
     MARKET.update(market.install(app, sys.modules[__name__], TOKENS["view"]))   # players sell to each other (1.22.8)
+    TRADES.update(trades.install(app, sys.modules[__name__], TOKENS["view"]))   # and trade with each other (1.22.11)
     ADMIN.update(admin.install(app, sys.modules[__name__], tokens, TOKENS["view"]))
+    promo.install(app, sys.modules[__name__], TOKENS["view"], ADMIN)            # admins make promo codes, players use them (1.22.19)
     RECOVERY.update(recovery.install(app, sys.modules[__name__]))
     WEBROOMS.update(webrooms.install(app, sys.modules[__name__], SITE_ORIGINS))
     print(f"[api] database {CONFIG.database_path}")

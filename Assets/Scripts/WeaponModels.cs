@@ -29,6 +29,16 @@ public static class WeaponModels
     {
         var root = new GameObject(weapon.Name).transform;
         root.SetParent(parent, false);
+        if (weapon.IsGrenade)
+        {
+            GrenadeModels.Build(weapon.Grenade, root);
+            muzzle = new GameObject("Muzzle").transform;   // where it leaves the hand
+            muzzle.SetParent(root, false);
+            muzzle.localPosition = new Vector3(0f, 0.08f, 0.05f);
+            if (!castShadows)
+                foreach (var renderer in root.GetComponentsInChildren<Renderer>(true)) renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return root;
+        }
         skin ??= WeaponSkins.DefaultFor(weapon);
 
         Vector3 muzzlePosition;
@@ -60,13 +70,15 @@ public static class WeaponModels
         string modelPath = WeaponSkins.ModelPath(weapon, skin);
         bool seasonal = modelPath == SeasonalSkins.ShotgunModel;
 
-        // Parts are named by Tools/export_gun_fbx.py: Main (also Slide, Blade), Grip, and Detail (anything else).
+        // Parts are named by Tools/export_gun_fbx.py: Main (also Slide, Blade), Grip, and Detail (anything else). The USP's
+        // muffler is painted like the slide (its ends, "Muffler Cap", like a detail), but the gun is fitted without it.
         // Each part gets the skin's material, else its own look from Blender (parts.json), else a plain metal colour.
         var model = Object.Instantiate(prefab, root, false).transform;
         model.gameObject.SetActive(true);   // a skin from another game keeps its model switched off (see SkinPack)
         var mains = new List<MeshFilter>();
         var grips = new List<MeshFilter>();
         var all = new List<MeshFilter>();
+        MeshFilter muffler = null;
         foreach (var filter in model.GetComponentsInChildren<MeshFilter>())
         {
             SkinPart part;
@@ -82,6 +94,12 @@ public static class WeaponModels
                 part = SkinPart.Main;
                 unskinned = weapon.IsMelee ? Steel : Metal;
                 mains.Add(filter);
+            }
+            else if (filter.name == Muffler)
+            {
+                part = SkinPart.Main;
+                unskinned = DarkMetal;
+                muffler = filter;
             }
             else
             {
@@ -178,9 +196,14 @@ public static class WeaponModels
 
         main = LocalBounds(root, mains);
         Bounds fitted = LocalBounds(root, all);
-        muzzlePosition = new Vector3(0f, main.center.y, fitted.max.z + 0.005f);
+        float barrel = (muffler != null ? LocalBounds(root, new List<MeshFilter> { muffler }) : main).center.y;
+        muzzlePosition = new Vector3(0f, barrel, fitted.max.z + 0.005f);
         return true;
     }
+
+    /// <summary>The name of a muffler's tube in a model; its ends' starts with it too ("Muffler Cap"). Stickers do not go on
+    /// it, and are placed as if it were not there (StickerSpots).</summary>
+    public const string Muffler = "Muffler";
 
     /// <summary>The round that shows in a skin's launcher (its parts named "Loaded": the Birthday RPG's bitcoin), for the
     /// first-person view to take away once it is fired. Null on a gun without one.</summary>

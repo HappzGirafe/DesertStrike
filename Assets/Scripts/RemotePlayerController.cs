@@ -29,6 +29,7 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
     float measuredSpeed;   // how fast they move, as the host sees it (for the spread of their shots)
     Vector3 speedFrom;
     float speedAt;
+    NavMeshObstacle obstacle;
 
     public void Setup(NetSession.Peer peer)
     {
@@ -43,11 +44,17 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
         }
 
         // Lets bots path around them, like around the host's own player.
-        var obstacle = gameObject.AddComponent<NavMeshObstacle>();
+        obstacle = gameObject.AddComponent<NavMeshObstacle>();
         obstacle.shape = NavMeshObstacleShape.Capsule;
-        obstacle.radius = 0.35f;
-        obstacle.height = Combatant.StandHeight;
-        obstacle.center = new Vector3(0f, Combatant.StandHeight / 2f, 0f);
+        SizeObstacle();
+    }
+
+    void SizeObstacle()
+    {
+        float size = Self.Size;
+        obstacle.radius = 0.35f * size;
+        obstacle.height = Combatant.StandHeight * size;
+        obstacle.center = new Vector3(0f, Combatant.StandHeight * size / 2f, 0f);
     }
 
     public void Respawn(Vector3 position, float yaw)
@@ -60,6 +67,8 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
         budgetAt = speedAt = Time.time;
         measuredSpeed = 0f;
         refusedMoves = 0;
+        Self.Height = Combatant.StandHeight * Self.Size;
+        SizeObstacle();
         body.Revive();
     }
 
@@ -85,7 +94,7 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
     public void ApplyInput(int spawnCount, Vector3 position, float yaw, float height, bool use, bool scoped)
     {
         // Ignore moves sent before their game saw the latest respawn.
-        if (!Self.IsAlive || spawnCount != (Self.SpawnCount & 0xFF)) return;
+        if (!Self.IsAlive || spawnCount != (Self.SpawnCount & 0xFF) || GameManager.Instance.SeekerWaits(Self)) return;
         if (!Finite(position) || float.IsNaN(yaw) || float.IsInfinity(yaw) || float.IsNaN(height)) return;
         if (Peer.AccountId != null && !MoveAllowed(position))
         {
@@ -111,7 +120,7 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
             speedAt = Time.time;
         }
         transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-        Self.Height = Mathf.Clamp(height, 1f, Combatant.StandHeight);
+        Self.Height = Mathf.Clamp(height, Self.Size, Combatant.StandHeight * Self.Size);
         Self.Scoped = scoped;
         useHeld = use;
     }
@@ -131,7 +140,7 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
         // Through a wall: anything of the map between the two places, at half the player's height (under low
         // ceilings when crouching, over small steps).
         Vector3 lift = Vector3.up * (Self.Height * 0.5f);
-        if (!noClip && distance > 0.01f && Physics.Linecast(from + lift, target + lift, Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore))
+        if (!noClip && distance > 0.01f && Physics.Linecast(from + lift, target + lift, Ballistics.EnvironmentMask | 1 << Ballistics.BarrierLayer, QueryTriggerInteraction.Ignore))
             return false;
         moveBudget -= distance;
         if (rise > 0f) riseBudget -= rise;
@@ -144,7 +153,7 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
     public void HandleFire(Vector3 direction, float spread)
     {
         var state = GameManager.Instance.State;
-        if (state != MatchState.Live && state != MatchState.RoundEnd) return;
+        if ((state != MatchState.Live && state != MatchState.RoundEnd) || GameManager.Instance.SeekerWaits(Self)) return;
         if (!Finite(direction) || direction.sqrMagnitude < 0.01f || float.IsNaN(spread)) return;
         // Shots may arrive up to 30% of the weapon's interval early (the network is uneven), but on average no faster
         // than it fires. The spread sent can only make a shot worse than what the host works out.
@@ -157,9 +166,10 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
     float LeastSpread()
     {
         var weapon = Self.Current;
-        if (weapon == null || weapon.Data.IsMelee || (weapon.FirstShotReady && measuredSpeed <= 0.1f)) return 0f;
-        float spread = weapon.Spread + weapon.Data.MoveSpread * Mathf.InverseLerp(2.5f, 6f, measuredSpeed) * 0.8f;
-        bool crouching = Self.Height < Combatant.StandHeight - 0.2f;
+        if (weapon == null || weapon.Data.IsMelee || weapon.Data.IsGrenade || (weapon.FirstShotReady && measuredSpeed <= 0.1f)) return 0f;
+        float spread = (weapon.Spread + weapon.Data.MoveSpread * Mathf.InverseLerp(2.5f, 6f, measuredSpeed) * 0.8f)
+                       * weapon.RestFactor(early: 0.2f);   // a rested shotgun; shots do not arrive as evenly as they were fired
+        bool crouching = Self.Height < (Combatant.StandHeight - 0.2f) * Self.Size;
         if (crouching) spread *= 0.7f;
         if (weapon.Data.ZoomFov > 0f && !Self.Scoped) spread += 1.5f;
         return spread * weapon.Data.MovingSpreadMultiplier(measuredSpeed, crouching, Self.Scoped);
@@ -171,7 +181,10 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
         switch (action)
         {
             case NetAction.Reload: Self.StartReload(); break;
-            case NetAction.Equip: Self.Equip((WeaponSlot)Mathf.Clamp(argument, 0, 2)); break;
+            case NetAction.Equip:   // 0 to 2: a slot; 3 and up: a kind of grenade (since 1.22.11)
+                if (argument > 2 && argument <= 2 + WeaponData.Grenades.Length) Self.EquipGrenade((GrenadeKind)(argument - 2));
+                else Self.Equip((WeaponSlot)Mathf.Clamp(argument, 0, 2));
+                break;
             case NetAction.AutoMode: if (Self.Current != null) Self.Current.AutoMode = argument != 0; break;
             case NetAction.BuyWeapon: gm.TryBuyWeapon(Self, WeaponData.FromIndex(argument)); break;
             case NetAction.BuyArmor: gm.TryBuyArmor(Self, argument != 0); break;
@@ -188,6 +201,7 @@ public class RemotePlayerController : MonoBehaviour, ICombatantController
                     Debug.Log(Peer.IsAdmin || gm.CheatsForEveryone ? $"[Net] {Peer.Name} ({(Peer.IsAdmin ? "admin" : "cheats for everyone")}): cheats {flags}" : $"[Net] {Peer.Name} asked for cheats and is no admin: refused");
                 Self.CheatFlags = flags;
                 break;
+            case NetAction.Ready: Self.Ready = true; break;   // hide and seek: hidden
             case NetAction.CheatWeapon: Self.TakeCheatWeapon(WeaponData.FromIndex(argument)); break;   // only with the cheat
             case NetAction.CheatsForEveryone:
                 if (Peer.IsAdmin) gm.SetCheatsForEveryone(argument != 0, Peer.Name);

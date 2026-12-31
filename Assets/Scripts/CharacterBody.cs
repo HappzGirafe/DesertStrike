@@ -48,17 +48,21 @@ public class CharacterBody : MonoBehaviour
     Vector3 lastPosition;
     float stepTimer;
     float stridePhase, moving, inAir;
+    float stillTime;                               // since its limbs moved last (seconds)
     string shownPose;                              // set by ShowPose: a still pose for the pose gallery
     Renderer[] renderers = new Renderer[0];
     bool renderersDirty = true;
     bool culled;
+    public bool Culled => culled;
+    public int InViewAt;                           // the frame it was in the picture last (VisibilityCuller)
+    float size = 1f;                               // Combatant.Size, as it is shown now
 
     public void Setup()
     {
         Self = GetComponent<Combatant>();
         capsule = gameObject.AddComponent<CapsuleCollider>();
-        capsule.radius = 0.35f;
         Build();
+        ApplySize();
         SetHeight(Self.Height);
         Self.WeaponChanged += RefreshGun;
         Self.Died += OnDied;
@@ -74,8 +78,18 @@ public class CharacterBody : MonoBehaviour
         visual.localRotation = Quaternion.identity;
         stridePhase = moving = inAir = 0f;
         Pose(0f, 0f, 0f, 0f);
+        ApplySize();
         capsule.enabled = true;
         lastPosition = transform.position;
+    }
+
+    // As big as its player is now (half in hide and seek, for whoever hides): the figure with all it carries, and what can
+    // be hit. How high that is: SetHeight.
+    void ApplySize()
+    {
+        size = Self.Size;
+        visual.localScale = Vector3.one * size;
+        capsule.radius = 0.35f * size;
     }
 
     /// <summary>Lie down without the fall (for someone who joins a round that is already running).</summary>
@@ -159,7 +173,16 @@ public class CharacterBody : MonoBehaviour
             shownStickerVersion = WeaponStickers.Version;
             if (WeaponStickers.Of(Self, Self.Current) != shownStickers) RefreshGun();
         }
+        if (size != Self.Size) ApplySize();
         if (shownPose != null) return;
+        // In a crowd, a body nobody sees moves its limbs only in every fourth frame.
+        if (culled && diedAt < 0f && GameManager.Instance.Crowded && (Time.frameCount + Self.NetId) % 4 != 0)
+        {
+            stillTime += dt;
+            return;
+        }
+        dt += stillTime;
+        stillTime = 0f;
         if (diedAt >= 0f)
         {
             PoseDead(Time.time - diedAt);
@@ -175,12 +198,14 @@ public class CharacterBody : MonoBehaviour
 
         // Walking: the legs swing through a cycle as far as the body moves, harder the faster it goes.
         moving = Mathf.MoveTowards(moving, Mathf.Clamp01(speed / 5f), 4f * dt);
-        stridePhase = Mathf.Repeat(stridePhase + speed * dt / Stride * 2f * Mathf.PI, 2f * Mathf.PI);
+        // Short legs take shorter steps, though not twice as many: that would be a blur.
+        float stride = Stride * (1f + size) / 2f;
+        stridePhase = Mathf.Repeat(stridePhase + speed * dt / stride * 2f * Mathf.PI, 2f * Mathf.PI);
         // Jumping or falling: the ground is more than a hand below the feet.
         bool airborne = !Physics.Raycast(transform.position + Vector3.up * 0.3f, Vector3.down, 0.55f,
                                          Ballistics.EnvironmentMask, QueryTriggerInteraction.Ignore);
         inAir = Mathf.MoveTowards(inAir, airborne ? 1f : 0f, 7f * dt);
-        float crouch = Mathf.InverseLerp(Combatant.StandHeight, Combatant.CrouchHeight, Self.Height);
+        float crouch = Mathf.InverseLerp(Combatant.StandHeight, Combatant.CrouchHeight, Self.Height / size);
         Pose(moving, stridePhase, crouch, inAir);
     }
 
@@ -227,7 +252,7 @@ public class CharacterBody : MonoBehaviour
         // The gun dips as the knees go, then the arms fly up over the head and lie there with it.
         arms.localRotation = Quaternion.Euler(30f * buckle * (1f - fall) - 100f * fall, 0f, 0f);
         visual.localRotation = Quaternion.AngleAxis(86f * fall, fallAxis);
-        visual.localPosition = new Vector3(0f, 0.16f * fall, 0f);
+        visual.localPosition = new Vector3(0f, 0.16f * fall * size, 0f);
     }
 
     void SetHeight(float height)
@@ -262,10 +287,10 @@ public class CharacterBody : MonoBehaviour
         var model = new GameObject("Model");
         model.transform.SetParent(visual, false);
         bodyRenderer = model.AddComponent<SkinnedMeshRenderer>();
-        SetCharacterSkin(Self.CharacterSkin);
         bodyRenderer.bones = new[] { hips, spine, thighL, shinL, thighR, shinR, arms };
         bodyRenderer.rootBone = hips;
         bodyRenderer.quality = SkinQuality.Bone1;   // every part moves with one joint
+        SetCharacterSkin(Self.CharacterSkin);       // after its joints: without them every body logs an error
 
         gunMount = new GameObject("Gun").transform;
         gunMount.SetParent(arms, false);
@@ -451,7 +476,12 @@ public class CharacterBody : MonoBehaviour
             Debug.Log($"[Stickers] {Self.DisplayName}'s {weapon.Name} shows {shownStickers}");
         }
 
-        WeaponModels.Build(weapon, gunMount, true, out var muzzle, skin, shownStickers);
+        var model = WeaponModels.Build(weapon, gunMount, true, out var muzzle, skin, shownStickers);
+        if (weapon.IsGrenade)
+        {
+            model.localPosition = new Vector3(0.175f, 0f, 0.07f);
+            model.localScale *= 1.35f;
+        }
         Self.Muzzle = muzzle;
     }
 }
