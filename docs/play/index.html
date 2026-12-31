@@ -59,6 +59,14 @@
         };
         document.addEventListener("touchend", wholeScreen);
       }
+      // A browser keeps the mouse to itself for a moment after Esc, and while its window is behind another one. The game asks
+      // again at the next click, so nobody needs the engine's error window about it.
+      var askForMouse = canvas.requestPointerLock;
+      if (askForMouse) canvas.requestPointerLock = function () {
+        var asked = askForMouse.apply(canvas, arguments);
+        if (asked && asked.catch) asked.catch(function () {});
+        return asked;
+      };
       createUnityInstance(canvas, {
         arguments: [],
         dataUrl: "Build/WebGL.data.unityweb",
